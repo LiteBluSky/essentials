@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from '@tanstack/react-router'
-import { AnimatePresence, motion } from 'motion/react'
 import {
   MessagesSquareIcon,
   PanelRightCloseIcon,
@@ -91,11 +90,11 @@ export function AssistantSidebar() {
     enabled: desktop && conversationId !== null,
   })
 
-  // After the panel's entrance has mounted its box.
+  // Once the panel (just opened) has rendered its box.
   const withBox = (fn: (box: HTMLElement) => void) =>
-    setTimeout(() => {
+    requestAnimationFrame(() => {
       if (panel.current) fn(panel.current)
-    }, 30)
+    })
 
   // `s` focuses the message box (opening the panel first), Shift+S hides
   // the panel; not while typing or with a dialog open.
@@ -179,115 +178,98 @@ export function AssistantSidebar() {
 
   return (
     <TooltipProvider>
-      {/* Marks the room the panel takes (styles.css) at once on open and
-          close, so the page glides over while the panel animates. */}
+      {/* Marks the room the panel takes (styles.css). */}
       <div hidden data-jarvis-sidebar data-open={shown} />
-      <AnimatePresence initial={false}>
-        {/* Collapsed: a round button in the corner. */}
-        {enabled && !open && (
-          <motion.div
-            key="fab"
-            className="fixed right-5 bottom-5 z-30 max-xl:hidden"
-            initial={{ opacity: 0, scale: 0.6 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.6 }}
-            transition={SPRING}
-          >
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    size="icon-lg"
-                    className="rounded-full shadow-lg"
-                    aria-label={`Open ${ASSISTANT_NAME}`}
-                    onClick={() => setOpen(true)}
-                  />
-                }
-              >
-                <SparklesIcon />
-              </TooltipTrigger>
-              <TooltipContent side="left">
-                {ASSISTANT_NAME} <ShortcutKey id="global.assistant" />
-              </TooltipContent>
-            </Tooltip>
-          </motion.div>
-        )}
-        {enabled && open && (
-          <motion.aside
-            key="panel"
-            ref={panel}
-            aria-label={ASSISTANT_NAME}
-            className="fixed top-3 right-3 bottom-3 z-30 flex w-96 flex-col overflow-hidden rounded-2xl border bg-background/80 shadow-xl backdrop-blur-xl max-xl:hidden"
-            initial={{ opacity: 0, x: 32, scale: 0.98 }}
-            animate={{ opacity: 1, x: 0, scale: 1 }}
-            exit={{ opacity: 0, x: 32, scale: 0.98 }}
-            transition={SPRING}
-          >
-            <header className="flex items-center gap-2 px-4 pt-3 pb-2">
-              <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                <SparklesIcon className="size-4" />
-              </span>
-              <h2 className="flex-1 font-medium">{ASSISTANT_NAME}</h2>
-              <SidebarButton
-                label="New conversation"
-                disabled={conversationId === null || !!run}
-                onClick={() => startOver(null)}
-              >
-                <SquarePenIcon />
-              </SidebarButton>
-              <SidebarButton
-                label="Open in Chat"
-                disabled={conversationId === null}
-                onClick={() =>
-                  void navigate({
-                    to: '/chat',
-                    search: { c: conversationId ?? undefined },
-                  })
-                }
-              >
-                <MessagesSquareIcon />
-              </SidebarButton>
-              <SidebarButton label="Hide" onClick={() => setOpen(false)}>
-                <PanelRightCloseIcon />
-              </SidebarButton>
-            </header>
-
-            <div className="min-h-0 flex-1">
-              {empty ? (
-                <div className="flex h-full flex-col justify-end p-4">
-                  <p className="text-sm text-muted-foreground">
-                    Ask {ASSISTANT_NAME} to add, find or change anything: tasks,
-                    notes, links, contacts, the calendar or money.
-                  </p>
-                </div>
-              ) : (
-                <ChatThread
-                  messages={messages}
-                  pending={pending}
-                  className="px-3"
+      {/* Collapsed: a round button in the corner. */}
+      {enabled && !open && (
+        <div className="fixed right-5 bottom-5 z-30 max-xl:hidden">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  size="icon-lg"
+                  className="rounded-full shadow-lg"
+                  aria-label={`Open ${ASSISTANT_NAME}`}
+                  onClick={() => setOpen(true)}
                 />
-              )}
-            </div>
+              }
+            >
+              <SparklesIcon />
+            </TooltipTrigger>
+            <TooltipContent side="left">
+              {ASSISTANT_NAME} <ShortcutKey id="global.assistant" />
+            </TooltipContent>
+          </Tooltip>
+        </div>
+      )}
+      {enabled && open && (
+        <aside
+          ref={panel}
+          aria-label={ASSISTANT_NAME}
+          className="fixed top-3 right-3 bottom-3 z-30 flex w-96 flex-col overflow-hidden rounded-2xl border bg-background/80 shadow-xl backdrop-blur-xl max-xl:hidden"
+        >
+          <header className="flex items-center gap-2 px-4 pt-3 pb-2">
+            <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
+              <SparklesIcon className="size-4" />
+            </span>
+            <h2 className="flex-1 font-medium">{ASSISTANT_NAME}</h2>
+            <SidebarButton
+              label="New conversation"
+              disabled={conversationId === null || !!run}
+              onClick={() => startOver(null)}
+            >
+              <SquarePenIcon />
+            </SidebarButton>
+            <SidebarButton
+              label="Open in Chat"
+              disabled={conversationId === null}
+              onClick={() =>
+                void navigate({
+                  to: '/chat',
+                  search: { c: conversationId ?? undefined },
+                })
+              }
+            >
+              <MessagesSquareIcon />
+            </SidebarButton>
+            <SidebarButton label="Hide" onClick={() => setOpen(false)}>
+              <PanelRightCloseIcon />
+            </SidebarButton>
+          </header>
 
-            <div className="p-3 pt-0">
-              <ChatComposer
-                draftKey="panel"
-                busy={!!run}
-                onSend={onSend}
-                onCancel={() => cancelChat('panel')}
-                // `s` is handled here (it opens the panel too).
-                enabled={false}
-                mentions={desktop}
+          <div className="min-h-0 flex-1">
+            {empty ? (
+              <div className="flex h-full flex-col justify-end p-4">
+                <p className="text-sm text-muted-foreground">
+                  Ask {ASSISTANT_NAME} to add, find or change anything: tasks,
+                  notes, links, contacts, the calendar or money.
+                </p>
+              </div>
+            ) : (
+              <ChatThread
+                messages={messages}
+                pending={pending}
+                className="px-3"
               />
-            </div>
-          </motion.aside>
-        )}
-      </AnimatePresence>
+            )}
+          </div>
+
+          <div className="p-3 pt-0">
+            <ChatComposer
+              draftKey="panel"
+              busy={!!run}
+              onSend={onSend}
+              onCancel={() => cancelChat('panel')}
+              // `s` is handled here (it opens the panel too).
+              enabled={false}
+              mentions={desktop}
+            />
+          </div>
+        </aside>
+      )}
     </TooltipProvider>
   )
 }
-
-const SPRING = { type: 'spring', stiffness: 420, damping: 36 } as const
 
 function SidebarButton({
   label,

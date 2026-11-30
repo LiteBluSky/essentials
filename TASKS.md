@@ -632,9 +632,10 @@ it. Add new tasks under the right phase instead of doing unplanned work.
       per conversation; the Ask field comes back still "Thinking…"
 - [x] Each app's tree search and the Calendar's month are kept across app
       switches (`src/stores/ui.ts`)
-- [x] Every app change slides (navbar, `f`, links from Jarvis / search, not
-      only Alt+H / Alt+L / the swipe); every app is preloaded once idle;
-      the Jarvis panel opens / closes with motion and the page glides aside
+- [x] Every app is preloaded once idle (the extra slides and the panel's
+      motion animations were tried and taken out again: only the Alt+H /
+      Alt+L / swipe slide stays, clipped on `<main>` so the phone field
+      doesn't blink on a forward swipe; `motion` removed)
 - [x] Calendar: every profile's strips and tasks in one calendar (marked
       with the profile's initial, dashed), or only this profile's (`P` /
       the layers button); another profile's strip is edited / deleted

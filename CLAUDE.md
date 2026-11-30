@@ -35,7 +35,6 @@ it. Add new tasks there rather than doing unplanned work.
 | ORM           | Drizzle (`drizzle-orm/libsql`, `drizzle-kit`)                     |
 | Data fetching | TanStack Query (SSR-integrated via `router-ssr-query`)            |
 | Client state  | zustand (`src/stores/`): UI state that must outlive a route       |
-| Animation     | `motion` (`motion/react`, `animate` from `motion`)                |
 | Forms         | TanStack Form + Zod                                               |
 | UI            | shadcn/ui (`base-nova`, **Base UI** engine) + Tailwind v4, lucide |
 | Markdown      | `react-markdown` + `remark-gfm` + `remark-breaks`, typography     |
@@ -142,10 +141,9 @@ store in `src/stores/`**, never only in a route component's `useState`:
   `__root.tsx`** (not on Chat), never per page, so switching apps doesn't
   redraw them (no flicker); pages render `AssistantBox`, which is only the
   in-page field from `lg` to `xl`.
-- `useAppTransitions` (`hooks/use-app-switch.ts`, in `AppShell`) slides the
-  new app's content in on **every** app change (direction from `APPS`
-  order, or the Alt+H / Alt+L step), with `motion`'s `animate`, and preloads
-  every app's route + data once the page is idle.
+- `useAppTransitions` (`hooks/use-app-switch.ts`, in `AppShell`) preloads
+  every app's route + data once the page is idle. No animations besides
+  the existing Alt+H / Alt+L / swipe slide (see Keyboard).
 
 ## Data model (`src/db/schema.ts`)
 
