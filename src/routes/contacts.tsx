@@ -43,6 +43,7 @@ import { useExpandedFolders } from '@/hooks/use-expanded-folders'
 import { useGlobalSearch } from '@/hooks/use-global-search'
 import { useTreeKeyboard } from '@/hooks/contacts/use-tree-keyboard'
 import { APP_NAME } from '@/lib/config'
+import { useTreeQuery } from '@/stores/ui'
 import { useShortcutLabels, useShortcuts } from '@/lib/shortcuts'
 import { buildTree, filterTree, findFolder } from '@/lib/contacts/tree'
 import { databasesQueryOptions } from '@/server/databases.functions'
@@ -67,7 +68,8 @@ function Home() {
   const { data } = useSuspenseQuery(contactsTreeQueryOptions)
   const tree = useMemo(() => buildTree(data.folders, data.contacts), [data])
 
-  const [query, setQuery] = useState('')
+  // Kept across app switches (stores/ui.ts).
+  const [query, setQuery] = useTreeQuery('contacts')
   const visible = useMemo(() => filterTree(tree, query), [tree, query])
   const searching = query.trim().length > 0
 

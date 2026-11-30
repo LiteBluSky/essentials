@@ -9,6 +9,9 @@ export const WEEK_STARTS_ON = 1
 /** The grid always shows 6 weeks (DayPicker's `fixedWeeks`). */
 const WEEKS = 6
 
+/** A profile other than the one in use (the "all profiles" view). */
+export type CalendarProfile = { id: number | null; name: string }
+
 export type Strip = {
   /** Unique across kinds, e.g. `event-3` / `task-7`. */
   key: string
@@ -20,6 +23,8 @@ export type Strip = {
   end: string
   color?: string
   done?: boolean
+  /** From another profile: not moved on the grid; editing goes there. */
+  profile?: CalendarProfile
 }
 
 /** One lane of one day: empty, covered by a strip drawn in an earlier day of

@@ -23,8 +23,14 @@ export const eventInput = eventFields.refine(inOrder, {
 })
 export type EventInput = z.infer<typeof eventInput>
 
+/** Which profile a strip is in, when it isn't the one in use (the
+ * Calendar shows every profile's): null = Local, else a remote's id. */
+const inProfile = z.number().int().positive().nullable().optional()
+
 export const updateEventInput = eventFields
-  .extend({ id: z.number().int().positive() })
+  .extend({ id: z.number().int().positive(), profile: inProfile })
   .refine(inOrder, { message: 'It ends before it starts', path: ['endDay'] })
 
 export const byId = z.object({ id: z.number().int().positive() })
+
+export const eventRef = byId.extend({ profile: inProfile })

@@ -1,0 +1,61 @@
+import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
+
+// What each app's page was showing, kept in the browser outside the routes,
+// so leaving an app and coming back finds it as it was: the tree's search
+// box, the Calendar's month and whose strips it shows. (Expanded folders,
+// the Tasks view, … have their own localStorage keys already.)
+//
+// Only `calendarScope` outlives a reload (localStorage); the rest is for
+// this visit.
+
+export type CalendarScope = 'all' | 'this'
+
+type SetStateAction<T> = T | ((prev: T) => T)
+
+type UiState = {
+  /** Each app's tree search, by app (`bookmarks`, `notes`, …). */
+  queries: Record<string, string>
+  /** The month the Calendar shows (`YYYY-MM-01`), once moved. */
+  calendarMonth: string | null
+  /** The Calendar: every profile's strips and tasks, or this profile's. */
+  calendarScope: CalendarScope
+  setQuery: (app: string, query: string) => void
+  setCalendarMonth: (month: string) => void
+  setCalendarScope: (scope: CalendarScope) => void
+}
+
+export const useUi = create<UiState>()(
+  persist(
+    (set) => ({
+      queries: {},
+      calendarMonth: null,
+      calendarScope: 'all',
+      setQuery: (app, query) =>
+        set((s) => ({ queries: { ...s.queries, [app]: query } })),
+      setCalendarMonth: (calendarMonth) => set({ calendarMonth }),
+      setCalendarScope: (calendarScope) => set({ calendarScope }),
+    }),
+    {
+      name: 'ui',
+      storage: createJSONStorage(() => localStorage),
+      // Read once hydrated (AppShell in __root.tsx).
+      skipHydration: true,
+      partialize: (s) => ({ calendarScope: s.calendarScope }),
+    },
+  ),
+)
+
+/** An app's tree search, like `useState('')` but kept across app switches. */
+export function useTreeQuery(app: string) {
+  const query = useUi((s) => s.queries[app] ?? '')
+  const set = useUi((s) => s.setQuery)
+  const setQuery = (next: SetStateAction<string>) =>
+    set(
+      app,
+      typeof next === 'function'
+        ? next(useUi.getState().queries[app] ?? '')
+        : next,
+    )
+  return [query, setQuery] as const
+}

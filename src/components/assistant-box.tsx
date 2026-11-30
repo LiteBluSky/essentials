@@ -6,12 +6,9 @@ import {
 import { useNavigate } from '@tanstack/react-router'
 import { format } from 'date-fns'
 import { ArrowUpIcon, SquareIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 
-import {
-  AssistantSidebar,
-  useDesktopAssistant,
-} from '@/components/assistant-sidebar'
+import { useDesktopAssistant } from '@/components/assistant-sidebar'
 import { overlayOpen } from '@/components/app-switcher'
 import {
   AttachButton,
@@ -41,7 +38,13 @@ import type {
 import { requestOpen } from '@/lib/global-search'
 import type { SearchTarget } from '@/lib/global-search'
 import { useMentionTarget } from '@/lib/jarvis-mention'
-import { useCancelRequest } from '@/hooks/use-cancel-request'
+import {
+  cancelActivity,
+  finishActivity,
+  startActivity,
+  wasCancelled,
+} from '@/lib/jarvis-activity'
+import { useDraft, useJarvis } from '@/stores/jarvis'
 import { useDictation } from '@/hooks/use-dictation'
 import {
   pastedFiles,
@@ -80,16 +83,13 @@ export function AssistantBox({
   const { data: available } = useSuspenseQuery(assistantEnabledQueryOptions)
   const desktop = useDesktopAssistant()
   if (!available) return null
-  // From `xl` up Jarvis is the chat panel on the right; below, this field
-  // (floating at the bottom on phones). Both render (no flash on load);
-  // CSS shows one, and only that one takes `s`.
+  // From `xl` up Jarvis is the chat panel on the right (AssistantSidebar,
+  // mounted once in __root.tsx); below, this field (floating at the bottom
+  // on phones). CSS shows one, and only that one takes `s`.
   return (
-    <>
-      <div className={phonesOnly ? 'lg:hidden' : 'xl:hidden'}>
-        <AssistantField enabled={enabled && !desktop} />
-      </div>
-      <AssistantSidebar enabled={enabled} />
-    </>
+    <div className={phonesOnly ? 'lg:hidden' : 'xl:hidden'}>
+      <AssistantField enabled={enabled && !desktop} />
+    </div>
   )
 }
 
@@ -98,12 +98,18 @@ function AssistantField({ enabled }: { enabled: boolean }) {
   const navigate = useNavigate()
   const openInProfile = useOpenInProfile()
   const ref = useRef<HTMLTextAreaElement>(null)
-  const [text, setText] = useState('')
+  // The draft and the running request are in Jarvis's store
+  // (stores/jarvis.ts): switching apps remounts this field, and it comes
+  // back as it was (text, files, still thinking).
+  const [draft, setDraft] = useDraft('field')
+  const { text, webSearch } = draft
+  const setText = (value: string) => setDraft({ text: value })
   // Web search for the next request only (off again once it's sent).
-  const [webSearch, setWebSearch] = useState(false)
+  const setWebSearch = (on: boolean) => setDraft({ webSearch: on })
+  const running = useJarvis((s) => s.ask)
   const history = useRequestHistory()
   // Files for the next request; kept until it went through (like the text).
-  const attachments = useAttachments()
+  const attachments = useAttachments('field')
   const dragging = useFileDrop(enabled, (files) => void attachments.add(files))
   const dictation = useDictation({
     onText: setText,
@@ -130,13 +136,6 @@ function AssistantField({ enabled }: { enabled: boolean }) {
   useMentionTarget(ref, enabled)
 
   const undo = useUndoRun()
-  // Stopped (here, by Esc or from the Jarvis indicator): the request is
-  // called off (what it had already changed is put back) and the sentence
-  // stays in the field, to fix and send again. The indicator says so.
-  const request = useCancelRequest(() => {
-    ask.reset()
-    requestAnimationFrame(() => ref.current?.focus())
-  })
   const ask = useMutation({
     mutationFn: ({
       sentence,
@@ -163,8 +162,9 @@ function AssistantField({ enabled }: { enabled: boolean }) {
       { created, found, changed, runId, answer, conversationId },
       { web },
     ) => {
-      setText('')
-      attachments.take()
+      useJarvis
+        .getState()
+        .setDraft('field', { text: '', files: [], webSearch: false })
       history.reset()
       await Promise.all(
         [...new Set([...created, ...changed].map((item) => item.app))].map(
@@ -237,7 +237,11 @@ function AssistantField({ enabled }: { enabled: boolean }) {
     },
     // Every request (failed ones too) is in the history, and saved as a chat.
     onSettled: (data, error, { requestId }) => {
-      request.finish(requestId, {
+      const { ask: current, setAsk } = useJarvis.getState()
+      if (current?.requestId === requestId) setAsk(null)
+      // Its toasts show on whichever page is open: always seen.
+      finishActivity(requestId, {
+        seen: true,
         conversationId: data?.conversationId ?? null,
         error: error?.message,
       })
@@ -248,7 +252,7 @@ function AssistantField({ enabled }: { enabled: boolean }) {
     },
     onError: (error, { requestId }) => {
       // Stopped by the user: already said so.
-      if (request.wasCancelled(requestId)) return
+      if (wasCancelled(requestId)) return
       toast.add({
         title: "Couldn't do that",
         description: error.message,
@@ -257,8 +261,15 @@ function AssistantField({ enabled }: { enabled: boolean }) {
     },
   })
 
+  // Stopped (here, by Esc or from the Jarvis indicator): the request is
+  // called off (what it had already changed is put back) and the sentence
+  // stays in the field, to fix and send again. The indicator says so.
   const cancel = () => {
-    if (ask.isPending) request.cancel()
+    const current = useJarvis.getState().ask
+    if (!current) return
+    cancelActivity(current.requestId)
+    useJarvis.getState().setAsk(null)
+    requestAnimationFrame(() => ref.current?.focus())
   }
   const cancelRef = useRef(cancel)
   cancelRef.current = cancel
@@ -266,7 +277,7 @@ function AssistantField({ enabled }: { enabled: boolean }) {
   // On `document`, so it comes before the Esc that dismisses toasts
   // (`ToastEscape`, on `window`): a toast on screen doesn't keep Esc from
   // stopping the request.
-  const pending = ask.isPending
+  const pending = running !== null
   useEffect(() => {
     if (!pending) return
     const onKeyDown = (e: KeyboardEvent) => {
@@ -362,13 +373,15 @@ function AssistantField({ enabled }: { enabled: boolean }) {
     (!!text.trim() || attachments.files.length > 0) && !attachments.reading
   const send = () => {
     const sentence = text.trim()
-    if (!canSend || ask.isPending) return
+    if (!canSend || pending) return
     dictation.stop()
+    const { requestId } = startActivity({ web: webSearch })
+    useJarvis.getState().setAsk({ requestId, web: webSearch })
     ask.mutate({
       sentence,
       web: webSearch,
       files: attachments.files,
-      requestId: request.start({ web: webSearch }).requestId,
+      requestId,
     })
     setWebSearch(false)
   }
@@ -394,7 +407,7 @@ function AssistantField({ enabled }: { enabled: boolean }) {
             placeholder={`Ask ${ASSISTANT_NAME} anything… (@ links to an item)`}
             enterKeyHint="send"
             value={text}
-            disabled={ask.isPending}
+            disabled={pending}
             onChange={(e) => setText(e.target.value)}
             onPaste={(e) => {
               const files = pastedFiles(e)
@@ -443,35 +456,35 @@ function AssistantField({ enabled }: { enabled: boolean }) {
           <AttachmentChips
             files={attachments.files}
             onRemove={attachments.remove}
-            disabled={ask.isPending}
+            disabled={pending}
           />
           {/* The same bottom row as Chat's box. */}
           <InputGroupAddon align="block-end" className="p-2">
-            {!text && !ask.isPending && !dictation.listening && (
+            {!text && !pending && !dictation.listening && (
               <ShortcutKey id="global.assistant" className="max-lg:hidden" />
             )}
             <AttachButton
               onFiles={(files) => void attachments.add(files)}
-              disabled={ask.isPending}
+              disabled={pending}
             />
             <DictateButton
               dictation={dictation}
               value={text}
-              disabled={ask.isPending}
+              disabled={pending}
               size="icon-sm"
             />
             <WebSearchToggle
               on={webSearch}
               onChange={setWebSearch}
-              disabled={ask.isPending}
+              disabled={pending}
             />
-            {ask.isPending && (
+            {pending && (
               <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Spinner />
-                {ask.variables.web ? 'Searching the web…' : 'Thinking…'}
+                {running.web ? 'Searching the web…' : 'Thinking…'}
               </span>
             )}
-            {ask.isPending ? (
+            {pending ? (
               <Hint label={'Stop: cancel this request (Esc)'}>
                 <InputGroupButton
                   variant="default"

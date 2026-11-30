@@ -91,6 +91,11 @@ export const SHORTCUT_DEFS = {
   'passwords.openSite': def('passwords', 'O', 'Open the website'),
   'passwords.reveal': def('passwords', 'v', 'Show / hide the password'),
   'passwords.lock': def('passwords', 'L', 'Lock the passwords'),
+  'passwords.unlock': def(
+    'passwords',
+    'i',
+    'Go to the master password field (locked)',
+  ),
 
   // An open note / task / contact.
   'viewer.edit': def('viewer', 'e', 'Edit'),
@@ -125,6 +130,11 @@ export const SHORTCUT_DEFS = {
   'calendar.prevStrip': def('calendar', 'N', 'Previous strip or task'),
   'calendar.tasks': def('calendar', 'o', "The day's tasks"),
   'calendar.delete': def('calendar', 'd', 'Delete the selected strip'),
+  'calendar.profiles': def(
+    'calendar',
+    'P',
+    "Every profile's calendar / this one's",
+  ),
   // Its strip list.
   'strips.down': def('strips', 'j', 'Next strip'),
   'strips.up': def('strips', 'k', 'Previous strip'),

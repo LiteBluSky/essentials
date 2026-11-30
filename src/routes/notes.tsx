@@ -45,6 +45,7 @@ import { useGlobalSearch } from '@/hooks/use-global-search'
 import { useTreeKeyboard } from '@/hooks/notes/use-tree-keyboard'
 import { useViewNote } from '@/hooks/notes/use-view-note'
 import { APP_NAME } from '@/lib/config'
+import { useTreeQuery } from '@/stores/ui'
 import { useShortcutLabels, useShortcuts } from '@/lib/shortcuts'
 import {
   QUICK_COUNT,
@@ -75,7 +76,8 @@ function Home() {
   const { data } = useSuspenseQuery(notesTreeQueryOptions)
   const tree = useMemo(() => buildTree(data.folders, data.notes), [data])
 
-  const [query, setQuery] = useState('')
+  // Kept across app switches (stores/ui.ts).
+  const [query, setQuery] = useTreeQuery('notes')
   const visible = useMemo(() => filterTree(tree, query), [tree, query])
   const searching = query.trim().length > 0
   const quick = useMemo(() => quickNotes(data.notes), [data.notes])

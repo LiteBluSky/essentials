@@ -1,8 +1,11 @@
 import { useForm } from '@tanstack/react-form'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { LockIcon, LockOpenIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
+
+import { overlayOpen } from '@/components/app-switcher'
+import { isShortcut } from '@/lib/shortcuts'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -124,7 +127,23 @@ function MasterField({
  * password the first time, else unlock with it. Enter submits.
  */
 export function LockScreen({ vault }: { vault: VaultRow | null }) {
-  return vault ? <Unlock vault={vault} /> : <CreateVault />
+  const ref = useRef<HTMLDivElement>(null)
+  // `i` goes into the master password field (it isn't focused on load).
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || overlayOpen()) return
+      if (!isShortcut(e, 'passwords.unlock')) return
+      e.preventDefault()
+      ref.current?.querySelector('input')?.focus()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+  return (
+    <div ref={ref} className="contents">
+      {vault ? <Unlock vault={vault} /> : <CreateVault />}
+    </div>
+  )
 }
 
 function Unlock({ vault }: { vault: VaultRow }) {

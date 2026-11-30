@@ -7,6 +7,9 @@ import {
   readAttachment,
 } from '@/lib/attachments'
 import type { Attachment } from '@/lib/attachments'
+import { useJarvis } from '@/stores/jarvis'
+
+const NONE: Array<Attachment> = []
 
 /**
  * The files waiting to go with the next message in a Jarvis box (Chat's
@@ -14,8 +17,24 @@ import type { Attachment } from '@/lib/attachments'
  * (images scaled down; anything it can't send is a toast), `take` hands
  * them over when the message is sent and empties the list.
  */
-export function useAttachments() {
-  const [files, setFiles] = useState<Array<Attachment>>([])
+export function useAttachments(draftKey?: string) {
+  // With a draft key the files are kept in Jarvis's store (stores/jarvis.ts),
+  // so they survive switching apps like the text does.
+  const [own, setOwn] = useState<Array<Attachment>>([])
+  const kept = useJarvis((s) => (draftKey ? s.drafts[draftKey]?.files : null))
+  const files = draftKey ? (kept ?? NONE) : own
+  const setFiles = (
+    next: Array<Attachment> | ((list: Array<Attachment>) => Array<Attachment>),
+  ) => {
+    if (!draftKey) {
+      setOwn(next)
+      return
+    }
+    const prev = useJarvis.getState().drafts[draftKey]?.files ?? NONE
+    useJarvis.getState().setDraft(draftKey, {
+      files: typeof next === 'function' ? next(prev) : next,
+    })
+  }
   const [reading, setReading] = useState(0)
   // The list as of now, for adds that finish one after another.
   const current = useRef(files)

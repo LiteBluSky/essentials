@@ -1,26 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useLocation, useNavigate } from '@tanstack/react-router'
+import { AnimatePresence, motion } from 'motion/react'
 import {
   MessagesSquareIcon,
   PanelRightCloseIcon,
   SparklesIcon,
   SquarePenIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 
-import {
-  ChatComposer,
-  ChatThread,
-  streamInto,
-} from '@/components/chat/chat-thread'
-import { refreshKey, rememberConversation } from '@/lib/chat'
-import { streamChatMessage } from '@/lib/chat-stream'
-import { attachmentMeta } from '@/lib/attachments'
+import { overlayOpen } from '@/components/app-switcher'
+import { ChatComposer, ChatThread } from '@/components/chat/chat-thread'
+import { rememberConversation } from '@/lib/chat'
 import type { Attachment } from '@/lib/attachments'
-import type { PendingMessage } from '@/components/chat/chat-thread'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
-import { useCancelRequest } from '@/hooks/use-cancel-request'
+import { cancelChat, sendChat, useJarvis } from '@/stores/jarvis'
 import {
   Tooltip,
   TooltipContent,
@@ -30,12 +25,8 @@ import {
 import { ASSISTANT_NAME } from '@/lib/assistant'
 import { focusChatComposer, isNewChatKey, isShortcut } from '@/lib/shortcuts'
 import { useMentionOpener } from '@/lib/jarvis-mention'
-import { cn } from '@/lib/utils'
-import { assistantHistoryQueryOptions } from '@/server/assistant.functions'
-import {
-  chatConversationsQueryOptions,
-  chatMessagesQueryOptions,
-} from '@/server/chat.functions'
+import { assistantEnabledQueryOptions } from '@/server/assistant.functions'
+import { chatMessagesQueryOptions } from '@/server/chat.functions'
 import { ShortcutKey } from '@/components/shortcut-key'
 
 // Desktop (`xl` and up): Jarvis as a chat panel floating on the right of
@@ -44,10 +35,10 @@ import { ShortcutKey } from '@/components/shortcut-key'
 // composer), carried on across requests and pages until "New"; the same
 // conversation shows in Chat. Collapsed, it's a round button in the corner.
 // The page makes room for it (styles.css: body:has([data-jarvis-sidebar])).
+// Mounted once for the whole app (__root.tsx), never per page, so switching
+// apps doesn't touch it; its state is in the Jarvis store (stores/jarvis.ts).
 
 const DESKTOP = '(min-width: 80rem)'
-const OPEN_KEY = 'assistant:sidebar'
-const CONVERSATION_KEY = 'assistant:conversation'
 
 /** Whether the sidebar is the Jarvis shown (xl and up); false on the
  * server and below `xl`. */
@@ -63,51 +54,32 @@ export function useDesktopAssistant() {
   )
 }
 
-function read(key: string) {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
-function write(key: string, value: string | null) {
-  try {
-    if (value === null) localStorage.removeItem(key)
-    else localStorage.setItem(key, value)
-  } catch {
-    // Not kept; fine.
-  }
-}
-
-export function AssistantSidebar({ enabled }: { enabled: boolean }) {
+export function AssistantSidebar() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const desktop = useDesktopAssistant()
+  const { data: available = false } = useQuery(assistantEnabledQueryOptions)
+  // Chat is the conversation itself: no panel there (it keeps its state).
+  const onChat = useLocation({ select: (l) => l.pathname.startsWith('/chat') })
+  const enabled = available && !onChat
   const panel = useRef<HTMLElement>(null)
-  // Open by default; both remembered per browser (after hydration).
-  const [open, setOpen] = useState(true)
-  const [conversationId, setConversationId] = useState<number | null>(null)
-  const [pending, setPending] = useState<PendingMessage | null>(null)
-  useEffect(() => {
-    setOpen(read(OPEN_KEY) !== 'closed')
-    const id = Number(read(CONVERSATION_KEY))
-    if (Number.isInteger(id) && id > 0) setConversationId(id)
-  }, [])
-
-  const toggle = (next: boolean) => {
-    setOpen(next)
-    write(OPEN_KEY, next ? null : 'closed')
-  }
-  const startOver = (id: number | null) => {
-    setConversationId(id)
-    write(CONVERSATION_KEY, id === null ? null : String(id))
-  }
+  const open = useJarvis((s) => s.panelOpen)
+  const conversationId = useJarvis((s) => s.panelConversation)
+  const run = useJarvis((s) => s.runs.panel)
+  const setOpen = useJarvis((s) => s.setPanelOpen)
+  const startOver = useJarvis((s) => s.setPanelConversation)
+  const shown = enabled && desktop && open
 
   const { data: messages = [] } = useQuery({
     ...chatMessagesQueryOptions(conversationId ?? 0),
     enabled: desktop && conversationId !== null,
   })
+
+  // After the panel's entrance has mounted its box.
+  const withBox = (fn: (box: HTMLElement) => void) =>
+    setTimeout(() => {
+      if (panel.current) fn(panel.current)
+    }, 30)
 
   // `s` focuses the message box (opening the panel first), Shift+S hides
   // the panel; not while typing or with a dialog open.
@@ -115,17 +87,16 @@ export function AssistantSidebar({ enabled }: { enabled: boolean }) {
     if (!enabled || !desktop) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+      if (overlayOpen()) return
       const hide = isShortcut(e, 'global.hideAssistant')
       if (!hide && !isShortcut(e, 'global.assistant')) return
       e.preventDefault()
       if (hide) {
-        toggle(false)
+        setOpen(false)
         return
       }
-      toggle(true)
-      requestAnimationFrame(() =>
-        panel.current?.querySelector('textarea')?.focus(),
-      )
+      setOpen(true)
+      withBox((box) => box.querySelector('textarea')?.focus())
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -137,12 +108,8 @@ export function AssistantSidebar({ enabled }: { enabled: boolean }) {
     enabled && desktop && !open,
     () =>
       new Promise((resolve) => {
-        toggle(true)
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() =>
-            resolve(panel.current?.querySelector('textarea') ?? null),
-          ),
-        )
+        setOpen(true)
+        withBox((box) => resolve(box.querySelector('textarea')))
       }),
   )
 
@@ -151,7 +118,7 @@ export function AssistantSidebar({ enabled }: { enabled: boolean }) {
   useEffect(() => {
     if (!enabled) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || !isNewChatKey(e)) return
+      if (e.defaultPrevented || !isNewChatKey(e) || overlayOpen()) return
       e.preventDefault()
       if (!desktop) {
         rememberConversation(null) // A new chat, not the last one open.
@@ -160,187 +127,151 @@ export function AssistantSidebar({ enabled }: { enabled: boolean }) {
         )
         return
       }
-      toggle(true)
+      setOpen(true)
       startOver(null)
-      if (panel.current) focusChatComposer(panel.current)
+      withBox((box) => focusChatComposer(box))
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
-  const request = useCancelRequest()
-  const send = useMutation({
-    mutationFn: ({
+  const onSend = (text: string, webSearch: boolean, files: Array<Attachment>) =>
+    void sendChat({
+      slot: 'panel',
+      // A conversation deleted meanwhile (or expired) starts a new one.
+      conversationId: messages.length ? conversationId : null,
       text,
       webSearch,
       files,
-      requestId,
-      signal,
-    }: {
-      text: string
-      webSearch: boolean
-      files: Array<Attachment>
-      requestId: string
-      signal: AbortSignal
-    }) =>
-      streamChatMessage(
-        {
-          // A conversation deleted meanwhile (or expired) starts a new one.
-          conversationId: messages.length ? conversationId : null,
-          text,
-          attachments: files,
-          now: new Date().toISOString(),
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          webSearch,
-          requestId,
-        },
-        (event) => setPending((p) => streamInto(p, event)),
-        signal,
-      ),
-  })
+      draftKey: 'panel',
+      queryClient,
+      // Seen if the panel is still on screen when the answer is in.
+      seen: () =>
+        useJarvis.getState().panelOpen &&
+        !window.location.pathname.startsWith('/chat'),
+      onError: (message) =>
+        toast.add({
+          title: "Couldn't send that",
+          description: message,
+          type: 'error',
+        }),
+    })
 
-  const onSend = async (
-    text: string,
-    webSearch: boolean,
-    files: Array<Attachment>,
-  ) => {
-    setPending({ text, files: attachmentMeta(files), answer: '', tool: null })
-    const started = request.start({ web: webSearch })
-    let conversation: number | null = null
-    let failure: string | undefined
-    try {
-      const { conversationId: id, apps } = await send.mutateAsync({
-        text,
-        webSearch,
-        files,
-        ...started,
-      })
-      conversation = id
-      await queryClient.fetchQuery({
-        ...chatMessagesQueryOptions(id),
-        staleTime: 0,
-      })
-      startOver(id)
-      void queryClient.invalidateQueries(chatConversationsQueryOptions)
-      void queryClient.invalidateQueries(assistantHistoryQueryOptions)
-      for (const app of new Set(apps.map(refreshKey))) {
-        void queryClient.invalidateQueries({ queryKey: [app] })
-      }
-      return true
-    } catch (error) {
-      // Stopped by the user (the Jarvis indicator says so): the message
-      // goes back into the box.
-      if (request.wasCancelled(started.requestId)) return false
-      failure = error instanceof Error ? error.message : String(error)
-      toast.add({
-        title: "Couldn't send that",
-        description: error instanceof Error ? error.message : String(error),
-        type: 'error',
-      })
-      return false
-    } finally {
-      request.finish(started.requestId, {
-        conversationId: conversation,
-        error: failure,
-      })
-      setPending(null)
-    }
-  }
-
+  const pending = run?.pending ?? null
   const empty = messages.length === 0 && !pending
+  if (!available) return null
 
   return (
     <TooltipProvider>
-      {/* Collapsed: a round button in the corner. */}
-      {!open && (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                size="icon-lg"
-                className="fixed right-5 bottom-5 z-30 rounded-full shadow-lg max-xl:hidden"
-                aria-label={`Open ${ASSISTANT_NAME}`}
-                onClick={() => toggle(true)}
-              />
-            }
+      {/* Marks the room the panel takes (styles.css) at once on open and
+          close, so the page glides over while the panel animates. */}
+      <div hidden data-jarvis-sidebar data-open={shown} />
+      <AnimatePresence initial={false}>
+        {/* Collapsed: a round button in the corner. */}
+        {enabled && !open && (
+          <motion.div
+            key="fab"
+            className="fixed right-5 bottom-5 z-30 max-xl:hidden"
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.6 }}
+            transition={SPRING}
           >
-            <SparklesIcon />
-          </TooltipTrigger>
-          <TooltipContent side="left">
-            {ASSISTANT_NAME} <ShortcutKey id="global.assistant" />
-          </TooltipContent>
-        </Tooltip>
-      )}
-      <aside
-        ref={panel}
-        aria-label={ASSISTANT_NAME}
-        data-jarvis-sidebar
-        data-open={open}
-        className={cn(
-          'fixed top-3 right-3 bottom-3 z-30 flex w-96 flex-col overflow-hidden rounded-2xl border bg-background/80 shadow-xl backdrop-blur-xl max-xl:hidden',
-          !open && 'hidden',
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    size="icon-lg"
+                    className="rounded-full shadow-lg"
+                    aria-label={`Open ${ASSISTANT_NAME}`}
+                    onClick={() => setOpen(true)}
+                  />
+                }
+              >
+                <SparklesIcon />
+              </TooltipTrigger>
+              <TooltipContent side="left">
+                {ASSISTANT_NAME} <ShortcutKey id="global.assistant" />
+              </TooltipContent>
+            </Tooltip>
+          </motion.div>
         )}
-      >
-        <header className="flex items-center gap-2 px-4 pt-3 pb-2">
-          <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
-            <SparklesIcon className="size-4" />
-          </span>
-          <h2 className="flex-1 font-medium">{ASSISTANT_NAME}</h2>
-          <SidebarButton
-            label="New conversation"
-            disabled={conversationId === null || send.isPending}
-            onClick={() => startOver(null)}
+        {enabled && open && (
+          <motion.aside
+            key="panel"
+            ref={panel}
+            aria-label={ASSISTANT_NAME}
+            className="fixed top-3 right-3 bottom-3 z-30 flex w-96 flex-col overflow-hidden rounded-2xl border bg-background/80 shadow-xl backdrop-blur-xl max-xl:hidden"
+            initial={{ opacity: 0, x: 32, scale: 0.98 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: 32, scale: 0.98 }}
+            transition={SPRING}
           >
-            <SquarePenIcon />
-          </SidebarButton>
-          <SidebarButton
-            label="Open in Chat"
-            disabled={conversationId === null}
-            onClick={() =>
-              void navigate({
-                to: '/chat',
-                search: { c: conversationId ?? undefined },
-              })
-            }
-          >
-            <MessagesSquareIcon />
-          </SidebarButton>
-          <SidebarButton label="Hide" onClick={() => toggle(false)}>
-            <PanelRightCloseIcon />
-          </SidebarButton>
-        </header>
+            <header className="flex items-center gap-2 px-4 pt-3 pb-2">
+              <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                <SparklesIcon className="size-4" />
+              </span>
+              <h2 className="flex-1 font-medium">{ASSISTANT_NAME}</h2>
+              <SidebarButton
+                label="New conversation"
+                disabled={conversationId === null || !!run}
+                onClick={() => startOver(null)}
+              >
+                <SquarePenIcon />
+              </SidebarButton>
+              <SidebarButton
+                label="Open in Chat"
+                disabled={conversationId === null}
+                onClick={() =>
+                  void navigate({
+                    to: '/chat',
+                    search: { c: conversationId ?? undefined },
+                  })
+                }
+              >
+                <MessagesSquareIcon />
+              </SidebarButton>
+              <SidebarButton label="Hide" onClick={() => setOpen(false)}>
+                <PanelRightCloseIcon />
+              </SidebarButton>
+            </header>
 
-        <div className="min-h-0 flex-1">
-          {empty ? (
-            <div className="flex h-full flex-col justify-end p-4">
-              <p className="text-sm text-muted-foreground">
-                Ask {ASSISTANT_NAME} to add, find or change anything: tasks,
-                notes, links, contacts, the calendar or money.
-              </p>
+            <div className="min-h-0 flex-1">
+              {empty ? (
+                <div className="flex h-full flex-col justify-end p-4">
+                  <p className="text-sm text-muted-foreground">
+                    Ask {ASSISTANT_NAME} to add, find or change anything: tasks,
+                    notes, links, contacts, the calendar or money.
+                  </p>
+                </div>
+              ) : (
+                <ChatThread
+                  messages={messages}
+                  pending={pending}
+                  className="px-3"
+                />
+              )}
             </div>
-          ) : (
-            <ChatThread
-              messages={messages}
-              pending={pending}
-              className="px-3"
-            />
-          )}
-        </div>
 
-        <div className="p-3 pt-0">
-          <ChatComposer
-            busy={send.isPending}
-            onSend={onSend}
-            onCancel={() => request.cancel()}
-            // `s` is handled here (it opens the panel too).
-            enabled={false}
-            mentions={enabled && desktop}
-          />
-        </div>
-      </aside>
+            <div className="p-3 pt-0">
+              <ChatComposer
+                draftKey="panel"
+                busy={!!run}
+                onSend={onSend}
+                onCancel={() => cancelChat('panel')}
+                // `s` is handled here (it opens the panel too).
+                enabled={false}
+                mentions={desktop}
+              />
+            </div>
+          </motion.aside>
+        )}
+      </AnimatePresence>
     </TooltipProvider>
   )
 }
+
+const SPRING = { type: 'spring', stiffness: 420, damping: 36 } as const
 
 function SidebarButton({
   label,

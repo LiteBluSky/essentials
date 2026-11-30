@@ -1,10 +1,15 @@
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
+import {
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { addMonths, format, startOfMonth } from 'date-fns'
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   KeyboardIcon,
+  LayersIcon,
   SearchIcon,
 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -35,11 +40,17 @@ import { ButtonGroup } from '@/components/ui/button-group'
 import { useStripEdit } from '@/hooks/calendar/use-strip-edit'
 import { useHydrated } from '@/hooks/use-hydrated'
 import { byStart, isoDay, orderedRange, parseDay } from '@/lib/calendar/layout'
-import type { Strip } from '@/lib/calendar/layout'
+import type { CalendarProfile, Strip } from '@/lib/calendar/layout'
 import { APP_NAME } from '@/lib/config'
 import type { CalendarEvent } from '@/db/schema'
 import { assistantEnabledQueryOptions } from '@/server/assistant.functions'
-import { calendarQueryOptions } from '@/server/calendar.functions'
+import {
+  calendarQueryOptions,
+  otherCalendarsQueryOptions,
+} from '@/server/calendar.functions'
+import { databasesQueryOptions } from '@/server/databases.functions'
+import { useOpenInProfile } from '@/hooks/use-open-in-profile'
+import { useUi } from '@/stores/ui'
 import { tasksTreeQueryOptions } from '@/server/tasks.functions'
 import { isShortcut, shortcutKey, useShortcutLabels } from '@/lib/shortcuts'
 import { Hint } from '@/components/hint'
@@ -95,7 +106,35 @@ function CalendarPage() {
   const { data } = useSuspenseQuery(calendarQueryOptions)
   // Days are the browser's (timezone), so the grid renders once hydrated.
   const hydrated = useHydrated()
-  const [month, setMonth] = useState(() => startOfMonth(new Date()))
+  // The month shown, kept across app switches (stores/ui.ts).
+  const storedMonth = useUi((s) => s.calendarMonth)
+  const month = useMemo(
+    () => (storedMonth ? parseDay(storedMonth) : startOfMonth(new Date())),
+    [storedMonth],
+  )
+  const setMonth = (next: Date | ((m: Date) => Date)) => {
+    const { calendarMonth, setCalendarMonth } = useUi.getState()
+    const current = calendarMonth
+      ? parseDay(calendarMonth)
+      : startOfMonth(new Date())
+    setCalendarMonth(
+      isoDay(startOfMonth(typeof next === 'function' ? next(current) : next)),
+    )
+  }
+
+  // Every profile's strips and tasks, or just this one's (`P`, or the
+  // header's layers button; only with other profiles set up).
+  const scope = useUi((s) => s.calendarScope)
+  const { data: profiles } = useQuery(databasesQueryOptions)
+  const hasOthers = (profiles?.databases.length ?? 0) > 0
+  const showOthers = hasOthers && scope === 'all'
+  const { data: others = [] } = useQuery({
+    ...otherCalendarsQueryOptions,
+    enabled: showOthers,
+  })
+  const toggleScope = () =>
+    useUi.getState().setCalendarScope(scope === 'all' ? 'this' : 'all')
+  const openInProfile = useOpenInProfile()
 
   const [selection, setSelection] = useState<Selection | null>(null)
   const selectionRef = useRef(selection)
@@ -170,8 +209,40 @@ function CalendarPage() {
         done: task.completedAt !== null,
       }
     })
-    return [...events, ...tasks]
-  }, [data, hydrated, preview])
+    // Other profiles': drawn alike, marked with the profile (month-grid).
+    const elsewhere: Array<Strip> = !showOthers
+      ? []
+      : others.flatMap((other) => {
+          const profile: CalendarProfile = { id: other.id, name: other.name }
+          const tag = `p${other.id ?? 'local'}`
+          return [
+            ...other.events.map((event): Strip => ({
+              key: `${tag}-event-${event.id}`,
+              kind: 'event',
+              id: event.id,
+              title: event.title,
+              start: event.startDay,
+              end: event.endDay,
+              color: event.color,
+              profile,
+            })),
+            ...other.tasks.map((task): Strip => {
+              const day = isoDay(new Date(task.dueAt))
+              return {
+                key: `${tag}-task-${task.id}`,
+                kind: 'task',
+                id: task.id,
+                title: task.title,
+                start: day,
+                end: day,
+                done: task.completedAt !== null,
+                profile,
+              }
+            }),
+          ]
+        })
+    return [...events, ...tasks, ...elsewhere]
+  }, [data, hydrated, preview, showOthers, others])
 
   const openNew = (from: string, to: string) => {
     setSelection(null)
@@ -219,6 +290,26 @@ function CalendarPage() {
 
   /** A task's strip opens the task's details here (Tasks' dialog). */
   const openStrip = (strip: Strip) => {
+    const { profile } = strip
+    if (profile) {
+      // Another profile's strip: its dialog here, saving there.
+      if (strip.kind === 'event') {
+        const event = others
+          .find((o) => o.id === profile.id)
+          ?.events.find((e) => e.id === strip.id)
+        if (!event) return
+        setEditor({ mode: 'edit', event, profile })
+        setEditorOpen(true)
+        return
+      }
+      // Its task: in Tasks, in that profile (switched to first).
+      void openInProfile({
+        profile: profile.id,
+        to: '/tasks',
+        target: { app: 'tasks', kind: 'item', id: strip.id },
+      })
+      return
+    }
     if (strip.kind !== 'task') return
     void queryClient.ensureQueryData(tasksTreeQueryOptions).then(() => {
       setTaskEditor({ kind: 'task', mode: 'view', taskId: strip.id })
@@ -646,6 +737,11 @@ function CalendarPage() {
           e.preventDefault()
           setListOpen(true)
           break
+        case 'P':
+          if (!hasOthers) return
+          e.preventDefault()
+          toggleScope()
+          break
         case 'n':
         case 'N':
           e.preventDefault()
@@ -703,6 +799,21 @@ function CalendarPage() {
           </h1>
         </div>
         <div className="flex justify-end gap-2">
+          {hasOthers && (
+            <Hint
+              label={`${showOthers ? 'Showing every profile' : 'Showing this profile only'} (${keyLabel('calendar.profiles')})`}
+            >
+              <Button
+                variant={showOthers ? 'secondary' : 'outline'}
+                size="icon"
+                aria-label="Show every profile's calendar"
+                aria-pressed={showOthers}
+                onClick={toggleScope}
+              >
+                <LayersIcon />
+              </Button>
+            </Hint>
+          )}
           <ButtonGroup aria-label="Settings">
             <Hint
               label={`Search everything (${keyLabel('global.globalSearch')})`}

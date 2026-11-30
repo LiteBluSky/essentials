@@ -623,6 +623,30 @@ it. Add new tasks under the right phase instead of doing unplanned work.
       (SQL `glob` with a class per letter), `foldFilter` for the app /
       profile switchers
 
+## 34. One app, not pages (Nov 2026)
+
+- [x] Jarvis's state lives in the browser, in a zustand store
+      (`src/stores/jarvis.ts`), not in the pages: the panel is mounted once
+      in `__root.tsx`; an answer keeps streaming while switching apps (panel
+      and Chat); each box keeps its draft (text, files, web search), Chat's
+      per conversation; the Ask field comes back still "Thinking…"
+- [x] Each app's tree search and the Calendar's month are kept across app
+      switches (`src/stores/ui.ts`)
+- [x] Every app change slides (navbar, `f`, links from Jarvis / search, not
+      only Alt+H / Alt+L / the swipe); every app is preloaded once idle;
+      the Jarvis panel opens / closes with motion and the page glides aside
+- [x] Calendar: every profile's strips and tasks in one calendar (marked
+      with the profile's initial, dashed), or only this profile's (`P` /
+      the layers button); another profile's strip is edited / deleted
+      there from its dialog, its task opens in that profile
+- [x] Passwords: `i` goes into the master password field while locked
+- [x] The Jarvis bar's "done" / error state goes away on its own after
+      5 s (Stop's "Stopped" still 3 s)
+- [ ] Verify in a real browser: switch apps mid-answer (panel and Chat),
+      drafts after a reload, the slide on navbar clicks, the Calendar with
+      two profiles (toggle, edit / delete a strip of the other one)
+- [x] `pnpm build` + restart the server
+
 ## History of the notes app (before the merge)
 
 ### Notes 0. Scaffold (from the bookmarks app)

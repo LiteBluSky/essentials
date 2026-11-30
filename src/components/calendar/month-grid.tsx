@@ -185,13 +185,22 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
   const left = continued ? 0 : 3
   const right = continues ? 0 : 3
   const Icon = strip.done ? CircleCheckIcon : CircleIcon
-  // A calendar strip (not a task): it can be moved, resized and has a menu.
-  const event = strip.kind === 'event' ? events.get(strip.id) : undefined
+  // A calendar strip (not a task) of the profile in use: it can be moved,
+  // resized and has a menu. Another profile's opens its dialog instead.
+  const event =
+    strip.kind === 'event' && !strip.profile ? events.get(strip.id) : undefined
+  const other = strip.profile
   const selected = event !== undefined && edit.selectedId === event.id
   const grabbed = event !== undefined && edit.grabbedId === event.id
   const dragging = event !== undefined && edit.preview?.id === event.id
   return (
-    <Hint label={strip.title || undefined}>
+    <Hint
+      label={
+        other
+          ? `${strip.title || 'Untitled'} · in ${other.name}`
+          : strip.title || undefined
+      }
+    >
       <button
         type="button"
         data-strip={strip.kind}
@@ -213,6 +222,8 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
             ? colorClass(strip.color ?? '')
             : 'bg-muted text-foreground ring-1 ring-border ring-inset',
           strip.done && 'text-muted-foreground line-through',
+          // Another profile's: a touch quieter, dashed.
+          other && 'opacity-75 outline-1 outline-current/40 outline-dashed',
           event && 'cursor-grab transition-[box-shadow,scale,opacity]',
           selected &&
             'z-20 ring-2 ring-ring ring-offset-1 ring-offset-background',
@@ -224,7 +235,16 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
           // A task is opened, not the start of a new range.
           else e.stopPropagation()
         }}
-        onContextMenu={event && ((e) => edit.onStripContextMenu(event, e))}
+        onContextMenu={
+          event
+            ? (e) => edit.onStripContextMenu(event, e)
+            : (e) => {
+                // Not the day's menu: this strip's own dialog.
+                e.preventDefault()
+                e.stopPropagation()
+                onOpenStrip(strip)
+              }
+        }
         onClick={(e) => {
           if (!event) onOpenStrip(strip)
           // From the keyboard (Enter / Space): the pointer selects on its own.
@@ -232,6 +252,15 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
         }}
       >
         {strip.kind === 'task' && <Icon className="size-3 shrink-0" />}
+        {other && (
+          // The profile it's from, by its initial (its name in the hint).
+          <span
+            aria-label={`in ${other.name}`}
+            className="shrink-0 font-semibold uppercase opacity-70"
+          >
+            {other.name.slice(0, 1)}
+          </span>
+        )}
         <span className="truncate">{strip.title}</span>
         {event && selected && !continued && (
           <StripHandle

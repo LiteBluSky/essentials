@@ -35,7 +35,7 @@ import {
   useFileDrop,
 } from '@/hooks/use-attachments'
 import { parseAttachments } from '@/lib/attachments'
-import type { Attachment, AttachmentMeta } from '@/lib/attachments'
+import type { Attachment } from '@/lib/attachments'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
 import {
@@ -64,11 +64,12 @@ import type {
   ChangeSummary,
 } from '@/lib/assistant'
 import { messageActions, toolActivity } from '@/lib/chat'
-import type { ChatMessageView, ChatStreamEvent } from '@/lib/chat'
+import type { ChatMessageView, PendingMessage } from '@/lib/chat'
 import { useUndoRun } from '@/hooks/use-undo-run'
 import { useOpenInProfile } from '@/hooks/use-open-in-profile'
 import { requestOpen } from '@/lib/global-search'
 import { useMentionTarget } from '@/lib/jarvis-mention'
+import { useDraft } from '@/stores/jarvis'
 import type { SearchApp } from '@/lib/global-search'
 import { saveAnswerAsNote } from '@/server/chat.functions'
 import { ChatMarkdown } from './chat-markdown'
@@ -79,28 +80,8 @@ import { Hint } from '@/components/hint'
 
 /** A message being sent (shown until the server has saved the turn), with
  * the answer so far as it streams in, and the tool it's using meanwhile. */
-export type PendingMessage = {
-  text: string
-  /** The files sent with it. */
-  files?: Array<AttachmentMeta>
-  answer: string
-  tool: string | null
-}
-
-/** Applies a streamed event to the pending message. */
-export function streamInto(
-  pending: PendingMessage | null,
-  event: ChatStreamEvent,
-): PendingMessage | null {
-  if (!pending) return pending
-  if (event.type === 'text') {
-    return { ...pending, answer: pending.answer + event.delta }
-  }
-  // The text before tool calls was only a lead-in.
-  if (event.type === 'step') return { ...pending, answer: '' }
-  if (event.type === 'tool') return { ...pending, tool: event.name }
-  return pending
-}
+export { streamInto } from '@/lib/chat'
+export type { PendingMessage } from '@/lib/chat'
 
 // The conversation (shadcn message + bubble, in a message scroller that
 // follows the bottom) and what each answer created / found, with Open
@@ -516,6 +497,7 @@ function FoundMarker({
  * tap) comes back. Not focused on its own.
  */
 export function ChatComposer({
+  draftKey,
   busy,
   onSend,
   onCancel,
@@ -523,16 +505,16 @@ export function ChatComposer({
   mentions = enabled,
   drops = mentions,
 }: {
+  /** Where its draft (text, files, web search) is kept in Jarvis's store,
+   * so it outlives the page (see stores/jarvis.ts). */
+  draftKey: string
   busy: boolean
   /** `webSearch`: let Jarvis search the web for this message; `files`:
-   * what's attached to it (`text` may be empty then). */
-  onSend: (
-    text: string,
-    webSearch: boolean,
-    files: Array<Attachment>,
-  ) => Promise<boolean>
+   * what's attached to it (`text` may be empty then). A message that
+   * doesn't go through is put back into the draft by `sendChat`. */
+  onSend: (text: string, webSearch: boolean, files: Array<Attachment>) => void
   /** Stop (the button while busy, or Esc in the box): calls the message
-   * off; `onSend` then resolves false and the text comes back. */
+   * off; its text comes back. */
   onCancel: () => void
   /** `s` focuses it (no dialog open). */
   enabled: boolean
@@ -542,10 +524,12 @@ export function ChatComposer({
   drops?: boolean
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
-  const [text, setText] = useState('')
+  const [draft, setDraft] = useDraft(draftKey)
+  const { text, webSearch } = draft
+  const setText = (value: string) => setDraft({ text: value })
   // Web search for the next message only (off again once it's sent).
-  const [webSearch, setWebSearch] = useState(false)
-  const attachments = useAttachments()
+  const setWebSearch = (on: boolean) => setDraft({ webSearch: on })
+  const attachments = useAttachments(draftKey)
   const dragging = useFileDrop(drops, (files) => void attachments.add(files))
   const dictation = useDictation({
     onText: setText,
@@ -574,19 +558,14 @@ export function ChatComposer({
 
   const canSend =
     (!!text.trim() || attachments.files.length > 0) && !attachments.reading
-  const send = async () => {
+  const send = () => {
     const message = text.trim()
     if (!canSend || busy) return
     dictation.stop()
-    setText('')
     const web = webSearch
-    setWebSearch(false)
     const files = attachments.take()
-    // Put it back if it didn't go through.
-    if (!(await onSend(message, web, files))) {
-      setText(message)
-      attachments.restore(files)
-    }
+    setDraft({ text: '', webSearch: false, files: [] })
+    onSend(message, web, files)
   }
 
   return (
@@ -595,7 +574,7 @@ export function ChatComposer({
       className="relative mx-auto w-full max-w-3xl"
       onSubmit={(e) => {
         e.preventDefault()
-        void send()
+        send()
       }}
     >
       <InputGroup>
@@ -621,7 +600,7 @@ export function ChatComposer({
               !e.nativeEvent.isComposing
             ) {
               e.preventDefault()
-              void send()
+              send()
             } else if (e.key === 'Escape') {
               if (busy) {
                 // Esc first stops the answer being written.

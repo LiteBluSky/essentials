@@ -43,12 +43,12 @@ import {
 } from '@/lib/calendar/colors'
 import type { CalendarColor } from '@/lib/calendar/colors'
 import { parseDay } from '@/lib/calendar/layout'
+import type { CalendarProfile } from '@/lib/calendar/layout'
 import { eventInput } from '@/lib/calendar/schemas'
 import type { EventInput } from '@/lib/calendar/schemas'
 import { submitOnModEnter } from '@/lib/submit-shortcut'
 import { cn } from '@/lib/utils'
 import {
-  calendarQueryOptions,
   createEvent,
   deleteEvent,
   updateEvent,
@@ -60,7 +60,7 @@ import { Hint } from '@/components/hint'
 /** What the dialog is doing: a new strip over a range, or editing one. */
 export type EventEditor =
   | { mode: 'new'; from: string; to: string }
-  | { mode: 'edit'; event: CalendarEvent }
+  | { mode: 'edit'; event: CalendarEvent; profile?: CalendarProfile }
 
 /** The colour swatches are 8 to a row: h/l step one, k/j a row (the
  * Calendar's left / right / up / down keys, by their default key). */
@@ -118,7 +118,11 @@ export function EventDialog({
         {editor && (
           <EventForm
             // A fresh form for each strip.
-            key={editor.mode === 'edit' ? editor.event.id : 'new'}
+            key={
+              editor.mode === 'edit'
+                ? `${editor.profile?.id ?? 'here'}-${editor.event.id}`
+                : 'new'
+            }
             editor={editor}
             onDone={() => onOpenChange(false)}
           />
@@ -137,16 +141,21 @@ function EventForm({
 }) {
   const queryClient = useQueryClient()
   const event = editor.mode === 'edit' ? editor.event : null
+  const profile = editor.mode === 'edit' ? editor.profile : undefined
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const save = useMutation({
     mutationFn: async (value: EventInput) => {
-      if (event) await updateEvent({ data: { id: event.id, ...value } })
-      else await createEvent({ data: value })
+      if (event) {
+        await updateEvent({
+          data: { id: event.id, profile: profile?.id, ...value },
+        })
+      } else await createEvent({ data: value })
     },
     onSuccess: async (_, value) => {
       if (!event) rememberColor(value.color)
-      await queryClient.invalidateQueries(calendarQueryOptions)
+      // This profile's calendar and the others'.
+      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
       onDone()
     },
     onError: (error) =>
@@ -177,6 +186,7 @@ function EventForm({
           children={([from, to]) => (
             <DialogDescription>
               {from && to ? rangeLabel(from, to) : 'Pick a day'}
+              {profile && ` · in ${profile.name}`}
             </DialogDescription>
           )}
         />
@@ -308,6 +318,7 @@ function EventForm({
       {event && (
         <DeleteStripDialog
           event={event}
+          profile={profile}
           open={confirmDelete}
           onOpenChange={setConfirmDelete}
           onDeleted={onDone}
@@ -320,20 +331,24 @@ function EventForm({
 /** "Delete …?" for a strip (`d` confirms, so `d` `d` deletes). */
 export function DeleteStripDialog({
   event,
+  profile,
   open,
   onOpenChange,
   onDeleted,
 }: {
   event: CalendarEvent | null
+  /** Another profile's strip (the "all profiles" view). */
+  profile?: CalendarProfile
   open: boolean
   onOpenChange: (open: boolean) => void
   onDeleted?: () => void
 }) {
   const queryClient = useQueryClient()
   const remove = useMutation({
-    mutationFn: (id: number) => deleteEvent({ data: { id } }),
+    mutationFn: (id: number) =>
+      deleteEvent({ data: { id, profile: profile?.id } }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries(calendarQueryOptions)
+      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
       onOpenChange(false)
       onDeleted?.()
       toast.add({ title: 'Deleted', type: 'success' })

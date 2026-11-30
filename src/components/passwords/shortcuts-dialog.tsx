@@ -87,6 +87,10 @@ const GROUPS: Array<ShortcutGroup> = [
         action: 'Lock (asks for the master password again)',
       },
       {
+        id: 'passwords.unlock',
+        action: 'Locked: go to the master password box',
+      },
+      {
         keys: [['Enter']],
         action: 'In the master password box: unlock',
       },

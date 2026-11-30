@@ -4,6 +4,7 @@ import type { ChatMessage } from '@/db/schema'
 import type { AssistantResult } from '@/lib/assistant'
 import { ASSISTANT_NAME, isFinancePart } from '@/lib/assistant'
 import { attachmentsInput } from '@/lib/attachments'
+import type { AttachmentMeta } from '@/lib/attachments'
 
 // The Chat app: ask about anything stored (bookmarks, notes, tasks), and have
 // it create tasks / notes or open items. See chat.server.ts.
@@ -124,4 +125,28 @@ export function messageActions(message: ChatMessage): AssistantResult | null {
   } catch {
     return null
   }
+}
+
+/** A message on its way: what was sent, and the answer as it streams in. */
+export type PendingMessage = {
+  text: string
+  /** The files sent with it. */
+  files?: Array<AttachmentMeta>
+  answer: string
+  tool: string | null
+}
+
+/** Applies a streamed event to the pending message. */
+export function streamInto(
+  pending: PendingMessage | null,
+  event: ChatStreamEvent,
+): PendingMessage | null {
+  if (!pending) return pending
+  if (event.type === 'text') {
+    return { ...pending, answer: pending.answer + event.delta }
+  }
+  // The text before tool calls was only a lead-in.
+  if (event.type === 'step') return { ...pending, answer: '' }
+  if (event.type === 'tool') return { ...pending, tool: event.name }
+  return pending
 }

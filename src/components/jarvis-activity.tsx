@@ -36,7 +36,7 @@ function isTyping(target: EventTarget | null) {
  * small bar centred in the space above the header, so it never covers the
  * navbar. While a request runs: a spinner and Stop (Esc too, when not
  * typing and nothing else wants it); a request that finished while its
- * prompt was gone (another app) leaves "Open in Chat" until dismissed.
+ * prompt was gone (another app) leaves "Open in Chat" for 5 s (or until dismissed).
  * Deliberately not a toast: toasts count as dialogs and hold the app keys
  * and the swipe, and this must leave them free.
  */

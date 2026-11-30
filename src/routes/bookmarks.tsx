@@ -45,6 +45,7 @@ import { useGlobalSearch } from '@/hooks/use-global-search'
 import { useFavorite } from '@/hooks/bookmarks/use-favorite'
 import { useTreeKeyboard } from '@/hooks/bookmarks/use-tree-keyboard'
 import { APP_NAME } from '@/lib/config'
+import { useTreeQuery } from '@/stores/ui'
 import { useShortcutLabels, useShortcuts } from '@/lib/shortcuts'
 import {
   buildTree,
@@ -74,7 +75,8 @@ function Home() {
   const { data } = useSuspenseQuery(bookmarksTreeQueryOptions)
   const tree = useMemo(() => buildTree(data.folders, data.links), [data])
 
-  const [query, setQuery] = useState('')
+  // Kept across app switches (stores/ui.ts).
+  const [query, setQuery] = useTreeQuery('bookmarks')
   const visible = useMemo(() => filterTree(tree, query), [tree, query])
   const searching = query.trim().length > 0
   const favorites = useMemo(() => favoriteLinks(data.links), [data])

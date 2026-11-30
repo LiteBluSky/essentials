@@ -49,6 +49,7 @@ import { useExpandedFolders } from '@/hooks/use-expanded-folders'
 import { useGlobalSearch } from '@/hooks/use-global-search'
 import { useTreeKeyboard } from '@/hooks/passwords/use-tree-keyboard'
 import { APP_NAME } from '@/lib/config'
+import { useTreeQuery } from '@/stores/ui'
 import { useShortcutLabels, useShortcuts } from '@/lib/shortcuts'
 import { buildTree, filterTree, findFolder } from '@/lib/passwords/tree'
 import { lockVault, touchVault, useUnlocked } from '@/lib/passwords/vault'
@@ -87,7 +88,8 @@ function Home() {
   const unlocked = useUnlocked() && vault !== null
   const tree = useMemo(() => buildTree(data.folders, data.passwords), [data])
 
-  const [query, setQuery] = useState('')
+  // Kept across app switches (stores/ui.ts).
+  const [query, setQuery] = useTreeQuery('passwords')
   const visible = useMemo(() => filterTree(tree, query), [tree, query])
   const searching = query.trim().length > 0
 

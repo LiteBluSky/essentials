@@ -104,7 +104,7 @@ export function wasCancelled(id: string) {
 /**
  * The request ended on its own. `seen`: the prompt that started it is still
  * on screen and shows the result, so the indicator just goes; otherwise it
- * stays with "Open in Chat" (or the error) until dismissed.
+ * shows "Open in Chat" (or the error) for `DONE_MS`, or until dismissed.
  */
 export function finishActivity(
   id: string,
@@ -125,7 +125,11 @@ export function finishActivity(
     conversationId,
     error,
   })
+  dismissActivity(id, DONE_MS)
 }
+
+/** How long a finished one stays in the indicator (ms). */
+const DONE_MS = 5000
 
 function subscribe(listener: () => void) {
   listeners.add(listener)

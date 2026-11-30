@@ -24,16 +24,10 @@ import { AppFooter } from '@/components/app-footer'
 import { AppNav } from '@/components/app-nav'
 import { ChatMenu } from '@/components/chat/chat-menu'
 import { ShortcutsDialog } from '@/components/chat/shortcuts-dialog'
-import {
-  ChatComposer,
-  ChatThread,
-  streamInto,
-} from '@/components/chat/chat-thread'
-import { lastConversation, refreshKey, rememberConversation } from '@/lib/chat'
-import { streamChatMessage } from '@/lib/chat-stream'
-import { attachmentMeta } from '@/lib/attachments'
+import { ChatComposer, ChatThread } from '@/components/chat/chat-thread'
+import { lastConversation, rememberConversation } from '@/lib/chat'
 import type { Attachment } from '@/lib/attachments'
-import type { PendingMessage } from '@/components/chat/chat-thread'
+import { cancelChat, chatDraftKey, sendChat, useJarvis } from '@/stores/jarvis'
 import { GlobalSearch } from '@/components/global-search'
 import { ProfileButton } from '@/components/profile-switcher'
 import { ThemeToggle } from '@/components/theme-toggle'
@@ -65,15 +59,11 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { toast } from '@/components/ui/toast'
-import { useCancelRequest } from '@/hooks/use-cancel-request'
 import type { ChatConversation } from '@/db/schema'
 import { useConfirmKey } from '@/hooks/use-confirm-key'
 import { APP_NAME } from '@/lib/config'
 import { databasesQueryOptions } from '@/server/databases.functions'
-import {
-  assistantEnabledQueryOptions,
-  assistantHistoryQueryOptions,
-} from '@/server/assistant.functions'
+import { assistantEnabledQueryOptions } from '@/server/assistant.functions'
 import {
   chatConversationsQueryOptions,
   chatMessagesQueryOptions,
@@ -145,7 +135,10 @@ function ChatPage() {
     enabled: conversationId !== undefined,
   })
 
-  const [pending, setPending] = useState<PendingMessage | null>(null)
+  // A message on its way lives in Jarvis's store: leaving Chat and coming
+  // back finds it still streaming (stores/jarvis.ts).
+  const run = useJarvis((s) => s.runs.chat)
+  const pending = run?.pending ?? null
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [toDelete, setToDelete] = useState<ChatConversation | null>(null)
@@ -177,83 +170,45 @@ function ChatPage() {
     }
   }, [conversationId])
 
-  const request = useCancelRequest()
-  const send = useMutation({
-    mutationFn: ({
-      text,
-      webSearch,
-      files,
-      requestId,
-      signal,
-    }: {
-      text: string
-      webSearch: boolean
-      files: Array<Attachment>
-      requestId: string
-      signal: AbortSignal
-    }) =>
-      streamChatMessage(
-        {
-          conversationId: conversationId ?? null,
-          text,
-          attachments: files,
-          now: new Date().toISOString(),
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          webSearch,
-          requestId,
-        },
-        (event) => setPending((p) => streamInto(p, event)),
-        signal,
-      ),
-  })
+  // Where the page is now, for a send that ends after it moved on.
+  const here = useRef(conversationId)
+  here.current = conversationId
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
-  const onSend = async (
+  const onSend = (
     text: string,
     webSearch: boolean,
     files: Array<Attachment>,
   ) => {
-    setPending({ text, files: attachmentMeta(files), answer: '', tool: null })
-    const started = request.start({ web: webSearch })
-    let conversation: number | null = null
-    let failure: string | undefined
-    try {
-      const { conversationId: id, apps } = await send.mutateAsync({
-        text,
-        webSearch,
-        files,
-        ...started,
-      })
-      conversation = id
-      // Load the saved conversation before dropping the pending bubble.
-      await queryClient.fetchQuery({
-        ...chatMessagesQueryOptions(id),
-        staleTime: 0,
-      })
-      openConversation(id)
-      void queryClient.invalidateQueries(chatConversationsQueryOptions)
-      void queryClient.invalidateQueries(assistantHistoryQueryOptions)
-      for (const app of apps) {
-        void queryClient.invalidateQueries({ queryKey: [refreshKey(app)] })
-      }
-      return true
-    } catch (error) {
-      // Stopped by the user (the Jarvis indicator says so): the message
-      // goes back into the box.
-      if (request.wasCancelled(started.requestId)) return false
-      failure = error instanceof Error ? error.message : String(error)
-      toast.add({
-        title: "Couldn't send that",
-        description: error instanceof Error ? error.message : String(error),
-        type: 'error',
-      })
-      return false
-    } finally {
-      request.finish(started.requestId, {
-        conversationId: conversation,
-        error: failure,
-      })
-      setPending(null)
-    }
+    const from = conversationId
+    void sendChat({
+      slot: 'chat',
+      conversationId: conversationId ?? null,
+      text,
+      webSearch,
+      files,
+      draftKey: chatDraftKey(conversationId),
+      queryClient,
+      seen: () => window.location.pathname.startsWith('/chat'),
+      onError: (message) =>
+        toast.add({
+          title: "Couldn't send that",
+          description: message,
+          type: 'error',
+        }),
+    }).then((id) => {
+      if (id === null) return
+      // Still on Chat, on the conversation it was sent from: show it there.
+      // Elsewhere, it's the one Chat reopens.
+      if (mounted.current && here.current === from) openConversation(id)
+      else rememberConversation(id)
+    })
   }
 
   const remove = useMutation({
@@ -572,9 +527,12 @@ function ChatPage() {
             </div>
 
             <ChatComposer
-              busy={send.isPending}
+              // A draft per conversation, kept while switching apps.
+              key={chatDraftKey(conversationId)}
+              draftKey={chatDraftKey(conversationId)}
+              busy={!!run}
               onSend={onSend}
-              onCancel={() => request.cancel()}
+              onCancel={() => cancelChat('chat')}
               enabled={!dialogOpen}
             />
           </section>

@@ -34,6 +34,8 @@ it. Add new tasks there rather than doing unplanned work.
 | DB            | SQLite (one file) via `@libsql/client`                            |
 | ORM           | Drizzle (`drizzle-orm/libsql`, `drizzle-kit`)                     |
 | Data fetching | TanStack Query (SSR-integrated via `router-ssr-query`)            |
+| Client state  | zustand (`src/stores/`): UI state that must outlive a route       |
+| Animation     | `motion` (`motion/react`, `animate` from `motion`)                |
 | Forms         | TanStack Form + Zod                                               |
 | UI            | shadcn/ui (`base-nova`, **Base UI** engine) + Tailwind v4, lucide |
 | Markdown      | `react-markdown` + `remark-gfm` + `remark-breaks`, typography     |
@@ -117,6 +119,31 @@ Each app is self-contained and namespaced; only the shell is shared.
   and items to `search.server.ts`; render `<AssistantBox>` under the header
   and prefetch `assistantEnabledQueryOptions` in its loader; add its page to
   `PAGES` in `public/sw.js` (bump the cache name).
+
+## One app, not pages
+
+Switching apps must feel like moving within one app: nothing resets, nothing
+waits on the server. **State that should outlive a page lives in a zustand
+store in `src/stores/`**, never only in a route component's `useState`:
+
+- `stores/jarvis.ts` (`useJarvis`): the panel (open, conversation), each
+  Jarvis box's draft (`useDraft(key)`: `field`, `panel`, `chat:<id|new>`;
+  text, files via `useAttachments(key)`, web search) and the requests on
+  their way. `sendChat({ slot, … })` runs a chat message outside React and
+  streams it into `runs[slot].pending`, so leaving the page doesn't drop it;
+  a failed / stopped one goes back into its draft. The Ask field's request
+  is `ask`. Panel state + draft text persist (localStorage `jarvis`).
+- `stores/ui.ts` (`useUi`): each tree's search (`useTreeQuery(app)`), the
+  Calendar's month, its profile scope (persisted, localStorage `ui`).
+- Both persist with `skipHydration` and are rehydrated in `AppShell`
+  (`__root.tsx`), so the first client render matches the server's.
+- The Jarvis panel (`AssistantSidebar`) is mounted **once in `__root.tsx`**
+  (hidden on Chat), never per page; pages render `AssistantBox` for the
+  field only.
+- `useAppTransitions` (`hooks/use-app-switch.ts`, in `AppShell`) slides the
+  new app's content in on **every** app change (direction from `APPS`
+  order, or the Alt+H / Alt+L step), with `motion`'s `animate`, and preloads
+  every app's route + data once the page is idle.
 
 ## Data model (`src/db/schema.ts`)
 
@@ -908,7 +935,7 @@ is only in memory (`useUnlocked`): a reload, `L` / ⋮ → Lock, or
 `IDLE_LOCK_MS` (15 min) without a key press or click locks it. Locked, the
 page shows only `LockScreen` (`vault-forms.tsx`: "Choose a master
 password" the first time, else Unlock; the field isn't focused on load,
-like the Jarvis field); the tree keys are off. No
+like the Jarvis field: `i` goes into it); the tree keys are off. No
 recovery: a forgotten master password loses the passwords. ⋮ → Change
 master password re-seals every secret in the browser and saves it all at
 once (`rekeyVault`; refused if the passwords changed meanwhile). Import /
@@ -1069,6 +1096,18 @@ off on that side.
   from the `tasks` table (`calendar.server.ts`), like the global search.
 - One query (`calendarQueryOptions`, key `['calendar', 'data']`): every
   strip plus the dated tasks. The whole grid renders after hydration.
+- **Every profile in one calendar**: with remote databases set up, the
+  other profiles' strips and dated tasks show too
+  (`otherCalendarsQueryOptions`, `['calendar', 'others']`,
+  `loadOtherCalendars`: each profile via `inProfile` / `withDatabase`; an
+  unreachable one comes back empty with its error), dashed and marked with
+  the profile's initial (`Strip.profile`; its name in the hint). `P` or the
+  header's layers button switches between all profiles and this one
+  (`calendarScope`, `stores/ui.ts`). Another profile's strip isn't dragged:
+  a click (or right click) opens its dialog, which saves / deletes it in
+  its profile (`profile` on `updateEvent` / `deleteEvent`); its task opens
+  in Tasks in that profile (`useOpenInProfile`). Invalidate `['calendar']`
+  to refresh both.
 - **Strip list** (`i`, `strips-dialog.tsx`): every strip in a `Command`
   dialog, earliest first (past ones dimmed), opening on the first not
   over yet. The list has focus, not the filter: `j`/`k` (↓/↑), `gg`/`G`,
@@ -1210,7 +1249,7 @@ runs (the field, the panel, Chat, Advice — all through
 the header says so with Stop (Esc too, when not typing); it survives
 switching apps, so a request can be stopped from anywhere. One that
 finished while its prompt was gone (another app) leaves "Open in Chat"
-(or the error) until dismissed; a stop shows "Stopped" for 3 s. **Not a
+(or the error) for 5 s, or until dismissed; a stop shows "Stopped" for 3 s. **Not a
 toast** on purpose: toasts hold the app keys and the swipe.
 
 **Navbar** (`components/app-nav.tsx`, every app): one icon button per

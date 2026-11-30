@@ -33,6 +33,10 @@ const GROUPS: Array<ShortcutGroup> = [
         id: 'calendar.tasks',
         action: 'Open the focused day’s tasks in Tasks',
       },
+      {
+        id: 'calendar.profiles',
+        action: 'Show every profile’s strips and tasks / only this one’s',
+      },
     ],
   },
   {

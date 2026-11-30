@@ -58,6 +58,7 @@ import { useTreeKeyboard } from '@/hooks/tasks/use-tree-keyboard'
 import { useExpandedFolders } from '@/hooks/use-expanded-folders'
 import { useGlobalSearch } from '@/hooks/use-global-search'
 import { APP_NAME } from '@/lib/config'
+import { useTreeQuery } from '@/stores/ui'
 import { useShortcutLabels, useShortcuts } from '@/lib/shortcuts'
 import type { TaskInput } from '@/lib/tasks/schemas'
 import {
@@ -126,7 +127,8 @@ function Home() {
     () => (day ? filterDay(shown, day) : shown),
     [shown, day],
   )
-  const [query, setQuery] = useState('')
+  // Kept across app switches (stores/ui.ts).
+  const [query, setQuery] = useTreeQuery('tasks')
   const visible = useMemo(() => filterTree(dated, query), [dated, query])
   const searching = query.trim().length > 0
   // Any filter on (search or day): folders forced open, no drag and drop.

@@ -1,6 +1,6 @@
 import { asc, eq, isNotNull } from 'drizzle-orm'
 
-import { db } from '@/db'
+import { db, listProfiles, profileHandle, withDatabase } from '@/db'
 import { calendarEvents, tasks } from '@/db/schema'
 import type { EventInput } from '@/lib/calendar/schemas'
 
@@ -44,4 +44,36 @@ export async function editEvent(id: number, input: EventInput) {
 
 export async function removeEvent(id: number) {
   await db.delete(calendarEvents).where(eq(calendarEvents.id, id))
+}
+
+/** Runs `fn` in a profile (`undefined` = the one in use). */
+export async function inProfile<T>(
+  profile: number | null | undefined,
+  fn: () => Promise<T>,
+) {
+  if (profile === undefined) return fn()
+  return withDatabase(await profileHandle(profile), fn)
+}
+
+/** Every other profile's calendar (strips + dated tasks), for the
+ * Calendar's "all profiles" view. One that can't be reached comes back
+ * empty with its error, so the rest still show. */
+export async function loadOtherCalendars() {
+  const others = (await listProfiles()).filter((p) => !p.active)
+  return Promise.all(
+    others.map(async ({ id, name }) => {
+      try {
+        const data = await inProfile(id, loadCalendar)
+        return { id, name, ...data, error: null }
+      } catch (error) {
+        return {
+          id,
+          name,
+          events: [],
+          tasks: [],
+          error: error instanceof Error ? error.message : String(error),
+        }
+      }
+    }),
+  )
 }

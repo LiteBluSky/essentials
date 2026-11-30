@@ -44,6 +44,10 @@ body {
    inset): the page re-centres in the room left of it, and the toasts move
    left of it. */
 @media (width >= 80rem) {
+  /* The page glides aside as the panel opens / closes. */
+  body {
+    transition: padding-right 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
   body:has([data-jarvis-sidebar][data-open='true']) {
     padding-right: 25.5rem;
   }

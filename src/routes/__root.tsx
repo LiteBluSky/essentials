@@ -8,15 +8,19 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 import { useEffect } from 'react'
 
 import { AppSwitcher } from '@/components/app-switcher'
+import { AssistantSidebar } from '@/components/assistant-sidebar'
 import { JarvisActivity } from '@/components/jarvis-activity'
 import { ProfileSwitcher } from '@/components/profile-switcher'
 import { SwipeApps } from '@/components/swipe-apps'
 import { ToastEscape, ToastUndo } from '@/components/toast-escape'
 import { Toaster } from '@/components/ui/toast'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { useAppTransitions } from '@/hooks/use-app-switch'
 import { registerServiceWorker } from '@/hooks/use-install-app'
 import { APP_NAME } from '@/lib/config'
 import { THEME_SCRIPT } from '@/lib/theme'
+import { useJarvis } from '@/stores/jarvis'
+import { useUi } from '@/stores/ui'
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 
 import appCss from '../styles.css?url'
@@ -81,6 +85,10 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             <ToastUndo />
             <SwipeApps />
             <JarvisActivity />
+            {/* One Jarvis panel for the whole app (desktop): it never
+                unmounts when switching apps. */}
+            <AssistantSidebar />
+            <AppShell />
           </TooltipProvider>
         </Toaster>
         <TanStackDevtools
@@ -99,4 +107,15 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </body>
     </html>
   )
+}
+
+/** What runs once for the whole app, in the browser: the client stores
+ * read back what they kept, and app changes slide / preload. */
+function AppShell() {
+  useEffect(() => {
+    void useJarvis.persist.rehydrate()
+    void useUi.persist.rehydrate()
+  }, [])
+  useAppTransitions()
+  return null
 }
