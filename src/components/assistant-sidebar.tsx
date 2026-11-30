@@ -42,6 +42,22 @@ const DESKTOP = '(min-width: 80rem)'
 
 /** Whether the sidebar is the Jarvis shown (xl and up); false on the
  * server and below `xl`. */
+/** Below `lg` (phones): the Ask Jarvis field floats at the bottom, mounted
+ * once for the whole app (`PhoneAssistant`). False on the server. */
+export function usePhoneAssistant() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = window.matchMedia(PHONE)
+      query.addEventListener('change', onChange)
+      return () => query.removeEventListener('change', onChange)
+    },
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  )
+}
+
+const PHONE = '(width < 64rem)'
+
 export function useDesktopAssistant() {
   return useSyncExternalStore(
     (onChange) => {

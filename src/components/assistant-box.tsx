@@ -1,14 +1,18 @@
 import {
   useMutation,
+  useQuery,
   useQueryClient,
   useSuspenseQuery,
 } from '@tanstack/react-query'
-import { useNavigate } from '@tanstack/react-router'
+import { useLocation, useNavigate } from '@tanstack/react-router'
 import { format } from 'date-fns'
 import { ArrowUpIcon, SquareIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 
-import { useDesktopAssistant } from '@/components/assistant-sidebar'
+import {
+  useDesktopAssistant,
+  usePhoneAssistant,
+} from '@/components/assistant-sidebar'
 import { overlayOpen } from '@/components/app-switcher'
 import {
   AttachButton,
@@ -82,18 +86,44 @@ export function AssistantBox({
 }) {
   const { data: available } = useSuspenseQuery(assistantEnabledQueryOptions)
   const desktop = useDesktopAssistant()
-  if (!available) return null
-  // From `xl` up Jarvis is the chat panel on the right (AssistantSidebar,
-  // mounted once in __root.tsx); below, this field (floating at the bottom
-  // on phones). CSS shows one, and only that one takes `s`.
+  const phone = usePhoneAssistant()
+  // Phones (`PhoneAssistant`) and desktop (`AssistantSidebar`) have theirs
+  // mounted once in __root.tsx, so switching apps never redraws them; only
+  // the in-between widths (`lg` to `xl`) have the field in the page.
+  if (!available || phonesOnly) return null
   return (
-    <div className={phonesOnly ? 'lg:hidden' : 'xl:hidden'}>
-      <AssistantField enabled={enabled && !desktop} />
+    <div className="max-lg:hidden xl:hidden">
+      <AssistantField enabled={enabled && !desktop && !phone} />
     </div>
   )
 }
 
-function AssistantField({ enabled }: { enabled: boolean }) {
+/**
+ * Phones (below `lg`): the Ask Jarvis field floating at the bottom, mounted
+ * once for the whole app (__root.tsx), not per page, so it stays put while
+ * switching apps (no flicker, no jump). Not on Chat, which has its own box.
+ * `s` is off while a dialog or menu is open.
+ */
+export function PhoneAssistant() {
+  const { data: available = false } = useQuery(assistantEnabledQueryOptions)
+  const phone = usePhoneAssistant()
+  const onChat = useLocation({ select: (l) => l.pathname.startsWith('/chat') })
+  if (!available || onChat) return null
+  return (
+    <div className="lg:hidden">
+      <AssistantField enabled={phone} docked />
+    </div>
+  )
+}
+
+function AssistantField({
+  enabled,
+  docked = false,
+}: {
+  enabled: boolean
+  /** Floating at the bottom (phones), in a `MobileDock`. */
+  docked?: boolean
+}) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const openInProfile = useOpenInProfile()
@@ -125,7 +155,7 @@ function AssistantField({ enabled }: { enabled: boolean }) {
     if (!enabled) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
-      if (!isShortcut(e, 'global.assistant')) return
+      if (!isShortcut(e, 'global.assistant') || overlayOpen()) return
       e.preventDefault()
       ref.current?.focus()
     }
@@ -389,133 +419,132 @@ function AssistantField({ enabled }: { enabled: boolean }) {
   // Laid out exactly like Chat's box (ChatComposer): the field, then a row
   // with the mic and the send button. On phones it floats at the bottom
   // (MobileDock), as Chat's does.
-  return (
-    <MobileDock>
-      <form
-        className="relative"
-        onSubmit={(e) => {
-          e.preventDefault()
-          send()
-        }}
-      >
-        <InputGroup>
-          <InputGroupTextarea
-            ref={ref}
-            rows={1}
-            className="max-h-48 min-h-10 overflow-y-auto"
-            aria-label={`Ask ${ASSISTANT_NAME}: a task, a reminder, a note or a question`}
-            placeholder={`Ask ${ASSISTANT_NAME} anything… (@ links to an item)`}
-            enterKeyHint="send"
+  const field = (
+    <form
+      className="relative"
+      onSubmit={(e) => {
+        e.preventDefault()
+        send()
+      }}
+    >
+      <InputGroup>
+        <InputGroupTextarea
+          ref={ref}
+          rows={1}
+          className="max-h-48 min-h-10 overflow-y-auto"
+          aria-label={`Ask ${ASSISTANT_NAME}: a task, a reminder, a note or a question`}
+          placeholder={`Ask ${ASSISTANT_NAME} anything… (@ links to an item)`}
+          enterKeyHint="send"
+          value={text}
+          disabled={pending}
+          onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            const files = pastedFiles(e)
+            if (!files) return
+            e.preventDefault()
+            void attachments.add(files)
+          }}
+          onKeyDown={(e) => {
+            if (
+              e.key === 'Enter' &&
+              !e.shiftKey &&
+              !e.nativeEvent.isComposing
+            ) {
+              e.preventDefault()
+              send()
+            } else if (e.key === 'Escape') {
+              dictation.finish()
+              e.currentTarget.blur()
+            } else if (
+              (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
+              !e.shiftKey &&
+              !e.altKey &&
+              !e.ctrlKey &&
+              !e.metaKey
+            ) {
+              // Like a terminal: ↑ on the first line brings back older
+              // requests, ↓ on the last line newer ones, then the draft.
+              const el = e.currentTarget
+              const older = e.key === 'ArrowUp'
+              const edge = older
+                ? !el.value.slice(0, el.selectionStart).includes('\n')
+                : !el.value.slice(el.selectionEnd).includes('\n')
+              if (!edge || (!older && !history.browsing())) return
+              e.preventDefault()
+              void history.recall(older ? 1 : -1, text).then((next) => {
+                if (next === null) return
+                setText(next)
+                requestAnimationFrame(() =>
+                  el.setSelectionRange(next.length, next.length),
+                )
+              })
+            }
+          }}
+        />
+        <ReferenceAutocomplete target={ref} />
+        <AttachmentChips
+          files={attachments.files}
+          onRemove={attachments.remove}
+          disabled={pending}
+        />
+        {/* The same bottom row as Chat's box. */}
+        <InputGroupAddon align="block-end" className="p-2">
+          {!text && !pending && !dictation.listening && (
+            <ShortcutKey id="global.assistant" className="max-lg:hidden" />
+          )}
+          <AttachButton
+            onFiles={(files) => void attachments.add(files)}
+            disabled={pending}
+          />
+          <DictateButton
+            dictation={dictation}
             value={text}
             disabled={pending}
-            onChange={(e) => setText(e.target.value)}
-            onPaste={(e) => {
-              const files = pastedFiles(e)
-              if (!files) return
-              e.preventDefault()
-              void attachments.add(files)
-            }}
-            onKeyDown={(e) => {
-              if (
-                e.key === 'Enter' &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
-                e.preventDefault()
-                send()
-              } else if (e.key === 'Escape') {
-                dictation.finish()
-                e.currentTarget.blur()
-              } else if (
-                (e.key === 'ArrowUp' || e.key === 'ArrowDown') &&
-                !e.shiftKey &&
-                !e.altKey &&
-                !e.ctrlKey &&
-                !e.metaKey
-              ) {
-                // Like a terminal: ↑ on the first line brings back older
-                // requests, ↓ on the last line newer ones, then the draft.
-                const el = e.currentTarget
-                const older = e.key === 'ArrowUp'
-                const edge = older
-                  ? !el.value.slice(0, el.selectionStart).includes('\n')
-                  : !el.value.slice(el.selectionEnd).includes('\n')
-                if (!edge || (!older && !history.browsing())) return
-                e.preventDefault()
-                void history.recall(older ? 1 : -1, text).then((next) => {
-                  if (next === null) return
-                  setText(next)
-                  requestAnimationFrame(() =>
-                    el.setSelectionRange(next.length, next.length),
-                  )
-                })
-              }
-            }}
+            size="icon-sm"
           />
-          <ReferenceAutocomplete target={ref} />
-          <AttachmentChips
-            files={attachments.files}
-            onRemove={attachments.remove}
+          <WebSearchToggle
+            on={webSearch}
+            onChange={setWebSearch}
             disabled={pending}
           />
-          {/* The same bottom row as Chat's box. */}
-          <InputGroupAddon align="block-end" className="p-2">
-            {!text && !pending && !dictation.listening && (
-              <ShortcutKey id="global.assistant" className="max-lg:hidden" />
-            )}
-            <AttachButton
-              onFiles={(files) => void attachments.add(files)}
-              disabled={pending}
-            />
-            <DictateButton
-              dictation={dictation}
-              value={text}
-              disabled={pending}
-              size="icon-sm"
-            />
-            <WebSearchToggle
-              on={webSearch}
-              onChange={setWebSearch}
-              disabled={pending}
-            />
-            {pending && (
-              <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Spinner />
-                {running.web ? 'Searching the web…' : 'Thinking…'}
-              </span>
-            )}
-            {pending ? (
-              <Hint label={'Stop: cancel this request (Esc)'}>
-                <InputGroupButton
-                  variant="default"
-                  size="icon-sm"
-                  type="button"
-                  aria-label="Stop"
-                  onClick={cancel}
-                >
-                  <SquareIcon className="fill-current" />
-                </InputGroupButton>
-              </Hint>
-            ) : (
-              <Hint label={'Send (Enter)'}>
-                <InputGroupButton
-                  variant="default"
-                  size="icon-sm"
-                  type="submit"
-                  className="ml-auto"
-                  disabled={!canSend}
-                  aria-label="Send"
-                >
-                  <ArrowUpIcon />
-                </InputGroupButton>
-              </Hint>
-            )}
-          </InputGroupAddon>
-        </InputGroup>
-        <DropHint show={dragging} />
-      </form>
-    </MobileDock>
+          {pending && (
+            <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Spinner />
+              {running.web ? 'Searching the web…' : 'Thinking…'}
+            </span>
+          )}
+          {pending ? (
+            <Hint label={'Stop: cancel this request (Esc)'}>
+              <InputGroupButton
+                variant="default"
+                size="icon-sm"
+                type="button"
+                aria-label="Stop"
+                onClick={cancel}
+              >
+                <SquareIcon className="fill-current" />
+              </InputGroupButton>
+            </Hint>
+          ) : (
+            <Hint label={'Send (Enter)'}>
+              <InputGroupButton
+                variant="default"
+                size="icon-sm"
+                type="submit"
+                className="ml-auto"
+                disabled={!canSend}
+                aria-label="Send"
+              >
+                <ArrowUpIcon />
+              </InputGroupButton>
+            </Hint>
+          )}
+        </InputGroupAddon>
+      </InputGroup>
+      <DropHint show={dragging} />
+    </form>
   )
+  return docked ? <MobileDock>{field}</MobileDock> : field
 }
 
 /** "Deleted note “X”", "Changed task “Y” · renamed", at most 5 lines. */

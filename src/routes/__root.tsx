@@ -9,6 +9,7 @@ import { useEffect } from 'react'
 
 import { AppSwitcher } from '@/components/app-switcher'
 import { AssistantSidebar } from '@/components/assistant-sidebar'
+import { PhoneAssistant } from '@/components/assistant-box'
 import { JarvisActivity } from '@/components/jarvis-activity'
 import { ProfileSwitcher } from '@/components/profile-switcher'
 import { SwipeApps } from '@/components/swipe-apps'
@@ -88,6 +89,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             {/* One Jarvis panel for the whole app (desktop): it never
                 unmounts when switching apps. */}
             <AssistantSidebar />
+            {/* And one Ask Jarvis field on phones, for the same reason. */}
+            <PhoneAssistant />
             <AppShell />
           </TooltipProvider>
         </Toaster>

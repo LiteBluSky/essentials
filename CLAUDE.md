@@ -137,9 +137,11 @@ store in `src/stores/`**, never only in a route component's `useState`:
   Calendar's month, its profile scope (persisted, localStorage `ui`).
 - Both persist with `skipHydration` and are rehydrated in `AppShell`
   (`__root.tsx`), so the first client render matches the server's.
-- The Jarvis panel (`AssistantSidebar`) is mounted **once in `__root.tsx`**
-  (hidden on Chat), never per page; pages render `AssistantBox` for the
-  field only.
+- The Jarvis panel (`AssistantSidebar`, `xl` up) and the phones' floating
+  Ask field (`PhoneAssistant`, below `lg`) are mounted **once in
+  `__root.tsx`** (not on Chat), never per page, so switching apps doesn't
+  redraw them (no flicker); pages render `AssistantBox`, which is only the
+  in-page field from `lg` to `xl`.
 - `useAppTransitions` (`hooks/use-app-switch.ts`, in `AppShell`) slides the
   new app's content in on **every** app change (direction from `APPS`
   order, or the Alt+H / Alt+L step), with `motion`'s `animate`, and preloads
@@ -727,12 +729,11 @@ Chat conversation (`streamChatMessage`; Chat's `ChatThread` and
 and pages until New; the id is in `assistant:conversation`, open/closed in
 `assistant:sidebar`. Empty, it says in a line what it can do. While open
 the page re-centres left of it (`body` padding-right in `styles.css`) and
-toasts move left of it. `AssistantBox` renders both the field
-(`xl:hidden`) and the panel (`max-xl:hidden`), so there's no flash on load;
-only the visible one takes `s`. Finances and Calendar render it with
-`phonesOnly`: the floating field on phones (below `lg`) and the panel from
-`xl`, nothing in between (they keep their room); their loaders prefetch
-`assistantEnabledQueryOptions`.
+toasts move left of it. The panel and the phones' field live in
+`__root.tsx`; a page's `AssistantBox` is the field from `lg` to `xl` only
+(CSS shows one Jarvis at a time, and only that one takes `s`). Finances
+and Calendar render it with `phonesOnly`: nothing in the page (they keep
+their room); their loaders prefetch `assistantEnabledQueryOptions`.
 
 The field is laid out exactly like Chat's box (`ChatComposer`) at every
 width: the textarea (same placeholder), then a bottom row with the `s`
@@ -749,7 +750,7 @@ behind it, and the field
 itself is opaque; `z-40`, so over the page but under
 dialogs, menus and popovers (`z-50`). The dock puts its
 height in `--dock-height` on `<html>`, which `styles.css` uses (phones
-only) as the `<main>`'s bottom padding (`main:has([data-mobile-dock])`;
+only) as the `<main>`'s bottom padding (`body:has([data-mobile-dock]) main`;
 plus 2rem, the fade's height, so the page's end clears the fade),
 inside its `min-h-dvh`: a short page fits the screen with no scroll, a
 long one scrolls clear of it, and

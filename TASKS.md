@@ -642,6 +642,8 @@ it. Add new tasks under the right phase instead of doing unplanned work.
 - [x] Passwords: `i` goes into the master password field while locked
 - [x] The Jarvis bar's "done" / error state goes away on its own after
       5 s (Stop's "Stopped" still 3 s)
+- [x] Phones: the Ask Jarvis field no longer flickers when switching apps
+      (mounted once in `__root.tsx`, `PhoneAssistant`, like the panel)
 - [ ] Verify in a real browser: switch apps mid-answer (panel and Chat),
       drafts after a reload, the slide on navbar clicks, the Calendar with
       two profiles (toggle, edit / delete a strip of the other one)
