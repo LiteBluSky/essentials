@@ -133,7 +133,7 @@ function FolderRow({
   const open = props.forceOpen || props.expanded.has(folder.id)
   const isEmpty = !node.folders.length && !node.passwords.length
   const item = { kind: 'folder', id: folder.id } as const
-  const { rowProps, dropZone, isDragging, handle } = useTreeRowDnd(
+  const { rowProps, dropZone, isDragging } = useTreeRowDnd(
     item,
     { kind: 'folder', node },
     folder.name,
@@ -242,7 +242,6 @@ function FolderRow({
               </Badge>
             )}
           </CollapsibleTrigger>
-          {handle}
           <RowMenu label={`Actions for ${folder.name}`}>{menu}</RowMenu>
         </RowContextMenu>
         <CollapsibleContent>
@@ -283,7 +282,7 @@ function PasswordRow({
   isCut: boolean
 }) {
   const item = { kind: 'password', id: password.id } as const
-  const { rowProps, dropZone, isDragging, handle } = useTreeRowDnd(
+  const { rowProps, dropZone, isDragging } = useTreeRowDnd(
     item,
     { kind: 'password', password },
     password.name,
@@ -331,7 +330,6 @@ function PasswordRow({
           {password.username || siteLabel(password.url)}
         </span>
       </Button>
-      {handle}
       <PasswordMenu password={password} onEdit={onEdit} />
     </RowContextMenu>
   )

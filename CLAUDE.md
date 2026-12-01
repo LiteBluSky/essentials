@@ -353,7 +353,7 @@ same way, and Tasks' view toggles spread too), and New folder (and Chat's New ch
 a + icon at every width, its name and key in a `Hint`), the app's quick list, search box, then the tree. Folders are
 `Collapsible` rows (expanded state persisted in localStorage per app), each
 row has a hover `DropdownMenu`, and the same actions on **right click /
-long press** (~0.5 s on touch): `RowContextMenu`
+long press** (on touch, in the trees: hold still and let go; see Drag and drop): `RowContextMenu`
 (`components/row-context-menu.tsx`, shadcn `context-menu`) wraps the row
 element and reuses the hover menu's items (`NoteMenuItems`,
 `LinkMenuItems`, `TaskMenuItems`, `ContactMenuItems`; the dropdown and the
@@ -397,9 +397,16 @@ moves to the top level. `resolveMove` turns a drop into
 `{ kind, id, parentId, index }` (or null for invalid/no-op); the move server
 fn rewrites sibling positions in a transaction and `useMoveBookmark` /
 `useMoveItem` applies it optimistically. Disabled while searching.
-**Touch screens** (no native drag and drop): each row also has a grip
-(`DragHandle`, `pointer-coarse:` only, `touch-none`, `data-no-swipe`)
-returned as `handle` by `useTreeRowDnd`; pressing it drags with the finger
+**Touch screens** (no native drag and drop; rows are `draggable` only
+for a mouse press): **hold and drag**, no grip. Holding a row still
+`HOLD_MS` (400 ms; `useHoldToDrag` in `hooks/use-hold-to-drag.ts`, its
+props spread into `rowProps`) grabs it (a short vibration, the row
+dimmed); moving first scrolls as usual. Then the finger drags it; letting
+go without moving (`HOLD_SLOP`) opens the row's menu instead
+(`openRowMenu`: the hook replaces Base UI's own long press via
+`preventBaseUIHandler` and ignores the browser's long-press
+`contextmenu`). While grabbed the page doesn't scroll (non-passive
+`touchmove`) and the app swipe waits (`isHoldDragging`). It drags
 over pointer events: the row under it is found with `elementFromPoint`
 via its `data-dnd-key` (targets registered by key), then the same zones,
 `resolveMove` and move as the mouse (`hoverAt` / `dropAt`, shared); a

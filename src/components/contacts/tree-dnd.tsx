@@ -1,4 +1,3 @@
-import { GripVerticalIcon } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type {
   DragEvent,
@@ -7,9 +6,9 @@ import type {
 } from 'react'
 
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 
 import type { Contact } from '@/db/schema'
+import { HOLD_SLOP, openRowMenu, useHoldToDrag } from '@/hooks/use-hold-to-drag'
 import { useMoveItem } from '@/hooks/contacts/use-move-item'
 import type { MoveInput } from '@/lib/contacts/schemas'
 import { childIds, isSelfOrAncestor, reorderIds } from '@/lib/contacts/tree'
@@ -32,11 +31,12 @@ const EXPAND_DELAY_MS = 600
 /** Touch drags scroll the page this close (px) to its top / bottom. */
 const SCROLL_EDGE = 72
 
-// Touch screens have no native drag and drop: there each row has a grip
-// (`DragHandle`, shown on coarse pointers only) that drags with the finger
-// (pointer events; the row under it is found with `elementFromPoint` and
-// its `data-dnd-key`), with the same zones, checks and move, a label
-// following the finger, and the page scrolling near its top / bottom.
+// Touch screens have no native drag and drop: there a row held still for a
+// moment is grabbed (`useHoldToDrag`) and drags with the finger (pointer
+// events; the row under it is found with `elementFromPoint` and its
+// `data-dnd-key`), with the same zones, checks and move, a label following
+// the finger, and the page scrolling near its top / bottom. Letting go
+// without moving opens the row's menu instead.
 
 function targetKey(target: DropTarget) {
   if (target.kind === 'root') return 'root'
@@ -125,7 +125,13 @@ type DndContextValue = {
   drop: (target: DropTarget, e: DragEvent<HTMLElement>) => void
   /** Rows register their drop target under their `data-dnd-key`. */
   register: (key: string, target: DropTarget) => void
-  touchStart: (item: DragItem, e: ReactPointerEvent, text: string) => void
+  touchStart: (
+    item: DragItem,
+    text: string,
+    x: number,
+    y: number,
+    row: HTMLElement,
+  ) => void
 }
 
 const noop = () => {}
@@ -220,6 +226,10 @@ export function TreeDndProvider({
     x: number
     y: number
     text: string
+    /** Where it was grabbed, and the row (for its menu). */
+    from: { x: number; y: number; row: HTMLElement }
+    /** Past `HOLD_SLOP`: a drag, not a hold for the menu. */
+    moved: boolean
   } | null>(null)
   const touchRef = useRef(touch)
   touchRef.current = touch
@@ -243,19 +253,38 @@ export function TreeDndProvider({
       }
     }
     const onMove = (e: PointerEvent) => {
-      setTouch((t) => t && { ...t, x: e.clientX, y: e.clientY })
+      const t = touchRef.current
+      if (!t) return
+      const moved =
+        t.moved ||
+        Math.abs(e.clientX - t.from.x) > HOLD_SLOP ||
+        Math.abs(e.clientY - t.from.y) > HOLD_SLOP
+      if (!moved) return
+      const next = { ...t, x: e.clientX, y: e.clientY, moved }
+      touchRef.current = next
+      setTouch(next)
       const at = zoneAt(e.clientX, e.clientY)
       if (at) latest.current.hoverAt(at.target, at.zone)
       else setOver(null)
     }
     const onUp = (e: PointerEvent) => {
-      const at = zoneAt(e.clientX, e.clientY)
-      if (at) latest.current.dropAt(at.target, at.zone)
+      const t = touchRef.current
+      if (t?.moved) {
+        const at = zoneAt(e.clientX, e.clientY)
+        if (at) latest.current.dropAt(at.target, at.zone)
+      } else if (t) {
+        // Held, not dragged: the row's menu, once the touch is over.
+        const { row, x, y } = t.from
+        window.setTimeout(() => openRowMenu(row, x, y))
+      }
       latest.current.end()
     }
     const onCancel = () => latest.current.end()
-    // Near the top / bottom the page scrolls (the grip keeps the browser
-    // from scrolling while dragging).
+    // The finger moves the row, not the page.
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.cancelable) e.preventDefault()
+    }
+    // Near the top / bottom the page scrolls.
     let frame = 0
     const scroll = () => {
       const t = touchRef.current
@@ -269,7 +298,9 @@ export function TreeDndProvider({
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
     window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('touchmove', onTouchMove, { passive: false })
     return () => {
+      window.removeEventListener('touchmove', onTouchMove)
       cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
@@ -314,18 +345,16 @@ export function TreeDndProvider({
     register: (key, target) => {
       targets.current.set(key, target)
     },
-    touchStart: (item, e, text) => {
-      e.preventDefault()
-      e.stopPropagation()
+    touchStart: (item, text, x, y, row) => {
       setDragging(item)
-      setTouch({ x: e.clientX, y: e.clientY, text })
+      setTouch({ x, y, text, from: { x, y, row }, moved: false })
     },
   }
 
   return (
     <DndContext value={value}>
       {children}
-      {touch && (
+      {touch?.moved && (
         <Badge
           aria-hidden
           className="pointer-events-none fixed z-50 max-w-60 -translate-x-1/2 -translate-y-[150%] truncate shadow-md"
@@ -354,23 +383,22 @@ export function useTreeRowDnd(
   const dropZone = dnd.over?.key === key ? dnd.over.zone : undefined
   const isDragging =
     dnd.dragging?.kind === item.kind && dnd.dragging.id === item.id
+  const hold = useHoldToDrag(dnd.enabled, (x, y, row) =>
+    dnd.touchStart(item, dragText, x, y, row),
+  )
 
   return {
     dropZone,
     isDragging,
-    /** The row's grip for dragging with a finger (touch screens only). */
-    handle: dnd.enabled ? (
-      <DragHandle
-        label={`Drag ${dragText}`}
-        onPointerDown={(e) => {
-          if (e.pointerType === 'mouse') return
-          dnd.touchStart(item, e, dragText)
-        }}
-      />
-    ) : null,
     rowProps: {
+      ...hold,
       'data-dnd-key': key,
       draggable: dnd.enabled,
+      // Native drag and drop is the mouse's: a finger's long press would
+      // start the browser's own drag, not the hold above.
+      onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+        e.currentTarget.draggable = dnd.enabled && e.pointerType === 'mouse'
+      },
       onDragStart: (e: DragEvent<HTMLElement>) => dnd.start(item, e, dragText),
       onDragEnd: dnd.end,
       onDragOver: (e: DragEvent<HTMLElement>) => dnd.hover(target, e),
@@ -411,31 +439,4 @@ export function useShiftItem(item: DragItem, parentId: number | null) {
     return () => dnd.move({ ...item, parentId, index: next })
   }
   return { up: shift(-1), down: shift(1) }
-}
-
-/** The grip a finger drags a row by: only on touch screens (coarse
- * pointers), where there's no native drag and drop. It takes the touch
- * itself (no scrolling, no app swipe, no long-press menu). */
-function DragHandle({
-  label,
-  onPointerDown,
-}: {
-  label: string
-  onPointerDown: (e: ReactPointerEvent) => void
-}) {
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-label={label}
-      data-no-swipe
-      tabIndex={-1}
-      className="hidden touch-none text-muted-foreground pointer-coarse:inline-flex"
-      onPointerDown={onPointerDown}
-      onTouchStart={(e) => e.stopPropagation()}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      <GripVerticalIcon />
-    </Button>
-  )
 }

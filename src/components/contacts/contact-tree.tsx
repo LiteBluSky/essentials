@@ -128,7 +128,7 @@ function FolderRow({
   const open = props.forceOpen || props.expanded.has(folder.id)
   const isEmpty = !node.folders.length && !node.contacts.length
   const item = { kind: 'folder', id: folder.id } as const
-  const { rowProps, dropZone, isDragging, handle } = useTreeRowDnd(
+  const { rowProps, dropZone, isDragging } = useTreeRowDnd(
     item,
     { kind: 'folder', node },
     folder.name,
@@ -237,7 +237,6 @@ function FolderRow({
               </Badge>
             )}
           </CollapsibleTrigger>
-          {handle}
           <RowMenu label={`Actions for ${folder.name}`}>{menu}</RowMenu>
         </RowContextMenu>
         <CollapsibleContent>
@@ -278,7 +277,7 @@ function ContactRow({
   isCut: boolean
 }) {
   const item = { kind: 'contact', id: contact.id } as const
-  const { rowProps, dropZone, isDragging, handle } = useTreeRowDnd(
+  const { rowProps, dropZone, isDragging } = useTreeRowDnd(
     item,
     { kind: 'contact', contact },
     contact.name,
@@ -326,7 +325,6 @@ function ContactRow({
           {contact.knownFrom || contact.phone || contact.email}
         </span>
       </Button>
-      {handle}
       <ContactMenu contact={contact} onEdit={onEdit} />
     </RowContextMenu>
   )

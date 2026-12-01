@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 
 import { popupOpen } from '@/components/app-switcher'
 import { useAppSwitch } from '@/hooks/use-app-switch'
+import { isHoldDragging } from '@/hooks/use-hold-to-drag'
 
 // On phones (below `lg`), a quick horizontal swipe switches app: left goes
 // to the next one, right to the previous (in `APPS` order, wrapping, like
@@ -67,6 +68,7 @@ export function SwipeApps() {
         Math.abs(dx) < SIDEWAYS * Math.abs(dy) ||
         e.timeStamp - from.at > MAX_DURATION ||
         popupOpen() ||
+        isHoldDragging() ||
         !(window.getSelection()?.isCollapsed ?? true)
       ) {
         return

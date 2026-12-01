@@ -416,8 +416,10 @@ it. Add new tasks under the right phase instead of doing unplanned work.
       apps) drags with the finger, same moves as the mouse
 - [x] Jarvis thinks up a good folder for what it files (creating one when
       none fits); Unsorted only when it can't tell what it's about
-- [ ] Verify on a phone: dragging by the grip (into folders, reordering,
-      top level, scrolling while dragging)
+- [x] Touch drag and drop is hold and drag (no grip, so no accidental
+      drags): hold a row still to grab it, let go unmoved for its menu
+- [ ] Verify on a phone: hold-and-drag (into folders, reordering,
+      top level, scrolling while dragging, menu on hold + release)
 - [ ] Verify on a phone: long-press menus, swipe on Calendar, the Jarvis
       field on Finances / Calendar
 - [x] Revamp Finances: budgets and recurring as tabs on the page, and find
