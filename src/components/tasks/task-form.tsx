@@ -1,12 +1,13 @@
-import { useForm } from '@tanstack/react-form'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useForm, useStore } from '@tanstack/react-form'
+import { useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { XIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { ReferenceAutocomplete } from '@/components/reference-autocomplete'
 import { Button } from '@/components/ui/button'
-import { DialogClose, DialogFooter } from '@/components/ui/dialog'
+import { AutosaveStatus } from '@/components/autosave-status'
+import { DialogFooter } from '@/components/ui/dialog'
 import {
   Field,
   FieldError,
@@ -22,10 +23,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { toast } from '@/components/ui/toast'
 import type { Task } from '@/db/schema'
+import { useAutosave } from '@/hooks/use-autosave'
 import { taskInput } from '@/lib/tasks/schemas'
 import type { TaskInput } from '@/lib/tasks/schemas'
 import { DEFAULT_DUE_HOUR, REMIND_OPTIONS } from '@/lib/tasks/tree'
@@ -43,11 +43,10 @@ import { Hint } from '@/components/hint'
 // The form's own fields; the due date (a day + a time) and its reminder are
 // kept beside it.
 const formInput = taskInput.omit({ dueAt: true, remindMinutes: true })
-type FormInput = Omit<TaskInput, 'dueAt' | 'remindMinutes'>
 
 // Kept short on purpose: type the task, Enter, done. The folder, the due date
-// and the description are optional extras (Ctrl+Enter saves from the
-// description).
+// and the description are optional extras (Ctrl+Enter closes from the
+// description). Everything is saved as it's typed.
 export function TaskForm({
   task,
   folderId,
@@ -76,32 +75,6 @@ export function TaskForm({
   const [remind, setRemind] = useState<number | null>(() =>
     task ? task.remindMinutes : 0,
   )
-  const save = useMutation({
-    mutationFn: async (value: FormInput) => {
-      const dueAt = dueDay ? atTime(dueDay, dueTime) : null
-      const data = { ...value, dueAt, remindMinutes: remind }
-      if (task) {
-        await updateTask({ data: { id: task.id, ...data } })
-        return task.id
-      }
-      return (await createTask({ data })).id
-    },
-    onSuccess: async (id) => {
-      await queryClient.invalidateQueries(tasksTreeQueryOptions)
-      toast.add({
-        title: task ? 'Task updated' : 'Task added',
-        type: 'success',
-      })
-      onDone(id)
-    },
-    onError: (error) =>
-      toast.add({
-        title: "Couldn't save task",
-        description: error.message,
-        type: 'error',
-      }),
-  })
-
   const form = useForm({
     defaultValues: {
       title: task?.title ?? '',
@@ -109,7 +82,34 @@ export function TaskForm({
       folderId: task ? task.folderId : folderId,
     },
     validators: { onSubmit: formInput },
-    onSubmit: ({ value }) => save.mutateAsync(value),
+    onSubmit: async () => {
+      try {
+        const id = await autosave.flush()
+        if (id !== null) onDone(id)
+      } catch {
+        // The error toast is up; keep the form open.
+      }
+    },
+  })
+
+  // Saved as it's typed: a new task is created once it has a title.
+  const values = useStore(form.store, (state) => state.values)
+  const autosave = useAutosave({
+    value: {
+      ...values,
+      dueAt: dueDay ? atTime(dueDay, dueTime) : null,
+      remindMinutes: remind,
+    },
+    id: task?.id ?? null,
+    what: 'task',
+    prepare: (value: TaskInput) =>
+      taskInput.safeParse(value).success ? value : null,
+    save: async (data, id) => {
+      if (id === null) return (await createTask({ data })).id
+      await updateTask({ data: { id, ...data } })
+      return id
+    },
+    onSaved: () => queryClient.invalidateQueries(tasksTreeQueryOptions),
   })
 
   return (
@@ -251,17 +251,9 @@ export function TaskForm({
           }}
         />
       </FieldGroup>
-      <DialogFooter>
-        <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-        <form.Subscribe
-          selector={(state) => state.isSubmitting}
-          children={(isSubmitting) => (
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Spinner data-icon="inline-start" />}
-              {task ? 'Save' : 'Add task'}
-            </Button>
-          )}
-        />
+      <DialogFooter className="items-center sm:justify-between">
+        <AutosaveStatus status={autosave.status} invalid="Needs a title" />
+        <Button type="submit">Done</Button>
       </DialogFooter>
     </form>
   )

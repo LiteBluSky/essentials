@@ -1,4 +1,4 @@
-import { useForm } from '@tanstack/react-form'
+import { useForm, useStore } from '@tanstack/react-form'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { Trash2Icon } from 'lucide-react'
@@ -17,7 +17,6 @@ import {
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -31,10 +30,10 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { CalendarEvent } from '@/db/schema'
+import { useAutosave } from '@/hooks/use-autosave'
 import { useConfirmKey } from '@/hooks/use-confirm-key'
 import {
   CALENDAR_COLORS,
@@ -56,6 +55,7 @@ import {
 import { shortcutKey } from '@/lib/shortcuts'
 import { ShortcutKey } from '@/components/shortcut-key'
 import { Hint } from '@/components/hint'
+import { AutosaveStatus } from '@/components/autosave-status'
 
 /** What the dialog is doing: a new strip over a range, or editing one. */
 export type EventEditor =
@@ -144,28 +144,6 @@ function EventForm({
   const profile = editor.mode === 'edit' ? editor.profile : undefined
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  const save = useMutation({
-    mutationFn: async (value: EventInput) => {
-      if (event) {
-        await updateEvent({
-          data: { id: event.id, profile: profile?.id, ...value },
-        })
-      } else await createEvent({ data: value })
-    },
-    onSuccess: async (_, value) => {
-      if (!event) rememberColor(value.color)
-      // This profile's calendar and the others'.
-      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      onDone()
-    },
-    onError: (error) =>
-      toast.add({
-        title: "Couldn't save",
-        description: error.message,
-        type: 'error',
-      }),
-  })
-
   const form = useForm({
     defaultValues: {
       title: event?.title ?? '',
@@ -174,7 +152,36 @@ function EventForm({
       endDay: event?.endDay ?? (editor.mode === 'new' ? editor.to : ''),
     },
     validators: { onSubmit: eventInput },
-    onSubmit: ({ value }) => save.mutateAsync(value),
+    onSubmit: async () => {
+      try {
+        // Done on a new strip adds it even with nothing typed.
+        await autosave.flush(true)
+        onDone()
+      } catch {
+        // The error toast is up; keep the form open.
+      }
+    },
+  })
+
+  // Saved as it's typed (or picked); a new strip once anything changes.
+  const values = useStore(form.store, (state) => state.values)
+  const autosave = useAutosave({
+    value: values,
+    id: event?.id ?? null,
+    what: 'strip',
+    prepare: (value: EventInput) =>
+      eventInput.safeParse(value).success ? value : null,
+    save: async (value, id) => {
+      if (id !== null) {
+        await updateEvent({ data: { id, profile: profile?.id, ...value } })
+        return id
+      }
+      const row = await createEvent({ data: value })
+      rememberColor(value.color)
+      return row.id
+    },
+    // This profile's calendar and the others'.
+    onSaved: () => queryClient.invalidateQueries({ queryKey: ['calendar'] }),
   })
 
   return (
@@ -197,7 +204,7 @@ function EventForm({
           e.preventDefault()
           void form.handleSubmit()
         }}
-        // Ctrl+Enter saves from any field (the swatches too).
+        // Ctrl+Enter closes from any field (the swatches too).
         onKeyDownCapture={submitOnModEnter(() => void form.handleSubmit())}
         className="flex flex-col gap-6"
       >
@@ -299,19 +306,9 @@ function EventForm({
           ) : (
             <span />
           )}
-          <div className="flex gap-2">
-            <DialogClose render={<Button variant="outline" />}>
-              Cancel
-            </DialogClose>
-            <form.Subscribe
-              selector={(state) => state.isSubmitting}
-              children={(isSubmitting) => (
-                <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting && <Spinner data-icon="inline-start" />}
-                  {event ? 'Save' : 'Add'}
-                </Button>
-              )}
-            />
+          <div className="flex items-center gap-3">
+            <AutosaveStatus status={autosave.status} />
+            <Button type="submit">Done</Button>
           </div>
         </DialogFooter>
       </form>

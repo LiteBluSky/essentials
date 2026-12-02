@@ -1,10 +1,11 @@
-import { useForm } from '@tanstack/react-form'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useForm, useStore } from '@tanstack/react-form'
+import { useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 
 import { ReferenceAutocomplete } from '@/components/reference-autocomplete'
 import { Button } from '@/components/ui/button'
-import { DialogClose, DialogFooter } from '@/components/ui/dialog'
+import { AutosaveStatus } from '@/components/autosave-status'
+import { DialogFooter } from '@/components/ui/dialog'
 import {
   Field,
   FieldDescription,
@@ -13,10 +14,9 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { toast } from '@/components/ui/toast'
 import type { Link } from '@/db/schema'
+import { useAutosave } from '@/hooks/use-autosave'
 import { linkInput } from '@/lib/bookmarks/schemas'
 import type { LinkInput } from '@/lib/bookmarks/schemas'
 import type { FolderOption } from '@/lib/bookmarks/tree'
@@ -48,27 +48,6 @@ export function LinkForm({
 }) {
   const queryClient = useQueryClient()
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
-  const save = useMutation({
-    mutationFn: async (value: LinkInput) => {
-      if (link) await updateLink({ data: { id: link.id, ...value } })
-      else await createLink({ data: value })
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries(bookmarksTreeQueryOptions)
-      toast.add({
-        title: link ? 'Link updated' : 'Link added',
-        type: 'success',
-      })
-      onDone()
-    },
-    onError: (error) =>
-      toast.add({
-        title: "Couldn't save link",
-        description: error.message,
-        type: 'error',
-      }),
-  })
-
   const form = useForm({
     defaultValues: {
       title: link?.title ?? '',
@@ -77,7 +56,35 @@ export function LinkForm({
       folderId: link ? link.folderId : folderId,
     },
     validators: { onSubmit: linkInput },
-    onSubmit: ({ value }) => save.mutateAsync(value),
+    onSubmit: async () => {
+      try {
+        await autosave.flush()
+        onDone()
+      } catch {
+        // The error toast is up; keep the form open.
+      }
+    },
+  })
+
+  // Saved as it's typed: a new link is created once its URL is a real one.
+  const values = useStore(form.store, (state) => state.values)
+  const autosave = useAutosave({
+    value: values,
+    id: link?.id ?? null,
+    what: 'link',
+    prepare: (value: LinkInput) => {
+      const input = { ...value, url: withScheme(value.url) }
+      if (!linkInput.safeParse(input).success) return null
+      // Not half a host name ("https://git") while it's still being typed.
+      const host = new URL(input.url).hostname
+      return host.includes('.') || host === 'localhost' ? input : null
+    },
+    save: async (data, id) => {
+      if (id === null) return (await createLink({ data })).id
+      await updateLink({ data: { id, ...data } })
+      return id
+    },
+    onSaved: () => queryClient.invalidateQueries(bookmarksTreeQueryOptions),
   })
 
   return (
@@ -184,17 +191,9 @@ export function LinkForm({
           }}
         />
       </FieldGroup>
-      <DialogFooter>
-        <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-        <form.Subscribe
-          selector={(state) => state.isSubmitting}
-          children={(isSubmitting) => (
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Spinner data-icon="inline-start" />}
-              {link ? 'Save' : 'Add link'}
-            </Button>
-          )}
-        />
+      <DialogFooter className="items-center sm:justify-between">
+        <AutosaveStatus status={autosave.status} invalid="Needs a full URL" />
+        <Button type="submit">Done</Button>
       </DialogFooter>
     </form>
   )

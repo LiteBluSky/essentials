@@ -1,11 +1,12 @@
-import { useForm } from '@tanstack/react-form'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useForm, useStore } from '@tanstack/react-form'
+import { useQueryClient } from '@tanstack/react-query'
 import { EyeIcon, EyeOffIcon, RefreshCwIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { ReferenceAutocomplete } from '@/components/reference-autocomplete'
 import { Button } from '@/components/ui/button'
-import { DialogClose, DialogFooter } from '@/components/ui/dialog'
+import { AutosaveStatus } from '@/components/autosave-status'
+import { DialogFooter } from '@/components/ui/dialog'
 import {
   Field,
   FieldDescription,
@@ -20,10 +21,9 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from '@/components/ui/input-group'
-import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { toast } from '@/components/ui/toast'
 import type { Password } from '@/db/schema'
+import { useAutosave } from '@/hooks/use-autosave'
 import { passwordForm } from '@/lib/passwords/schemas'
 import type { PasswordForm as FormValues } from '@/lib/passwords/schemas'
 import type { FolderOption } from '@/lib/passwords/tree'
@@ -71,32 +71,6 @@ export function PasswordForm({
   const [shown, setShown] = useState(!password)
   // The website can be a bookmark instead: `@` suggests them.
   const urlRef = useRef<HTMLInputElement>(null)
-  const save = useMutation({
-    mutationFn: async ({ password: clear, notes, ...value }: FormValues) => {
-      const data = {
-        ...value,
-        secret: sealSecret({ password: clear, notes }),
-      }
-      if (!password) return (await createPassword({ data })).id
-      await updatePassword({ data: { id: password.id, ...data } })
-      return password.id
-    },
-    onSuccess: async (id) => {
-      await queryClient.invalidateQueries(passwordsTreeQueryOptions)
-      toast.add({
-        title: password ? 'Password updated' : 'Password added',
-        type: 'success',
-      })
-      onDone(id)
-    },
-    onError: (error) =>
-      toast.add({
-        title: "Couldn't save password",
-        description: error.message,
-        type: 'error',
-      }),
-  })
-
   const [secret] = useState(() =>
     password ? openSecret(password.secret) : { password: '', notes: '' },
   )
@@ -111,7 +85,34 @@ export function PasswordForm({
   const form = useForm({
     defaultValues,
     validators: { onSubmit: passwordForm },
-    onSubmit: ({ value }) => save.mutateAsync(value),
+    onSubmit: async () => {
+      try {
+        const id = await autosave.flush()
+        if (id !== null) onDone(id)
+      } catch {
+        // The error toast is up; keep the form open.
+      }
+    },
+  })
+
+  // Saved (sealed first) as it's typed: a new one is created once it has a
+  // name.
+  const values = useStore(form.store, (state) => state.values)
+  const check = passwordForm.safeParse(values)
+  const autosave = useAutosave({
+    value: values,
+    id: password?.id ?? null,
+    what: 'password',
+    prepare: ({ password: clear, notes, ...value }: FormValues) =>
+      passwordForm.safeParse({ ...value, password: clear, notes }).success
+        ? { ...value, secret: sealSecret({ password: clear, notes }) }
+        : null,
+    save: async (data, id) => {
+      if (id === null) return (await createPassword({ data })).id
+      await updatePassword({ data: { id, ...data } })
+      return id
+    },
+    onSaved: () => queryClient.invalidateQueries(passwordsTreeQueryOptions),
   })
 
   return (
@@ -121,7 +122,7 @@ export function PasswordForm({
         e.preventDefault()
         void form.handleSubmit()
       }}
-      // Ctrl+Enter saves from any field.
+      // Ctrl+Enter closes from any field (it's saved as it's typed).
       onKeyDownCapture={submitOnModEnter(() => void form.handleSubmit())}
       className="flex flex-col gap-6"
     >
@@ -258,17 +259,12 @@ export function PasswordForm({
           }}
         />
       </FieldGroup>
-      <DialogFooter>
-        <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-        <form.Subscribe
-          selector={(state) => state.isSubmitting}
-          children={(isSubmitting) => (
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Spinner data-icon="inline-start" />}
-              {password ? 'Save' : 'Add password'}
-            </Button>
-          )}
+      <DialogFooter className="items-center sm:justify-between">
+        <AutosaveStatus
+          status={autosave.status}
+          invalid={check.error?.issues[0]?.message}
         />
+        <Button type="submit">Done</Button>
       </DialogFooter>
     </form>
   )

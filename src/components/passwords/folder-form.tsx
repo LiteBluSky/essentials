@@ -1,8 +1,9 @@
-import { useForm } from '@tanstack/react-form'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useForm, useStore } from '@tanstack/react-form'
+import { useQueryClient } from '@tanstack/react-query'
 
 import { Button } from '@/components/ui/button'
-import { DialogClose, DialogFooter } from '@/components/ui/dialog'
+import { AutosaveStatus } from '@/components/autosave-status'
+import { DialogFooter } from '@/components/ui/dialog'
 import {
   Field,
   FieldError,
@@ -10,9 +11,8 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
-import { toast } from '@/components/ui/toast'
 import type { Folder } from '@/db/schema'
+import { useAutosave } from '@/hooks/use-autosave'
 import { folderInput } from '@/lib/passwords/schemas'
 import type { FolderInput } from '@/lib/passwords/schemas'
 import type { FolderOption } from '@/lib/passwords/tree'
@@ -37,35 +37,40 @@ export function FolderForm({
   onDone: () => void
 }) {
   const queryClient = useQueryClient()
-  const save = useMutation({
-    mutationFn: async (value: FolderInput) => {
-      if (folder) await updateFolder({ data: { id: folder.id, ...value } })
-      else await createFolder({ data: value })
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries(passwordsTreeQueryOptions)
-      toast.add({
-        title: folder ? 'Folder updated' : 'Folder created',
-        type: 'success',
-      })
-      onDone()
-    },
-    onError: (error) =>
-      toast.add({
-        title: "Couldn't save folder",
-        description: error.message,
-        type: 'error',
-      }),
-  })
-
   const form = useForm({
     defaultValues: {
       name: folder?.name ?? '',
       parentId: folder ? folder.parentId : parentId,
     },
     validators: { onSubmit: folderInput },
-    onSubmit: ({ value }) => save.mutateAsync(value),
+    onSubmit: async () => {
+      try {
+        await autosave.flush()
+        onDone()
+      } catch {
+        // The error toast is up; keep the form open.
+      }
+    },
   })
+
+  // Saved as it's typed: a new folder is created once it has a name.
+  const values = useStore(form.store, (state) => state.values)
+  const autosave = useAutosave({
+    value: values,
+    id: folder?.id ?? null,
+    what: 'folder',
+    prepare: (value: FolderInput) =>
+      folderInput.safeParse(value).success ? value : null,
+    save: async (data, id) => {
+      if (id === null) return (await createFolder({ data })).id
+      await updateFolder({ data: { id, ...data } })
+      return id
+    },
+    onSaved: () => queryClient.invalidateQueries(passwordsTreeQueryOptions),
+  })
+  // A new folder, once created, can't go inside itself.
+  const createdId = folder ? null : autosave.id()
+  const parentOptions = folderOptions.filter((o) => o.id !== createdId)
 
   return (
     <form
@@ -111,23 +116,15 @@ export function FolderForm({
                 id={field.name}
                 value={field.state.value}
                 onChange={field.handleChange}
-                options={folderOptions}
+                options={parentOptions}
               />
             </Field>
           )}
         />
       </FieldGroup>
-      <DialogFooter>
-        <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-        <form.Subscribe
-          selector={(state) => state.isSubmitting}
-          children={(isSubmitting) => (
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Spinner data-icon="inline-start" />}
-              {folder ? 'Save' : 'Create folder'}
-            </Button>
-          )}
-        />
+      <DialogFooter className="items-center sm:justify-between">
+        <AutosaveStatus status={autosave.status} invalid="Needs a name" />
+        <Button type="submit">Done</Button>
       </DialogFooter>
     </form>
   )

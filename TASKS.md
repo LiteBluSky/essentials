@@ -652,6 +652,15 @@ it. Add new tasks under the right phase instead of doing unplanned work.
       two profiles (toggle, edit / delete a strip of the other one)
 - [x] `pnpm build` + restart the server
 
+## 35. Save as you type (Dec 2026)
+
+- [x] `useAutosave` + `AutosaveStatus` ("Saving…" / "Saved"): item and
+      folder forms in Bookmarks, Notes, Tasks, Contacts, Passwords and
+      Calendar's strip dialog save as they're typed; Save / Cancel became
+      Done
+- [ ] Verify in a real browser: typing fast, closing mid-save, a new
+      note emptied again, a bookmark's URL while typed
+
 ## History of the notes app (before the merge)
 
 ### Notes 0. Scaffold (from the bookmarks app)

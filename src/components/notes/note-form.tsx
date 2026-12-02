@@ -1,5 +1,5 @@
-import { useForm } from '@tanstack/react-form'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useForm, useStore } from '@tanstack/react-form'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   BoldIcon,
   CodeIcon,
@@ -18,7 +18,8 @@ import type { KeyboardEvent, RefObject } from 'react'
 import { ReferenceAutocomplete } from '@/components/reference-autocomplete'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
-import { DialogClose, DialogFooter } from '@/components/ui/dialog'
+import { AutosaveStatus } from '@/components/autosave-status'
+import { DialogFooter } from '@/components/ui/dialog'
 import {
   Field,
   FieldDescription,
@@ -28,9 +29,7 @@ import {
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
-import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { toast } from '@/components/ui/toast'
 import type { Note } from '@/db/schema'
 import {
   applyEdit,
@@ -48,8 +47,10 @@ import { MOD_LABEL, isShortcut, useShortcutLabels } from '@/lib/shortcuts'
 import type { ShortcutId } from '@/lib/shortcuts'
 import { isNoteEmpty } from '@/lib/notes/tree'
 import type { FolderOption } from '@/lib/notes/tree'
+import { useAutosave } from '@/hooks/use-autosave'
 import {
   createNote,
+  deleteNote,
   notesTreeQueryOptions,
   updateNote,
 } from '@/server/notes.functions'
@@ -138,31 +139,6 @@ export function NoteForm({
   const bodyRef = useRef<HTMLTextAreaElement>(null)
   const afterSave = useRef<AfterSave>('view')
 
-  const save = useMutation({
-    mutationFn: async (value: NoteInput) => {
-      if (note) {
-        await updateNote({ data: { id: note.id, ...value } })
-        return note.id
-      }
-      const row = await createNote({ data: value })
-      return row.id
-    },
-    onSuccess: async (id) => {
-      await queryClient.invalidateQueries(notesTreeQueryOptions)
-      toast.add({
-        title: note ? 'Note saved' : 'Note created',
-        type: 'success',
-      })
-      onDone(afterSave.current, id)
-    },
-    onError: (error) =>
-      toast.add({
-        title: "Couldn't save note",
-        description: error.message,
-        type: 'error',
-      }),
-  })
-
   const keyLabel = useShortcutLabels()
   const form = useForm({
     defaultValues: {
@@ -171,14 +147,39 @@ export function NoteForm({
       folderId: note ? note.folderId : folderId,
     },
     validators: { onSubmit: noteInput },
-    onSubmit: async ({ value, formApi }) => {
-      // Nothing to save: a blank new note is dropped, an untouched one kept.
-      if (!note && isNoteEmpty(value)) return onDone(afterSave.current, null)
-      if (note && !formApi.state.isDirty) {
-        return onDone(afterSave.current, note.id)
+    onSubmit: async ({ value }) => {
+      let id: number | null
+      try {
+        id = await autosave.flush()
+      } catch {
+        return // The error toast is up; keep the form open.
       }
-      await save.mutateAsync(value)
+      // Emptied again after it was created here: a blank note isn't kept.
+      if (!note && id !== null && isNoteEmpty(value)) {
+        await deleteNote({ data: { id } })
+        await queryClient.invalidateQueries(notesTreeQueryOptions)
+        id = null
+      }
+      onDone(afterSave.current, id)
     },
+  })
+
+  // Saved as it's typed: a new note is created once it has any text.
+  const values = useStore(form.store, (state) => state.values)
+  const autosave = useAutosave({
+    value: values,
+    id: note?.id ?? null,
+    what: 'note',
+    prepare: (value: NoteInput, id) => {
+      if (id === null && isNoteEmpty(value)) return null
+      return noteInput.safeParse(value).success ? value : null
+    },
+    save: async (value, id) => {
+      if (id === null) return (await createNote({ data: value })).id
+      await updateNote({ data: { id, ...value } })
+      return id
+    },
+    onSaved: () => queryClient.invalidateQueries(notesTreeQueryOptions),
   })
 
   const submit = (then: AfterSave) => {
@@ -410,8 +411,8 @@ export function NoteForm({
                   {formatAt === null ? (
                     <>
                       Lists continue on Enter, Tab indents,{' '}
-                      {keyLabel('editor.format')} formats the line. Esc or
-                      clicking outside saves and closes.
+                      {keyLabel('editor.format')} formats the line. Saved as you
+                      type.
                     </>
                   ) : (
                     <>
@@ -427,29 +428,15 @@ export function NoteForm({
           }}
         />
       </FieldGroup>
-      <DialogFooter>
-        <DialogClose
-          render={<Button variant="outline" />}
-          // Cancel discards: skip the save-on-close handler.
-          onClick={() => {
-            closeRef.current = null
-          }}
-        >
-          Cancel
-        </DialogClose>
-        <form.Subscribe
-          selector={(state) => state.isSubmitting}
-          children={(isSubmitting) => (
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Spinner data-icon="inline-start" />}
-              {note ? 'Save' : 'Create note'}
-              <KbdGroup className="max-lg:hidden">
-                <Kbd>{MOD_LABEL}</Kbd>
-                <Kbd>Enter</Kbd>
-              </KbdGroup>
-            </Button>
-          )}
-        />
+      <DialogFooter className="items-center sm:justify-between">
+        <AutosaveStatus status={autosave.status} invalid="Saves as you type" />
+        <Button type="submit">
+          Done
+          <KbdGroup className="max-lg:hidden">
+            <Kbd>{MOD_LABEL}</Kbd>
+            <Kbd>Enter</Kbd>
+          </KbdGroup>
+        </Button>
       </DialogFooter>
     </form>
   )

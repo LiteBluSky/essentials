@@ -1,10 +1,11 @@
-import { useForm } from '@tanstack/react-form'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useForm, useStore } from '@tanstack/react-form'
+import { useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 
 import { ReferenceAutocomplete } from '@/components/reference-autocomplete'
 import { Button } from '@/components/ui/button'
-import { DialogClose, DialogFooter } from '@/components/ui/dialog'
+import { AutosaveStatus } from '@/components/autosave-status'
+import { DialogFooter } from '@/components/ui/dialog'
 import {
   Field,
   FieldError,
@@ -12,10 +13,9 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { toast } from '@/components/ui/toast'
 import type { Contact } from '@/db/schema'
+import { useAutosave } from '@/hooks/use-autosave'
 import { contactInput } from '@/lib/contacts/schemas'
 import type { ContactInput } from '@/lib/contacts/schemas'
 import type { FolderOption } from '@/lib/contacts/tree'
@@ -74,28 +74,6 @@ export function ContactForm({
 }) {
   const queryClient = useQueryClient()
   const contextRef = useRef<HTMLTextAreaElement>(null)
-  const save = useMutation({
-    mutationFn: async (value: ContactInput) => {
-      if (!contact) return (await createContact({ data: value })).id
-      await updateContact({ data: { id: contact.id, ...value } })
-      return contact.id
-    },
-    onSuccess: async (id) => {
-      await queryClient.invalidateQueries(contactsTreeQueryOptions)
-      toast.add({
-        title: contact ? 'Contact updated' : 'Contact added',
-        type: 'success',
-      })
-      onDone(id)
-    },
-    onError: (error) =>
-      toast.add({
-        title: "Couldn't save contact",
-        description: error.message,
-        type: 'error',
-      }),
-  })
-
   const defaultValues: ContactInput = {
     name: contact?.name ?? '',
     phone: contact?.phone ?? '',
@@ -109,7 +87,31 @@ export function ContactForm({
   const form = useForm({
     defaultValues,
     validators: { onSubmit: contactInput },
-    onSubmit: ({ value }) => save.mutateAsync(value),
+    onSubmit: async () => {
+      try {
+        const id = await autosave.flush()
+        if (id !== null) onDone(id)
+      } catch {
+        // The error toast is up; keep the form open.
+      }
+    },
+  })
+
+  // Saved as it's typed: a new contact is created once it has a name.
+  const values = useStore(form.store, (state) => state.values)
+  const check = contactInput.safeParse(values)
+  const autosave = useAutosave({
+    value: values,
+    id: contact?.id ?? null,
+    what: 'contact',
+    prepare: (value: ContactInput) =>
+      contactInput.safeParse(value).success ? value : null,
+    save: async (data, id) => {
+      if (id === null) return (await createContact({ data })).id
+      await updateContact({ data: { id, ...data } })
+      return id
+    },
+    onSaved: () => queryClient.invalidateQueries(contactsTreeQueryOptions),
   })
 
   return (
@@ -119,7 +121,7 @@ export function ContactForm({
         e.preventDefault()
         void form.handleSubmit()
       }}
-      // Ctrl+Enter saves from any field.
+      // Ctrl+Enter closes from any field (it's saved as it's typed).
       onKeyDownCapture={submitOnModEnter(() => void form.handleSubmit())}
       className="flex flex-col gap-6"
     >
@@ -235,17 +237,12 @@ export function ContactForm({
           }}
         />
       </FieldGroup>
-      <DialogFooter>
-        <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
-        <form.Subscribe
-          selector={(state) => state.isSubmitting}
-          children={(isSubmitting) => (
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <Spinner data-icon="inline-start" />}
-              {contact ? 'Save' : 'Add contact'}
-            </Button>
-          )}
+      <DialogFooter className="items-center sm:justify-between">
+        <AutosaveStatus
+          status={autosave.status}
+          invalid={check.error?.issues[0]?.message}
         />
+        <Button type="submit">Done</Button>
       </DialogFooter>
     </form>
   )

@@ -359,7 +359,16 @@ element and reuses the hover menu's items (`NoteMenuItems`,
 `LinkMenuItems`, `TaskMenuItems`, `ContactMenuItems`; the dropdown and the
 context menu share Base UI's menu parts), in the trees and the quick
 lists. Create/edit happens in a `Dialog`, delete
-confirms in an `AlertDialog`. Theme: Light/Dark/System dropdown
+confirms in an `AlertDialog`. **Forms save as you type** (no Save
+button): `useAutosave` (`hooks/use-autosave.ts`) saves the values once
+typing pauses (`AUTOSAVE_DELAY_MS`, 500 ms), creating a new item on its
+first valid save and updating it after, one save at a time; anything
+still waiting is saved when the dialog closes (Esc, outside click).
+`AutosaveStatus` (`components/autosave-status.tsx`) at the footer's left
+says so ("Saving…" with a spinner, "Saved" with a check, or why it can't
+save yet), next to a **Done** button (= save now and close; Enter /
+Ctrl+Enter too). Item and folder forms in every tree app and Calendar's
+strip dialog work this way; Finances and Settings keep their buttons. Theme: Light/Dark/System dropdown
 (`src/lib/theme.ts`, shared by all apps; an inline head script applies it
 before first paint). Page titles are `<App> · ${APP_NAME}`.
 
@@ -488,15 +497,16 @@ copy text, move up/down, delete.
   (`sm:max-w-3xl`): Title (optional, focused first; Enter moves to the note) + Folder, a formatting toolbar and a
   monospace textarea. Enter continues lists/checklists (Enter on an empty
   item ends the list), Tab/Shift+Tab indent, Ctrl+B/I/K bold/italic/link,
-  Ctrl+Enter or Ctrl+S saves and shows the preview. **Ctrl+M** is a format
+  Ctrl+Enter or Ctrl+S (or Done) shows the preview. **Ctrl+M** is a format
   mode over the toolbar (`FORMATS`): `h`/`l` (←/→) move the highlight
   (wrapping), `0`/`$` first/last, Enter/Space applies it to the caret's line
   (inline styles wrap the line's text after any list/quote/heading marker,
   via `lineContent`; a selection is used as is), Esc/Ctrl+M cancels without
   closing the dialog. Other keys are swallowed while it's on; it reopens on
-  the last format used. **Esc / clicking
-  outside saves and closes** (the form registers a save-on-close handler;
-  Cancel discards). A blank new note is simply not created.
+  the last format used. It's
+  saved as it's typed (`useAutosave`); **Esc / clicking outside** saves
+  what's left and closes. A blank new note is simply not created (one
+  emptied again after it was created is deleted on Done).
 
 **Recent / Most viewed** (`quick-notes.tsx`, `quickNotes` in `src/lib/notes/tree.ts`):
 4 most recently opened notes (keys `1`–`4`), then the 4 most opened ones not
@@ -596,7 +606,7 @@ createdAt`.
   `editor-dialogs.tsx`): path, title, description, due/created/completed dates;
   `c` completes, `e` edits, `d` deletes. The form is Task (focused),
   Folder (top level by default), Due (optional) + Remind, Description (plain
-  `Textarea`); Enter saves; a new task closes
+  `Textarea`); saved as it's typed; Enter (Done) closes; a new task closes
   the dialog and reveals the task in the tree.
 - **Import/export**: `{ format: 1, folders: [{ name, folders, tasks }],
 tasks: [{ title, description?, createdAt?, completedAt?, dueAt?,
@@ -1419,7 +1429,8 @@ The keys below are the defaults.
   deletes (`useConfirmKey` in `src/hooks/use-confirm-key.ts`, the
   `global.confirm` shortcut; repeats of a held key are ignored).
 - `z` opens the global search on every app (`useGlobalSearch`).
-- **Ctrl+Enter** (⌘ on macOS) submits every form from any field
+- **Ctrl+Enter** (⌘ on macOS) submits every form from any field (Done
+  on the autosaving ones)
   (`submitOnModEnter` in `src/lib/submit-shortcut.ts`, as the `<form>`'s
   `onKeyDownCapture`, so it wins over the fields' own keys); the note
   editor has its own (Ctrl+Enter / Ctrl+S, save and preview). Use it on
