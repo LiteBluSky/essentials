@@ -1,6 +1,6 @@
 {
   "name": "essentials",
-  "version": "2.31.3",
+  "version": "2.32.0",
   "private": true,
   "packageManager": "pnpm@10.10.0",
   "type": "module",
