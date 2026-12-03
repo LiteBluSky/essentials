@@ -661,6 +661,15 @@ it. Add new tasks under the right phase instead of doing unplanned work.
 - [ ] Verify in a real browser: typing fast, closing mid-save, a new
       note emptied again, a bookmark's URL while typed
 
+## 36. Phone navbar at the bottom (Dec 2026)
+
+- [x] Phones: the apps as icon buttons under the Jarvis field (`PhoneNav`
+      in the `MobileDock`, always shown on phones), Tasks in the middle,
+      bigger, a filled circle; the app select in the header is gone
+- [x] Jarvis field and Chat's box: the mic first, then the paperclip
+- [ ] Verify on a phone: the bar at 360 px, with and without an API key,
+      on Chat (under its box) and Calendar
+
 ## History of the notes app (before the merge)
 
 ### Notes 0. Scaffold (from the bookmarks app)

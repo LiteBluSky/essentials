@@ -184,7 +184,7 @@ function Home() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-4 px-4 py-8">
-      {/* On phones the actions drop under the app select, spread across. */}
+      {/* On phones the actions spread across (the apps are at the bottom). */}
       <header className="flex items-center justify-between gap-4 max-lg:flex-col max-lg:items-stretch">
         <AppNav />
         <div className="flex justify-between gap-2">

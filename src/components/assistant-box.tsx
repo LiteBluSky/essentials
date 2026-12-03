@@ -99,31 +99,26 @@ export function AssistantBox({
 }
 
 /**
- * Phones (below `lg`): the Ask Jarvis field floating at the bottom, mounted
- * once for the whole app (__root.tsx), not per page, so it stays put while
- * switching apps (no flicker, no jump). Not on Chat, which has its own box.
- * `s` is off while a dialog or menu is open.
+ * Phones (below `lg`): the dock at the bottom of the screen, mounted once
+ * for the whole app (__root.tsx), not per page, so it stays put while
+ * switching apps (no flicker, no jump): the Ask Jarvis field (with an API
+ * key; not on Chat, which has its own box above the dock), then the apps
+ * (`PhoneNav`, in `MobileDock`). `s` is off while a dialog or menu is open.
  */
 export function PhoneAssistant() {
   const { data: available = false } = useQuery(assistantEnabledQueryOptions)
   const phone = usePhoneAssistant()
   const onChat = useLocation({ select: (l) => l.pathname.startsWith('/chat') })
-  if (!available || onChat) return null
   return (
     <div className="lg:hidden">
-      <AssistantField enabled={phone} docked />
+      <MobileDock>
+        {available && !onChat && <AssistantField enabled={phone} />}
+      </MobileDock>
     </div>
   )
 }
 
-function AssistantField({
-  enabled,
-  docked = false,
-}: {
-  enabled: boolean
-  /** Floating at the bottom (phones), in a `MobileDock`. */
-  docked?: boolean
-}) {
+function AssistantField({ enabled }: { enabled: boolean }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const openInProfile = useOpenInProfile()
@@ -418,7 +413,7 @@ function AssistantField({
 
   // Laid out exactly like Chat's box (ChatComposer): the field, then a row
   // with the mic and the send button. On phones it floats at the bottom
-  // (MobileDock), as Chat's does.
+  // (in PhoneAssistant's MobileDock).
   const field = (
     <form
       className="relative"
@@ -492,15 +487,15 @@ function AssistantField({
           {!text && !pending && !dictation.listening && (
             <ShortcutKey id="global.assistant" className="max-lg:hidden" />
           )}
-          <AttachButton
-            onFiles={(files) => void attachments.add(files)}
-            disabled={pending}
-          />
           <DictateButton
             dictation={dictation}
             value={text}
             disabled={pending}
             size="icon-sm"
+          />
+          <AttachButton
+            onFiles={(files) => void attachments.add(files)}
+            disabled={pending}
           />
           <WebSearchToggle
             on={webSearch}
@@ -544,7 +539,7 @@ function AssistantField({
       <DropHint show={dragging} />
     </form>
   )
-  return docked ? <MobileDock>{field}</MobileDock> : field
+  return field
 }
 
 /** "Deleted note “X”", "Changed task “Y” · renamed", at most 5 lines. */

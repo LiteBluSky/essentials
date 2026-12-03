@@ -346,8 +346,8 @@ folder, New <item>, and a `ButtonGroup` of global search, the ⋮
 import/export menu, shortcuts help, theme menu and the profile switcher
 (user icon, `ProfileButton`); on phones (below `lg` (1024px; phones, a Z Fold opened, tablets upright), every app) the
 header stacks (every page has the same space above it: `pt-8`, Calendar
-and Chat included): the app select spans the full width, then the buttons
-spread edge to edge (`justify-between`; Calendar adds its month row the
+and Chat included; no app select: the apps are in the bottom dock, see
+Navbar): the buttons spread edge to edge (`justify-between`; Calendar adds its month row the
 same way, and Tasks' view toggles spread too), and New folder (and Chat's New chat) are icon-only
 (`ICON_ON_PHONES`, label in `aria-label`)); New <item> (Finances' Add too) is
 a + icon at every width, its name and key in a `Hint`), the app's quick list, search box, then the tree. Folders are
@@ -378,8 +378,8 @@ name; its URL / the local path as a tooltip; `databasesQueryOptions`,
 prefetched by each app's loader) and the running version on the right
 (`APP_VERSION` in `lib/config.ts`: package.json's version, injected by
 Vite's `define` as `__APP_VERSION__`). `mt-auto` keeps it at the bottom,
-so the page's `<main>` is `min-h-dvh` (Chat: `h-dvh`). On phones, with the
-Jarvis field showing, it's under the field in the `MobileDock` instead
+so the page's `<main>` is `min-h-dvh` (Chat: `h-dvh`). On phones it's
+at the very bottom of the `MobileDock` instead (under the field and the apps)
 (`AppFooter inDock`; styles.css hides the page's own), so it's always in
 view (Calendar too).
 
@@ -752,12 +752,15 @@ their room); their loaders prefetch `assistantEnabledQueryOptions`.
 
 The field is laid out exactly like Chat's box (`ChatComposer`) at every
 width: the textarea (same placeholder), then a bottom row with the `s`
-hint and the mic, and the filled ↑ send button on the right. Keep the two
+hint (desktop), the mic (leftmost on phones), the paperclip and the web
+search globe, and the filled ↑ send button on the right. Keep the two
 alike.
 
 **On phones** (below `lg`) the field is
 floating at the bottom of the screen in a `MobileDock`
-(`components/mobile-dock.tsx`), like Chat's box: a solid band in the
+(`components/mobile-dock.tsx`, mounted once by `PhoneAssistant`; always
+there on phones, with the field only when Jarvis is on and not on Chat,
+then the apps (`PhoneNav`) and the footer), like Chat's box: a solid band in the
 page's colour (`bg-background`) with a short fade above it (a `before:`
 gradient, taps pass through it) only while there's page behind it
 (`data-covering`: it scrolls and isn't at its end), so the page goes
@@ -1271,9 +1274,14 @@ toast** on purpose: toasts hold the app keys and the swipe.
 **Navbar** (`components/app-nav.tsx`, every app): one icon button per
 app (`APPS`), the current one highlighted (`secondary`, `aria-current`),
 its name in a shadcn `Tooltip` on hover and as the `aria-label`; no
-labels, no scrolling. On phones (below `lg`) it's a shadcn `Select`
-instead: the trigger shows the current app's icon and name, the list every
-app's icon and name; picking one navigates there.
+labels, no scrolling. On phones (below `lg`) the header has none: the
+apps are `PhoneNav`, a row of icon buttons at the bottom of the screen
+under the Jarvis field (in the `MobileDock`; on Chat under its box, as
+the dock's first row without a field), the current one highlighted.
+**Tasks is in the middle**, bigger (`size-12`) and a filled circle in the
+primary colour (inverted; a ring when it's the current app); the others,
+in `APPS` order, split either side of it (4 left, 3 right). Alt+H / Alt+L
+and the swipe still follow `APPS`.
 
 ### Settings (every app's ⋮ menu)
 

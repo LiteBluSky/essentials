@@ -623,15 +623,15 @@ export function ChatComposer({
           {!text && !dictation.listening && (
             <ShortcutKey id="global.assistant" className="max-lg:hidden" />
           )}
-          <AttachButton
-            onFiles={(files) => void attachments.add(files)}
-            disabled={busy}
-          />
           <DictateButton
             dictation={dictation}
             value={text}
             disabled={busy}
             size="icon-sm"
+          />
+          <AttachButton
+            onFiles={(files) => void attachments.add(files)}
+            disabled={busy}
           />
           <WebSearchToggle
             on={webSearch}

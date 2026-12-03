@@ -41,7 +41,8 @@ time the server starts.
   Pin a conversation to keep it at the top; the others are deleted a week
   after their last message.
 
-Switch between them with the navbar at the top, `Alt+H` / `Alt+L`, or a
+Switch between them with the navbar at the top (on a phone, the icons at
+the bottom, Tasks the big one in the middle), `Alt+H` / `Alt+L`, or a
 sideways swipe on a phone. `z` searches all of them at once. Deleted links
 and notes go to a **Bin** (⋮ menu) for a day.
 
