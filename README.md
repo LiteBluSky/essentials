@@ -409,7 +409,9 @@ phone (`.m4a`, `.mp3`…) can be attached too: its text lands in the box.
 It needs a speech-to-text service, set in Settings → Voice messages:
 with an OpenRouter key it works as it is (an audio model, Gemini Flash
 by default, about a tenth of a cent a minute); or give a Whisper-style
-API (OpenAI, Groq, or one running on your own machine). The audio is
+API (OpenAI, Groq, or one running on your own machine). The model can be
+changed there too (empty shows the default in use), and voice messages can
+be switched off, so the mic goes back to plain dictation. The audio is
 never kept. Without either, the mic uses the browser's own dictation
 (Chrome, Edge, Safari). Both need https or localhost; the phone
 keyboard's own mic works too. The globe next to it lets that one request search the web. Typing `@`

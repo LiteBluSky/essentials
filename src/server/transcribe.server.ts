@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import type { TranscribeInput } from '@/lib/voice'
-import { clock } from '@/lib/voice'
+import { DEFAULT_AUDIO_MODEL, DEFAULT_WHISPER_MODEL, clock } from '@/lib/voice'
 import { logRequest } from './assistant-log.server'
 import { llmConfig } from './llm.server'
 import { readSettings } from './settings.server'
@@ -13,8 +13,6 @@ import { readSettings } from './settings.server'
 // transcriber and the text comes back.
 
 const OPENAI = 'https://api.openai.com/v1'
-const DEFAULT_WHISPER_MODEL = 'gpt-4o-mini-transcribe'
-const DEFAULT_AUDIO_MODEL = 'google/gemini-2.5-flash'
 const TIMEOUT_MS = 90_000
 
 const TRANSCRIBE_PROMPT =
@@ -24,10 +22,11 @@ type TranscribeConfig =
   | { kind: 'whisper'; baseUrl: string; key: string; model: string }
   | { kind: 'openrouter'; baseUrl: string; key: string; model: string }
 
-/** How recordings are transcribed, or null when they can't be (the mic then
- * falls back to the browser's dictation). */
+/** How recordings are transcribed, or null when they can't be or voice
+ * messages are switched off (the mic then uses the browser's dictation). */
 export async function transcribeConfig(): Promise<TranscribeConfig | null> {
   const settings = await readSettings()
+  if (settings.VOICE_MESSAGES === 'off') return null
   const model = settings.TRANSCRIBE_MODEL
   // A speech-to-text API: a key, or just a URL (a local server needs none).
   if (settings.TRANSCRIBE_API_KEY || settings.TRANSCRIBE_BASE_URL) {

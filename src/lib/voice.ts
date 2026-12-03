@@ -8,6 +8,11 @@ import { base64 } from '@/lib/attachments'
 // message. The audio is never kept. Claude itself takes no audio, hence the
 // two steps.
 
+/** The transcriber's model when none is set in Settings: a Whisper-style
+ * API's, or the audio model used through the OpenRouter key. */
+export const DEFAULT_WHISPER_MODEL = 'gpt-4o-mini-transcribe'
+export const DEFAULT_AUDIO_MODEL = 'google/gemini-2.5-flash'
+
 /** A recording stops by itself after this long; longer files are refused. */
 export const MAX_AUDIO_SECONDS = 600
 /** What's sent: 16 kHz mono 16-bit WAV (speech needs no more), ~1.9 MB a

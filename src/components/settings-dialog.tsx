@@ -48,9 +48,13 @@ import {
   updateSettings,
 } from '@/server/settings.functions'
 import { voiceEnabledQueryOptions } from '@/server/transcribe.functions'
+import { DEFAULT_AUDIO_MODEL, DEFAULT_WHISPER_MODEL } from '@/lib/voice'
 import { ASSISTANT_NAME } from '@/lib/assistant'
 import { submitOnModEnter } from '@/lib/submit-shortcut'
 import { Hint } from '@/components/hint'
+
+/** The settings shown as a select. */
+const SELECTS = { LLM_PROVIDER: true, VOICE_MESSAGES: true } as const
 
 const GROUPS: Array<{
   legend: string
@@ -64,8 +68,13 @@ const GROUPS: Array<{
   },
   {
     legend: 'Voice messages',
-    description: `The mic records what you say and sends it to ${ASSISTANT_NAME} as your message. The recording is turned into text first (and never kept). Leave these empty to use the OpenRouter key above (an audio model, Gemini Flash by default), or give a Whisper-style speech-to-text API: OpenAI, Groq (https://api.groq.com/openai/v1, whisper-large-v3-turbo) or one on your own machine. Without either, the mic uses the browser's dictation.`,
-    keys: ['TRANSCRIBE_API_KEY', 'TRANSCRIBE_BASE_URL', 'TRANSCRIBE_MODEL'],
+    description: `The mic records what you say and sends it to ${ASSISTANT_NAME} as your message. The recording is turned into text first (and never kept). Leave the key and URL empty to use the OpenRouter key above with an audio model (the model field shows which), or give a Whisper-style speech-to-text API: OpenAI, Groq (https://api.groq.com/openai/v1, whisper-large-v3-turbo) or one on your own machine. Off, or without either, the mic uses the browser's dictation instead.`,
+    keys: [
+      'VOICE_MESSAGES',
+      'TRANSCRIBE_API_KEY',
+      'TRANSCRIBE_BASE_URL',
+      'TRANSCRIBE_MODEL',
+    ],
   },
   {
     legend: 'Phone reminders',
@@ -187,20 +196,38 @@ function SettingsForm({
     },
   })
 
-  // The provider picked (or saved, or from the env): it changes the hints
-  // and hides the base URL for Anthropic.
-  const picked = useStore(form.store, (state) => state.values.LLM_PROVIDER)
-  const provider =
-    picked ||
-    (view.LLM_PROVIDER.source === 'env' ? view.LLM_PROVIDER.value : '') ||
-    'openai'
+  const values = useStore(form.store, (state) => state.values)
+  /** A select's option in effect: picked (or saved), else from the env,
+   * else the first. */
+  const selected = (key: 'LLM_PROVIDER' | 'VOICE_MESSAGES') =>
+    values[key] ||
+    (view[key].source === 'env' ? view[key].value : '') ||
+    SETTINGS[key].options[0].value
+  // The provider changes the hints and hides the base URL for Anthropic.
+  const provider = selected('LLM_PROVIDER')
   const anthropic = provider === 'anthropic'
+  // Voice messages off: the mic dictates, so the transcriber's fields go.
+  const voiceOff = selected('VOICE_MESSAGES') === 'off'
+  /** Whether a value is in effect for `key` (typed, else saved / env and
+   * not being removed). */
+  const isSet = (key: SettingKey) =>
+    !!values[key].trim() ||
+    (view[key].source !== null &&
+      !removed.has(key) &&
+      (SETTINGS[key].secret || !!view[key].value))
+  // The transcriber's model when the field is empty: a speech-to-text
+  // API's when one is given, else the OpenRouter audio model.
+  const whisper = isSet('TRANSCRIBE_API_KEY') || isSet('TRANSCRIBE_BASE_URL')
   const hint = (key: SettingKey) =>
     anthropic && key === 'LLM_MODEL'
       ? 'claude-opus-5-5'
       : anthropic && key === 'LLM_API_KEY'
         ? 'sk-ant-…'
-        : SETTINGS[key].placeholder
+        : key === 'TRANSCRIBE_MODEL'
+          ? whisper
+            ? DEFAULT_WHISPER_MODEL
+            : DEFAULT_AUDIO_MODEL
+          : SETTINGS[key].placeholder
 
   return (
     <form
@@ -228,13 +255,14 @@ function SettingsForm({
                   const current = view[key]
                   const id = `setting-${key}`
                   if (key === 'LLM_BASE_URL' && anthropic) return null
+                  if (voiceOff && key.startsWith('TRANSCRIBE_')) return null
                   if ('options' in meta) {
                     return (
                       <Field>
                         <FieldLabel htmlFor={id}>{meta.label}</FieldLabel>
                         <Select
                           items={meta.options}
-                          value={provider}
+                          value={selected(key as keyof typeof SELECTS)}
                           onValueChange={(value) =>
                             field.handleChange(value ?? '')
                           }

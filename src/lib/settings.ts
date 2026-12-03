@@ -31,6 +31,16 @@ export const SETTINGS = {
     secret: false,
     placeholder: 'anthropic/claude-haiku-5.5',
   },
+  VOICE_MESSAGES: {
+    label: 'Voice messages',
+    secret: false,
+    placeholder: '',
+    // A select; '' = the first (default) option.
+    options: [
+      { value: 'on', label: 'On: the mic records and sends a voice message' },
+      { value: 'off', label: "Off: the mic uses the browser's dictation" },
+    ],
+  },
   TRANSCRIBE_API_KEY: {
     label: 'Speech-to-text API key',
     secret: true,

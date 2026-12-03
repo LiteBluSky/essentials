@@ -781,8 +781,8 @@ dictate a sentence, Enter (Shift+Enter = newline).
 
 **Voice messages** (here and in Chat's box, so the panel too; the mic,
 `DictateButton` with `voice` from `useVoiceMessage`,
-`hooks/use-voice-message.ts`): with a transcriber set up
-(`voiceEnabledQueryOptions`, `['assistant', 'voice']`) and a browser that
+`hooks/use-voice-message.ts`): with voice messages on (`VOICE_MESSAGES` not `off`), a transcriber
+set up (`voiceEnabledQueryOptions`, `['assistant', 'voice']`) and a browser that
 can record (`MediaRecorder`, secure origin), the mic **records**: tap to
 start and tap again to send, or hold and let go (`HOLD_MS`); Enter sends,
 Esc drops it; the elapsed time shows, then "Transcribing…". The recording
@@ -1314,7 +1314,10 @@ and the swipe still follow `APPS`.
 `SettingsDialog` (`src/components/settings-dialog.tsx`) edits the
 `settings` table: Assistant (provider select, API key, base URL (hidden for
 Anthropic), model; hints follow the provider), Voice messages
-(speech-to-text API key, base URL, model; empty = the OpenRouter key)
+(`VOICE_MESSAGES` On / Off: off hides the rest and the mic dictates;
+speech-to-text API key, base URL, model, whose placeholder is the default
+for the path in use: `DEFAULT_WHISPER_MODEL` with a key / URL, else
+`DEFAULT_AUDIO_MODEL` through the OpenRouter key)
 and Phone reminders
 (ntfy topic, server, token, the app's public URL), plus "Send test
 reminder". An empty field means "fall back to the env var / default"
