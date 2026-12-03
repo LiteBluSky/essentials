@@ -11,7 +11,7 @@ import { base64 } from '@/lib/attachments'
 /** The transcriber's model when none is set in Settings: a Whisper-style
  * API's, or the audio model used through the OpenRouter key. */
 export const DEFAULT_WHISPER_MODEL = 'gpt-4o-mini-transcribe'
-export const DEFAULT_AUDIO_MODEL = 'google/gemini-2.5-flash'
+export const DEFAULT_AUDIO_MODEL = 'google/gemini-3.5-flash-lite'
 
 /** A recording stops by itself after this long; longer files are refused. */
 export const MAX_AUDIO_SECONDS = 600

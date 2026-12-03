@@ -795,7 +795,7 @@ Whisper-style `/audio/transcriptions` API when `TRANSCRIBE_API_KEY` or
 `TRANSCRIBE_MODEL`, default `gpt-4o-mini-transcribe`; the browser's
 language as a hint), else the OpenRouter key (provider `openai` on
 openrouter.ai) with an audio model (`input_audio`, default
-`google/gemini-2.5-flash`, its cost from `usage.cost`). Claude takes no
+`google/gemini-3.5-flash-lite`, its cost from `usage.cost`). Claude takes no
 audio, hence the two steps. The text, after anything already typed, is
 put in the box and **sent at once** (`send(said)`): Chat shows it as the
 user's message. A transcript that comes back after the box is gone goes
