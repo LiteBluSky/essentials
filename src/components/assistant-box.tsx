@@ -50,6 +50,7 @@ import {
 } from '@/lib/jarvis-activity'
 import { useDraft, useJarvis } from '@/stores/jarvis'
 import { useDictation } from '@/hooks/use-dictation'
+import { appendText, useVoiceMessage } from '@/hooks/use-voice-message'
 import {
   pastedFiles,
   useAttachments,
@@ -135,7 +136,23 @@ function AssistantField({ enabled }: { enabled: boolean }) {
   const history = useRequestHistory()
   // Files for the next request; kept until it went through (like the text).
   const attachments = useAttachments('field')
-  const dragging = useFileDrop(enabled, (files) => void attachments.add(files))
+  const dragging = useFileDrop(
+    enabled,
+    (files) => void attachments.add(voice.takeAudio(files)),
+  )
+  // A voice message is sent as soon as it's transcribed (after anything
+  // already typed), showing in the field while Jarvis works on it.
+  const voice = useVoiceMessage({
+    draftKey: 'field',
+    onTranscript: (said) => {
+      const sentence = appendText(
+        useJarvis.getState().drafts.field?.text ?? '',
+        said,
+      )
+      setText(sentence)
+      send(sentence)
+    },
+  })
   const dictation = useDictation({
     onText: setText,
     onError: (message) =>
@@ -396,10 +413,13 @@ function AssistantField({ enabled }: { enabled: boolean }) {
 
   const canSend =
     (!!text.trim() || attachments.files.length > 0) && !attachments.reading
-  const send = () => {
-    const sentence = text.trim()
-    if (!canSend || pending) return
+  /** `said`: a voice message's text (with what was typed before it). */
+  const send = (said?: string) => {
+    const sentence = (said ?? text).trim()
+    if (pending || attachments.reading) return
+    if (!sentence && !attachments.files.length) return
     dictation.stop()
+    voice.cancel()
     const { requestId } = startActivity({ web: webSearch })
     useJarvis.getState().setAsk({ requestId, web: webSearch })
     ask.mutate({
@@ -437,7 +457,7 @@ function AssistantField({ enabled }: { enabled: boolean }) {
             const files = pastedFiles(e)
             if (!files) return
             e.preventDefault()
-            void attachments.add(files)
+            void attachments.add(voice.takeAudio(files))
           }}
           onKeyDown={(e) => {
             if (
@@ -446,8 +466,15 @@ function AssistantField({ enabled }: { enabled: boolean }) {
               !e.nativeEvent.isComposing
             ) {
               e.preventDefault()
-              send()
+              if (voice.recording) voice.finish()
+              else send()
             } else if (e.key === 'Escape') {
+              if (voice.recording) {
+                // Drops the recording; the field keeps its focus.
+                e.preventDefault()
+                voice.cancel()
+                return
+              }
               dictation.finish()
               e.currentTarget.blur()
             } else if (
@@ -484,17 +511,22 @@ function AssistantField({ enabled }: { enabled: boolean }) {
         />
         {/* The same bottom row as Chat's box. */}
         <InputGroupAddon align="block-end" className="p-2">
-          {!text && !pending && !dictation.listening && (
-            <ShortcutKey id="global.assistant" className="max-lg:hidden" />
-          )}
+          {!text &&
+            !pending &&
+            !dictation.listening &&
+            voice.state === 'idle' && (
+              <ShortcutKey id="global.assistant" className="max-lg:hidden" />
+            )}
           <DictateButton
             dictation={dictation}
+            voice={voice}
             value={text}
             disabled={pending}
             size="icon-sm"
           />
           <AttachButton
-            onFiles={(files) => void attachments.add(files)}
+            onFiles={(files) => void attachments.add(voice.takeAudio(files))}
+            withAudio={voice.supported}
             disabled={pending}
           />
           <WebSearchToggle

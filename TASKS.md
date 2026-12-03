@@ -670,6 +670,19 @@ it. Add new tasks under the right phase instead of doing unplanned work.
 - [ ] Verify on a phone: the bar at 360 px, with and without an API key,
       on Chat (under its box) and Calendar
 
+## 37. Voice messages (Dec 2026)
+
+- [x] The mic in Jarvis's boxes records a voice message (tap / hold, Esc
+      drops it), transcribed and sent straight away as the user's
+      message; the audio isn't kept
+- [x] Transcription: a Whisper-style API (Settings → Voice messages:
+      OpenAI, Groq, local) or else the OpenRouter key with an audio model;
+      logged with its cost; browser dictation only as the fallback
+- [x] Voice memo files (`.m4a`, `.mp3`…) attached / dropped are
+      transcribed into the box
+- [ ] Verify on a phone over https: record, hold-to-speak, the keyboard
+      stays up, Groq / OpenAI and OpenRouter both
+
 ## History of the notes app (before the merge)
 
 ### Notes 0. Scaffold (from the bookmarks app)

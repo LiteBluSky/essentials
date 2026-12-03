@@ -99,6 +99,7 @@ Each app is self-contained and namespaced; only the shell is shared.
   `server/assistant*.ts`, `server/agent*.ts`, `server/changes.server.ts`,
   `server/prompts.server.ts`, `server/llm.server.ts`, `hooks/use-undo-run.ts`,
   `hooks/use-dictation.ts`, `components/dictate-button.tsx`,
+  `hooks/use-voice-message.ts`, `lib/voice.ts`, `server/transcribe.*.ts`,
   `lib/attachments.ts`, `hooks/use-attachments.ts`,
   `components/attachments.tsx`),
   settings
@@ -778,8 +779,33 @@ to lift the toasts above it.
 each app's header (not focused on load: `s` or a tap goes in): type or
 dictate a sentence, Enter (Shift+Enter = newline).
 
-**Dictation** (here and in Chat's box): a mic button (`DictateButton`,
-`useDictation`) uses the browser's own Web Speech API
+**Voice messages** (here and in Chat's box, so the panel too; the mic,
+`DictateButton` with `voice` from `useVoiceMessage`,
+`hooks/use-voice-message.ts`): with a transcriber set up
+(`voiceEnabledQueryOptions`, `['assistant', 'voice']`) and a browser that
+can record (`MediaRecorder`, secure origin), the mic **records**: tap to
+start and tap again to send, or hold and let go (`HOLD_MS`); Enter sends,
+Esc drops it; the elapsed time shows, then "Transcribing…". The recording
+(any format the browser makes) becomes 16 kHz mono WAV in the browser
+(`toWav` in `lib/voice.ts`, at most `MAX_AUDIO_SECONDS`, 10 min, where it
+stops by itself) and goes to `transcribeAudio`
+(`server/transcribe.functions.ts` → `transcribe.server.ts`): a
+Whisper-style `/audio/transcriptions` API when `TRANSCRIBE_API_KEY` or
+`TRANSCRIBE_BASE_URL` is set (OpenAI by default, Groq, a local server;
+`TRANSCRIBE_MODEL`, default `gpt-4o-mini-transcribe`; the browser's
+language as a hint), else the OpenRouter key (provider `openai` on
+openrouter.ai) with an audio model (`input_audio`, default
+`google/gemini-2.5-flash`, its cost from `usage.cost`). Claude takes no
+audio, hence the two steps. The text, after anything already typed, is
+put in the box and **sent at once** (`send(said)`): Chat shows it as the
+user's message. A transcript that comes back after the box is gone goes
+into its draft. Each transcription is logged (`source: 'voice'`, with its
+cost when known). Audio files (voice memos; `isAudioFile`, the paperclip
+takes them then) dropped, pasted or picked are transcribed into the box's
+text instead (`takeAudio`), not sent. Nothing about the audio is kept.
+Without a transcriber the mic falls back to dictation:
+
+**Dictation** (the fallback): `useDictation` uses the browser's own Web Speech API
 (`SpeechRecognition` / `webkitSpeechRecognition`; Chrome, Edge, Safari —
 not rendered where missing, e.g. Firefox, or on the server). Tap to
 listen: words are appended to the field live (interim results) in
@@ -1287,14 +1313,16 @@ and the swipe still follow `APPS`.
 
 `SettingsDialog` (`src/components/settings-dialog.tsx`) edits the
 `settings` table: Assistant (provider select, API key, base URL (hidden for
-Anthropic), model; hints follow the provider) and Phone reminders
+Anthropic), model; hints follow the provider), Voice messages
+(speech-to-text API key, base URL, model; empty = the OpenRouter key)
+and Phone reminders
 (ntfy topic, server, token, the app's public URL), plus "Send test
 reminder". An empty field means "fall back to the env var / default"
 (env values show as placeholders). **Secrets (`secret: true` in `SETTINGS`)
 are write-only**: `viewSettings()` sends the browser only whether one is
 set (`source`) and its last 4 characters; an empty secret field keeps it,
-the ✕ button removes it. Saving invalidates `['settings']` and
-`assistantEnabledQueryOptions`, so the field shows up without a restart.
+the ✕ button removes it. Saving invalidates `['settings']`,
+`assistantEnabledQueryOptions` and `voiceEnabledQueryOptions`, so the field shows up without a restart.
 No auth (like everything else): anyone on the LAN can change them, but
 can't read the secrets back.
 

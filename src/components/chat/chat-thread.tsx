@@ -58,6 +58,7 @@ import {
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
 import { useDictation } from '@/hooks/use-dictation'
+import { appendText, useVoiceMessage } from '@/hooks/use-voice-message'
 import type {
   AssistantFound,
   AssistantItem,
@@ -69,7 +70,7 @@ import { useUndoRun } from '@/hooks/use-undo-run'
 import { useOpenInProfile } from '@/hooks/use-open-in-profile'
 import { requestOpen } from '@/lib/global-search'
 import { useMentionTarget } from '@/lib/jarvis-mention'
-import { useDraft } from '@/stores/jarvis'
+import { useDraft, useJarvis } from '@/stores/jarvis'
 import type { SearchApp } from '@/lib/global-search'
 import { saveAnswerAsNote } from '@/server/chat.functions'
 import { ChatMarkdown } from './chat-markdown'
@@ -530,7 +531,25 @@ export function ChatComposer({
   // Web search for the next message only (off again once it's sent).
   const setWebSearch = (on: boolean) => setDraft({ webSearch: on })
   const attachments = useAttachments(draftKey)
-  const dragging = useFileDrop(drops, (files) => void attachments.add(files))
+  const dragging = useFileDrop(
+    drops,
+    (files) => void attachments.add(voice.takeAudio(files)),
+  )
+  // A voice message is sent as soon as it's transcribed (after anything
+  // already typed): it shows in the thread as the user's message.
+  const voice = useVoiceMessage({
+    draftKey,
+    onTranscript: (said) => {
+      const message = appendText(
+        useJarvis.getState().drafts[draftKey]?.text ?? '',
+        said,
+      )
+      // In the box first: if it can't go yet (a file still loading), it
+      // waits there instead of being lost.
+      setText(message)
+      send(message)
+    },
+  })
   const dictation = useDictation({
     onText: setText,
     onError: (message) =>
@@ -558,10 +577,15 @@ export function ChatComposer({
 
   const canSend =
     (!!text.trim() || attachments.files.length > 0) && !attachments.reading
-  const send = () => {
-    const message = text.trim()
-    if (!canSend || busy) return
+  /** `said`: a voice message's text (with what was typed before it). */
+  const send = (said?: string) => {
+    const message = (said ?? text).trim()
+    if (busy || attachments.reading) return
+    if (!message && !attachments.files.length) {
+      return
+    }
     dictation.stop()
+    voice.cancel()
     const web = webSearch
     const files = attachments.take()
     setDraft({ text: '', webSearch: false, files: [] })
@@ -591,7 +615,7 @@ export function ChatComposer({
             const files = pastedFiles(e)
             if (!files) return
             e.preventDefault()
-            void attachments.add(files)
+            void attachments.add(voice.takeAudio(files))
           }}
           onKeyDown={(e) => {
             if (
@@ -600,8 +624,15 @@ export function ChatComposer({
               !e.nativeEvent.isComposing
             ) {
               e.preventDefault()
-              send()
+              if (voice.recording) voice.finish()
+              else send()
             } else if (e.key === 'Escape') {
+              if (voice.recording) {
+                // Drops the recording; the box keeps its focus.
+                e.preventDefault()
+                voice.cancel()
+                return
+              }
               if (busy) {
                 // Esc first stops the answer being written.
                 e.preventDefault()
@@ -620,17 +651,19 @@ export function ChatComposer({
           disabled={busy}
         />
         <InputGroupAddon align="block-end" className="p-2">
-          {!text && !dictation.listening && (
+          {!text && !dictation.listening && voice.state === 'idle' && (
             <ShortcutKey id="global.assistant" className="max-lg:hidden" />
           )}
           <DictateButton
             dictation={dictation}
+            voice={voice}
             value={text}
             disabled={busy}
             size="icon-sm"
           />
           <AttachButton
-            onFiles={(files) => void attachments.add(files)}
+            onFiles={(files) => void attachments.add(voice.takeAudio(files))}
+            withAudio={voice.supported}
             disabled={busy}
           />
           <WebSearchToggle

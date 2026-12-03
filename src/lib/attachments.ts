@@ -143,7 +143,8 @@ function kindOf(file: File): Attachment['kind'] | null {
   return null
 }
 
-function base64(bytes: ArrayBuffer) {
+/** Bytes as base64 (in chunks: a big file overflows one apply). */
+export function base64(bytes: ArrayBuffer) {
   const view = new Uint8Array(bytes)
   let binary = ''
   const step = 0x8000

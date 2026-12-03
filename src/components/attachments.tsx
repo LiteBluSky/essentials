@@ -7,6 +7,7 @@ import { InputGroupAddon, InputGroupButton } from '@/components/ui/input-group'
 import { ASSISTANT_NAME } from '@/lib/assistant'
 import { ATTACH_ACCEPT } from '@/lib/attachments'
 import type { AttachmentMeta } from '@/lib/attachments'
+import { AUDIO_ACCEPT } from '@/lib/voice'
 import { cn } from '@/lib/utils'
 import { Hint } from '@/components/hint'
 
@@ -17,10 +18,13 @@ import { Hint } from '@/components/hint'
 /** The paperclip in a Jarvis box: picks files (on a phone, a photo too). */
 export function AttachButton({
   onFiles,
+  withAudio,
   disabled,
   size = 'icon-sm',
 }: {
   onFiles: (files: Array<File>) => void
+  /** Voice memos can be picked too (transcribed into the box). */
+  withAudio?: boolean
   disabled?: boolean
   size?: 'icon-xs' | 'icon-sm'
 }) {
@@ -45,7 +49,7 @@ export function AttachButton({
         ref={input}
         type="file"
         multiple
-        accept={ATTACH_ACCEPT}
+        accept={withAudio ? `${ATTACH_ACCEPT},${AUDIO_ACCEPT}` : ATTACH_ACCEPT}
         hidden
         onChange={(e) => {
           onFiles([...(e.target.files ?? [])])

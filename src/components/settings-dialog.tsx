@@ -47,6 +47,7 @@ import {
   testReminder,
   updateSettings,
 } from '@/server/settings.functions'
+import { voiceEnabledQueryOptions } from '@/server/transcribe.functions'
 import { ASSISTANT_NAME } from '@/lib/assistant'
 import { submitOnModEnter } from '@/lib/submit-shortcut'
 import { Hint } from '@/components/hint'
@@ -60,6 +61,11 @@ const GROUPS: Array<{
     legend: `${ASSISTANT_NAME} (AI assistant)`,
     description: `The “Ask ${ASSISTANT_NAME}…” field and Chat. Needs an API key: from openrouter.ai (or any OpenAI-compatible API), or from Anthropic (console.anthropic.com). Only what you ask it, and what it looks up to answer, is sent.`,
     keys: ['LLM_PROVIDER', 'LLM_API_KEY', 'LLM_BASE_URL', 'LLM_MODEL'],
+  },
+  {
+    legend: 'Voice messages',
+    description: `The mic records what you say and sends it to ${ASSISTANT_NAME} as your message. The recording is turned into text first (and never kept). Leave these empty to use the OpenRouter key above (an audio model, Gemini Flash by default), or give a Whisper-style speech-to-text API: OpenAI, Groq (https://api.groq.com/openai/v1, whisper-large-v3-turbo) or one on your own machine. Without either, the mic uses the browser's dictation.`,
+    keys: ['TRANSCRIBE_API_KEY', 'TRANSCRIBE_BASE_URL', 'TRANSCRIBE_MODEL'],
   },
   {
     legend: 'Phone reminders',
@@ -130,6 +136,7 @@ function SettingsForm({
       await Promise.all([
         queryClient.invalidateQueries(settingsQueryOptions),
         queryClient.invalidateQueries(assistantEnabledQueryOptions),
+        queryClient.invalidateQueries(voiceEnabledQueryOptions),
       ])
       toast.add({ title: 'Settings saved', type: 'success' })
       onDone()

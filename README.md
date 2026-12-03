@@ -401,9 +401,18 @@ it edits just that part and leaves the rest as it was.
 (or its @ button) drops a link to it into Jarvis's box, so you can ask
 about it or use it in a request.
 
-You can dictate instead of typing: the mic button in the field (Chrome,
-Edge, Safari; it needs https or localhost), or the phone keyboard's own
-mic. The globe next to it lets that one request search the web. Typing `@`
+**Voice messages**: tap the mic in Jarvis's box and speak, then tap it
+again (or hold it while you speak and let go): what you said is turned
+into text and sent to Jarvis as your message, so you see it in the chat
+as if you'd typed it. Esc drops the recording. A voice memo from your
+phone (`.m4a`, `.mp3`…) can be attached too: its text lands in the box.
+It needs a speech-to-text service, set in Settings → Voice messages:
+with an OpenRouter key it works as it is (an audio model, Gemini Flash
+by default, about a tenth of a cent a minute); or give a Whisper-style
+API (OpenAI, Groq, or one running on your own machine). The audio is
+never kept. Without either, the mic uses the browser's own dictation
+(Chrome, Edge, Safari). Both need https or localhost; the phone
+keyboard's own mic works too. The globe next to it lets that one request search the web. Typing `@`
 in any text field links to another item (a bookmark, note, task or
 contact).
 

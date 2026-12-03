@@ -31,6 +31,21 @@ export const SETTINGS = {
     secret: false,
     placeholder: 'anthropic/claude-haiku-5.5',
   },
+  TRANSCRIBE_API_KEY: {
+    label: 'Speech-to-text API key',
+    secret: true,
+    placeholder: 'empty = use the OpenRouter key above',
+  },
+  TRANSCRIBE_BASE_URL: {
+    label: 'Speech-to-text base URL',
+    secret: false,
+    placeholder: 'https://api.openai.com/v1',
+  },
+  TRANSCRIBE_MODEL: {
+    label: 'Speech-to-text model',
+    secret: false,
+    placeholder: 'gpt-4o-mini-transcribe',
+  },
   NTFY_TOPIC: {
     label: 'ntfy topic',
     secret: false,
