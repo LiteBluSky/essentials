@@ -1,4 +1,5 @@
 import { Link, useLocation } from '@tanstack/react-router'
+import { MicIcon } from 'lucide-react'
 
 import { Hint } from '@/components/hint'
 import { Button } from '@/components/ui/button'
@@ -8,8 +9,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { toast } from '@/components/ui/toast'
 import { APPS } from '@/lib/apps'
-import { cn } from '@/lib/utils'
+import { tapMic, useMicAvailable } from '@/lib/mic'
 
 function useCurrentApp() {
   const pathname = useLocation({ select: (l) => l.pathname })
@@ -53,23 +55,22 @@ export function AppNav() {
   )
 }
 
-// Phones: Tasks in the middle, the other apps (in `APPS` order) split
-// either side of it.
-const CENTRE = APPS.find((app) => app.path === '/tasks')!
-const OTHERS = APPS.filter((app) => app !== CENTRE)
-const LEFT = OTHERS.slice(0, Math.ceil(OTHERS.length / 2))
-const RIGHT = OTHERS.slice(LEFT.length)
+// Phones: the apps in `APPS` order (the order Alt+H / Alt+L and the swipe
+// go through), half either side of the mic.
+const LEFT = APPS.slice(0, Math.ceil(APPS.length / 2))
+const RIGHT = APPS.slice(LEFT.length)
 
 /**
  * Phones (below `lg`): the apps as a row of icons at the bottom of the
- * screen, under the Ask Jarvis field (in `MobileDock`). Tasks sits in the
- * middle, bigger, a filled circle (the primary colour, so inverted); the
- * others are icon buttons like the header's, the current one highlighted.
+ * screen, under the Ask Jarvis field (in `MobileDock`), in `APPS` order,
+ * the current one highlighted. In the middle a big round mic (the primary
+ * colour, so inverted) taps the Jarvis mic on screen (`tapMic`: the field's,
+ * or Chat's box on Chat), which opens its full-screen overlay; only there
+ * when a mic is (Jarvis on and the browser can listen).
  */
 export function PhoneNav() {
   const current = useCurrentApp()
-  const centreActive = current === CENTRE.path
-  const CentreIcon = CENTRE.icon
+  const mic = useMicAvailable()
 
   return (
     <nav
@@ -77,21 +78,26 @@ export function PhoneNav() {
       className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 not-first:pt-2 lg:hidden"
     >
       <PhoneNavSide apps={LEFT} current={current} />
-      <Hint label={CENTRE.name} side="top">
-        <Button
-          size="icon"
-          nativeButton={false}
-          aria-label={CENTRE.name}
-          aria-current={centreActive ? 'page' : undefined}
-          className={cn(
-            "size-12 rounded-full shadow-md [&_svg:not([class*='size-'])]:size-6",
-            centreActive && 'ring-4 ring-primary/25',
-          )}
-          render={<Link to={CENTRE.path} />}
-        >
-          <CentreIcon />
-        </Button>
-      </Hint>
+      {mic ? (
+        <Hint label="Talk to Jarvis" side="top">
+          <Button
+            size="icon"
+            aria-label="Talk to Jarvis"
+            className="size-12 rounded-full shadow-md [&_svg:not([class*='size-'])]:size-6"
+            // Keep the focus where it is (and a phone's keyboard).
+            onPointerDown={(e) => e.preventDefault()}
+            onClick={() => {
+              if (!tapMic()) {
+                toast.add({ title: 'No microphone here', type: 'error' })
+              }
+            }}
+          >
+            <MicIcon />
+          </Button>
+        </Hint>
+      ) : (
+        <span />
+      )}
       <PhoneNavSide apps={RIGHT} current={current} />
     </nav>
   )
@@ -101,7 +107,7 @@ function PhoneNavSide({
   apps,
   current,
 }: {
-  apps: typeof OTHERS
+  apps: ReadonlyArray<(typeof APPS)[number]>
   current: string | null
 }) {
   return (

@@ -42,7 +42,8 @@ time the server starts.
   after their last message.
 
 Switch between them with the navbar at the top (on a phone, the icons at
-the bottom, Tasks the big one in the middle), `Alt+H` / `Alt+L`, or a
+the bottom in the same order, with a big mic in the middle to talk to
+Jarvis), `Alt+H` / `Alt+L`, or a
 sideways swipe on a phone. `z` searches all of them at once. Deleted links
 and notes go to a **Bin** (⋮ menu) for a day.
 
@@ -401,10 +402,12 @@ it edits just that part and leaves the rest as it was.
 (or its @ button) drops a link to it into Jarvis's box, so you can ask
 about it or use it in a request.
 
-**Voice messages**: tap the mic in Jarvis's box and speak, then tap it
-again (or hold it while you speak and let go): what you said is turned
+**Voice messages**: tap the mic in Jarvis's box (or the big one at the
+bottom of a phone's screen): a big mic fills the screen, speak, then tap
+it to send (a tap anywhere else, or Esc, cancels it). Or hold the box's mic while you
+speak and let go. What you said is turned
 into text and sent to Jarvis as your message, so you see it in the chat
-as if you'd typed it. Esc drops the recording. A voice memo from your
+as if you'd typed it. A voice memo from your
 phone (`.m4a`, `.mp3`…) can be attached too: its text lands in the box.
 It needs a speech-to-text service, set in Settings → Voice messages:
 with an OpenRouter key it works as it is (an audio model, Gemini Flash

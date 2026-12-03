@@ -72,6 +72,8 @@ export function useDictation({
   const held = useRef(false)
   /** What `onText` last got, to carry on from when a held one restarts. */
   const lastText = useRef('')
+  /** The text before this dictation started, for `cancel`. */
+  const startText = useRef('')
 
   const stop = useCallback(() => {
     // abort: drop anything not yet delivered (e.g. after sending).
@@ -125,12 +127,15 @@ export function useDictation({
   }, [])
 
   /** Listens, appending to `text`. `hold`: until `finish` (hold-to-speak),
-   * else until a pause. */
+   * else until a pause. False when it couldn't start. */
   const start = useCallback(
-    (text: string, { hold = false }: { hold?: boolean } = {}) => {
-      if (recognition.current) return
+    (text: string, { hold = false }: { hold?: boolean } = {}): boolean => {
+      if (recognition.current) return false
       held.current = hold
-      setListening(listen(text))
+      startText.current = text
+      const started = listen(text)
+      setListening(started)
+      return started
     },
     [listen],
   )
@@ -147,9 +152,16 @@ export function useDictation({
     recognition.current?.stop()
   }, [])
 
+  /** Stop listening and put the text back as it was before `start`. */
+  const cancel = useCallback(() => {
+    const listened = recognition.current !== null
+    stop()
+    if (listened) callbacks.current.onText(startText.current)
+  }, [stop])
+
   useEffect(() => () => recognition.current?.abort(), [])
 
-  return { supported, listening, start, stop, finish, release }
+  return { supported, listening, start, stop, finish, release, cancel }
 }
 
 export type Dictation = ReturnType<typeof useDictation>

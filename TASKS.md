@@ -684,6 +684,17 @@ it. Add new tasks under the right phase instead of doing unplanned work.
       model field shows the default in use (Gemini Flash / Whisper)
 - [ ] Verify on a phone over https: record, hold-to-speak, the keyboard
       stays up, Groq / OpenAI and OpenRouter both
+- [x] A tap on the mic opens a full-screen overlay (a big round mic in the
+      middle, the page blurred under it); a hold works as
+      before
+- [x] The mic overlay: a tap outside the mic (or Esc) cancels it all
+      (recording, transcription, dictated words)
+- [x] Phones: the bottom bar in `APPS` order (as the swipe goes), a big
+      mic in the middle instead of Tasks
+- [x] The PWA launch screen is always dark: icons inverted (light glyph on
+      black), manifest background / theme colour `#0a0a0a`
+- [ ] Verify on a phone: the overlay, the bottom bar's mic (field and
+      Chat), the dark launch screen after reinstalling
 
 ## History of the notes app (before the merge)
 

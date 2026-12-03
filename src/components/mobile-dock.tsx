@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
  * `min-h-dvh`, so a short page doesn't scroll) and the toasts sit above it
  * (styles.css). From `lg` up it stays where it is in
  * the page. Holds the Ask Jarvis field (`PhoneAssistant`, mounted once in
- * __root.tsx), then the apps (`PhoneNav`: icons, Tasks big in the middle)
+ * __root.tsx), then the apps (`PhoneNav`: icons in `APPS` order, a big mic in the middle)
  * and the app footer (database in use, version), so they're always in view.
  */
 export function MobileDock({ children }: { children: React.ReactNode }) {

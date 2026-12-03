@@ -388,7 +388,9 @@ view (Calendar too).
 (`src/routes/manifest[.]webmanifest.ts`, so the name follows
 `VITE_APP_NAME`); icons are in `public/` (`icon-192/512.png`,
 `icon-maskable-512.png`, `apple-touch-icon.png`, generated from the same
-bookmark glyph as `favicon.svg` — keep it). `public/sw.js` is cache-first for
+bookmark glyph as `favicon.svg` — keep it; all **inverted**: a light glyph on
+black, and the manifest's `background_color` / `theme_color` are the dark
+theme's `#0a0a0a`, so the launch screen is always dark). `public/sw.js` is cache-first for
 hashed `/assets/*` and network-first (falling back to cache) for everything
 else, precaching each app's page (`PAGES`) and never caching redirects, so
 the last-loaded pages open offline, read-only. It's registered in
@@ -783,9 +785,20 @@ dictate a sentence, Enter (Shift+Enter = newline).
 `DictateButton` with `voice` from `useVoiceMessage`,
 `hooks/use-voice-message.ts`): with voice messages on (`VOICE_MESSAGES` not `off`), a transcriber
 set up (`voiceEnabledQueryOptions`, `['assistant', 'voice']`) and a browser that
-can record (`MediaRecorder`, secure origin), the mic **records**: tap to
-start and tap again to send, or hold and let go (`HOLD_MS`); Enter sends,
-Esc drops it; the elapsed time shows, then "Transcribing…". The recording
+can record (`MediaRecorder`, secure origin), the mic **records**: a tap
+opens the **mic overlay** (`MicOverlay` in `dictate-button.tsx`: a portal
+over the whole screen, `role="dialog"`, the page blurred under it (a
+dialog's `backdrop-blur-xs`; no tint), a big round mic in the middle,
+under it, while it listens, an outline `Bubble` with only a pulsing red
+dot and the time (the overlay's own timer); nothing else) and
+records until its mic is tapped (or Enter) to send; **a tap anywhere else**
+(Cancel too) or Esc **cancels it all**: `voice.cancel()` drops a start
+still asking for the mic, the recording, or its transcription on the way
+(`session`), `dictation.cancel()` puts the field's text back as it was. Or hold the field's mic and let go (`HOLD_MS`), no
+overlay. The elapsed time shows, then "Transcribing…" (the overlay closes
+once it's done). On phones the big mic in the middle of the bottom bar
+(`PhoneNav`) taps the Jarvis mic on screen (`tapMic` in `lib/mic.ts`: every
+`DictateButton` registers itself; the first visible one wins). The recording
 (any format the browser makes) becomes 16 kHz mono WAV in the browser
 (`toWav` in `lib/voice.ts`, at most `MAX_AUDIO_SECONDS`, 10 min, where it
 stops by itself) and goes to `transcribeAudio`
@@ -807,10 +820,11 @@ Without a transcriber the mic falls back to dictation:
 
 **Dictation** (the fallback): `useDictation` uses the browser's own Web Speech API
 (`SpeechRecognition` / `webkitSpeechRecognition`; Chrome, Edge, Safari —
-not rendered where missing, e.g. Firefox, or on the server). Tap to
-listen: words are appended to the field live (interim results) in
-`navigator.language`, it stops by itself after a pause, tap again (or
-Esc) stops it; sending aborts it. Or **hold** it (≥ `HOLD_MS`, 350 ms) and
+not rendered where missing, e.g. Firefox, or on the server). A tap opens
+the same mic overlay and listens (pauses don't end it) until its mic is
+tapped or Enter (a tap elsewhere / Esc cancels, the words taken out): words are appended to the field live (interim
+results; the overlay doesn't show them) in `navigator.language`; sending
+aborts it. Or **hold** it (≥ `HOLD_MS`, 350 ms) and
 speak: pauses don't end it (it restarts after what was said), letting go
 does. The press keeps the field's focus (a phone keeps its keyboard) and
 opens no long-press menu. Nothing is sent anywhere by the app
@@ -1304,10 +1318,11 @@ labels, no scrolling. On phones (below `lg`) the header has none: the
 apps are `PhoneNav`, a row of icon buttons at the bottom of the screen
 under the Jarvis field (in the `MobileDock`; on Chat under its box, as
 the dock's first row without a field), the current one highlighted.
-**Tasks is in the middle**, bigger (`size-12`) and a filled circle in the
-primary colour (inverted; a ring when it's the current app); the others,
-in `APPS` order, split either side of it (4 left, 3 right). Alt+H / Alt+L
-and the swipe still follow `APPS`.
+The apps are in `APPS` order (the order Alt+H / Alt+L and the swipe go
+through), 4 left and 4 right of a **mic in the middle**: bigger
+(`size-12`), a filled circle in the primary colour (inverted), which taps
+the Jarvis mic on screen (the field's, or Chat's box) and so opens the mic
+overlay; only there when a mic is (`useMicAvailable`).
 
 ### Settings (every app's ⋮ menu)
 

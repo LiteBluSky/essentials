@@ -1,10 +1,14 @@
 import { MicIcon } from 'lucide-react'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
+import { Bubble, BubbleContent } from '@/components/ui/bubble'
+import { Button } from '@/components/ui/button'
 import { InputGroupButton } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import type { Dictation } from '@/hooks/use-dictation'
 import type { VoiceMessage } from '@/hooks/use-voice-message'
+import { registerMic } from '@/lib/mic'
 import { clock } from '@/lib/voice'
 import { cn } from '@/lib/utils'
 import { Hint } from '@/components/hint'
@@ -13,13 +17,48 @@ import { Hint } from '@/components/hint'
 const HOLD_MS = 350
 
 /**
+ * Whether the overlay is up: from `setOpen(true)` until `active` has been
+ * on and gone off again (it finished), or it's closed by hand.
+ */
+function useOverlay(active: boolean) {
+  const [open, setOpen] = useState(false)
+  const wasActive = useRef(false)
+  useEffect(() => {
+    if (active) wasActive.current = true
+    else if (wasActive.current) {
+      wasActive.current = false
+      setOpen(false)
+    }
+  }, [active])
+  return [open, setOpen] as const
+}
+
+/** Puts this mic in the registry (`lib/mic.ts`) while `enabled`, so the
+ * phones' bottom bar can tap it (`tap`: start, with the overlay). */
+function useRegisterMic(enabled: boolean, tap: () => void) {
+  const button = useRef<HTMLButtonElement>(null)
+  const latest = useRef(tap)
+  latest.current = tap
+  useEffect(() => {
+    if (!enabled) return
+    return registerMic({
+      el: () => button.current,
+      tap: () => latest.current(),
+    })
+  }, [enabled])
+  return button
+}
+
+/**
  * The mic in Jarvis's boxes. With a transcriber set up (`voice.supported`)
- * it records a **voice message**: tap to start and tap again to send, or
- * hold it, speak and let go to send; it's turned into text and sent as the
- * user's message (Esc in the box drops it). Otherwise it dictates into
- * `value` with the browser's speech recognition (same gestures: a tap stops
- * after a pause, a hold until let go). The press doesn't take focus from
- * the field, so a phone keeps its keyboard. Not rendered when neither works.
+ * it records a **voice message**: a tap opens the full-screen `MicOverlay`
+ * (a big mic in the middle: tap it, or Enter, to send; a tap anywhere
+ * else or Esc cancels it all), or hold the mic, speak and let go to send; it's turned into text and
+ * sent as the user's message. Otherwise it dictates into `value` with the
+ * browser's speech recognition (same gestures: a tap opens the overlay and
+ * listens, pauses too, until its mic is tapped; a hold until let go). The
+ * press doesn't take focus from the field, so a phone keeps its keyboard.
+ * Not rendered when neither works.
  */
 export function DictateButton({
   dictation,
@@ -38,6 +77,14 @@ export function DictateButton({
 }) {
   /** When this press started listening (null: it stopped it, or none). */
   const pressedAt = useRef<number | null>(null)
+  const [overlay, setOverlay] = useOverlay(dictation.listening)
+  const button = useRegisterMic(
+    !voice?.supported && dictation.supported,
+    () => {
+      if (disabled || dictation.listening) return
+      if (dictation.start(value, { hold: true })) setOverlay(true)
+    },
+  )
   if (voice?.supported) {
     return (
       <VoiceButton
@@ -56,49 +103,68 @@ export function DictateButton({
     pressedAt.current = null
     if (at === null) return
     if (e.timeStamp - at >= HOLD_MS) dictation.finish()
-    else dictation.release() // A tap: listen until a pause.
+    // A tap: the overlay, listening on (held) until its mic is tapped.
+    else setOverlay(true)
   }
 
   return (
-    <Hint label={listening ? 'Stop dictating' : 'Dictate (or hold to speak)'}>
-      <InputGroupButton
-        type="button"
-        size={size}
-        className={cn(
-          'touch-none select-none [-webkit-touch-callout:none]',
-          className,
-        )}
-        variant={listening ? 'secondary' : 'ghost'}
-        aria-label={listening ? 'Stop dictating' : 'Dictate (or hold to speak)'}
-        aria-pressed={listening}
-        disabled={disabled}
-        onPointerDown={(e) => {
-          if (e.button !== 0) return
-          e.preventDefault() // Keep the focus (and a phone's keyboard).
-          if (listening) {
-            pressedAt.current = null
-            dictation.finish()
-            return
+    <>
+      <Hint label={listening ? 'Stop dictating' : 'Dictate (or hold to speak)'}>
+        <InputGroupButton
+          ref={button}
+          type="button"
+          size={size}
+          className={cn(
+            'touch-none select-none [-webkit-touch-callout:none]',
+            className,
+          )}
+          variant={listening ? 'secondary' : 'ghost'}
+          aria-label={
+            listening ? 'Stop dictating' : 'Dictate (or hold to speak)'
           }
-          pressedAt.current = e.timeStamp
-          dictation.start(value, { hold: true })
-        }}
-        onPointerUp={letGo}
-        onPointerCancel={letGo}
-        // A long press would open the phone's context menu.
-        onContextMenu={(e) => e.preventDefault()}
-        onClick={(e) => {
-          // Pointer presses are handled above; this is Enter / Space.
-          if (e.detail !== 0) return
-          if (listening) dictation.finish()
-          else dictation.start(value)
-        }}
-      >
-        <MicIcon
-          className={listening ? 'animate-pulse text-destructive' : ''}
+          aria-pressed={listening}
+          disabled={disabled}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return
+            e.preventDefault() // Keep the focus (and a phone's keyboard).
+            if (listening) {
+              pressedAt.current = null
+              dictation.finish()
+              return
+            }
+            pressedAt.current = dictation.start(value, { hold: true })
+              ? e.timeStamp
+              : null
+          }}
+          onPointerUp={letGo}
+          onPointerCancel={letGo}
+          // A long press would open the phone's context menu.
+          onContextMenu={(e) => e.preventDefault()}
+          onClick={(e) => {
+            // Pointer presses are handled above; this is Enter / Space.
+            if (e.detail !== 0) return
+            if (listening) dictation.finish()
+            else if (dictation.start(value, { hold: true })) setOverlay(true)
+          }}
+        >
+          <MicIcon
+            className={listening ? 'animate-pulse text-destructive' : ''}
+          />
+        </InputGroupButton>
+      </Hint>
+      {overlay && (
+        <MicOverlay
+          label="Dictating"
+          listening={listening}
+          stopLabel="Stop dictating"
+          onStop={dictation.finish}
+          onCancel={() => {
+            dictation.cancel()
+            setOverlay(false)
+          }}
         />
-      </InputGroupButton>
-    </Hint>
+      )}
+    </>
   )
 }
 
@@ -115,23 +181,40 @@ function VoiceButton({
 }) {
   /** When this press started recording (null: it stopped it, or none). */
   const pressedAt = useRef<number | null>(null)
+  /** This press's `start`, to close the overlay if it couldn't record. */
+  const starting = useRef<Promise<boolean> | null>(null)
   const { state, recording } = voice
   const busy = state === 'transcribing'
+  const [overlay, setOverlay] = useOverlay(state !== 'idle')
   const label = recording
     ? 'Send the voice message (Esc drops it)'
     : 'Record a voice message (or hold to speak)'
 
+  const openOverlay = (started: Promise<boolean> | null) => {
+    setOverlay(true)
+    void started?.then((ok) => {
+      if (!ok) setOverlay(false)
+    })
+  }
+  const button = useRegisterMic(true, () => {
+    if (!disabled && state === 'idle') openOverlay(voice.start())
+  })
+
   const letGo = (e: React.PointerEvent) => {
     const at = pressedAt.current
     pressedAt.current = null
-    // A hold sends on letting go; a tap keeps recording until the next tap.
-    if (at !== null && e.timeStamp - at >= HOLD_MS) voice.finish()
+    if (at === null) return
+    // A hold sends on letting go; a tap opens the overlay and keeps
+    // recording until its mic is tapped.
+    if (e.timeStamp - at >= HOLD_MS) voice.finish()
+    else openOverlay(starting.current)
   }
 
   return (
     <>
       <Hint label={busy ? undefined : label}>
         <InputGroupButton
+          ref={button}
           type="button"
           size={size}
           className={cn(
@@ -151,7 +234,7 @@ function VoiceButton({
               return
             }
             pressedAt.current = e.timeStamp
-            void voice.start()
+            starting.current = voice.start()
           }}
           onPointerUp={letGo}
           onPointerCancel={letGo}
@@ -161,7 +244,7 @@ function VoiceButton({
             // Pointer presses are handled above; this is Enter / Space.
             if (e.detail !== 0) return
             if (recording) voice.finish()
-            else void voice.start()
+            else openOverlay(voice.start())
           }}
         >
           {busy ? (
@@ -184,6 +267,139 @@ function VoiceButton({
       {busy && (
         <span className="text-xs text-muted-foreground">Transcribing…</span>
       )}
+      {overlay && (
+        <MicOverlay
+          label="Voice message"
+          listening={recording}
+          busy={busy}
+          stopLabel="Send the voice message"
+          onStop={voice.finish}
+          onCancel={() => {
+            voice.cancel()
+            setOverlay(false)
+          }}
+        />
+      )}
     </>
+  )
+}
+
+/**
+ * Covers the whole screen while the mic listens after a tap: a big round
+ * mic in the middle over the page, blurred, and under it a bubble with
+ * a pulsing dot and the time it's been listening. The mic (or Enter) stops it (`onStop`:
+ * sends the voice message / keeps the dictated words). A tap anywhere else
+ * (Cancel included) or Esc cancels it all (`onCancel`: the recording and
+ * its transcription are dropped, dictated words taken out again). Its
+ * presses don't take focus from the field. `role="dialog"`, so the app
+ * keys and the swipe wait.
+ */
+function MicOverlay({
+  label,
+  listening,
+  busy = false,
+  stopLabel,
+  onStop,
+  onCancel,
+}: {
+  label: string
+  /** Listening / recording now (not starting, not transcribing). */
+  listening: boolean
+  busy?: boolean
+  stopLabel: string
+  onStop: () => void
+  onCancel: () => void
+}) {
+  const mic = useRef<HTMLDivElement>(null)
+  /** Seconds since it started listening. */
+  const [elapsed, setElapsed] = useState(0)
+  useEffect(() => {
+    if (!listening) return
+    const began = Date.now()
+    setElapsed(0)
+    const timer = window.setInterval(
+      () => setElapsed((Date.now() - began) / 1000),
+      250,
+    )
+    return () => window.clearInterval(timer)
+  }, [listening])
+  const actions = useRef({ onStop, onCancel, busy })
+  actions.current = { onStop, onCancel, busy }
+
+  useEffect(() => {
+    // Capture on `document`: before the field's own Enter / Esc and the
+    // Esc that dismisses the toasts.
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' && e.key !== 'Enter') return
+      e.preventDefault()
+      e.stopPropagation()
+      const { onStop: stop, onCancel: cancel, busy: waiting } = actions.current
+      if (e.key === 'Escape') cancel()
+      else if (!waiting) stop()
+    }
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
+  }, [])
+
+  // Keep the focus in the field (and a phone's keyboard).
+  const keepFocus = (e: React.PointerEvent) => e.preventDefault()
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      data-no-swipe
+      // The page blurred under it (like a dialog's backdrop), nothing else.
+      className="fixed inset-0 z-50 flex animate-in flex-col items-center justify-center gap-6 p-6 duration-150 fade-in-0 select-none supports-backdrop-filter:backdrop-blur-xs"
+      onPointerDown={keepFocus}
+      onContextMenu={(e) => e.preventDefault()}
+      // Anywhere but the mic (the Cancel button too) cancels.
+      onClick={(e) => {
+        if (!mic.current?.contains(e.target as Node)) onCancel()
+      }}
+    >
+      <div ref={mic} className="relative">
+        {!busy && (
+          <span
+            aria-hidden
+            className="absolute inset-0 animate-ping rounded-full bg-primary/20"
+          />
+        )}
+        <Button
+          type="button"
+          aria-label={stopLabel}
+          disabled={busy}
+          className="relative size-32 rounded-full shadow-lg"
+          onPointerDown={keepFocus}
+          onClick={onStop}
+        >
+          {busy ? (
+            <Spinner className="size-10" />
+          ) : (
+            <MicIcon className="size-12" />
+          )}
+        </Button>
+      </div>
+      {/* Under the mic while it listens: a pulsing dot and the time (the
+          page behind is only blurred, so it gets a bubble of its own). */}
+      {listening && (
+        <Bubble variant="outline" className="shadow-sm">
+          <BubbleContent className="flex items-center gap-2 tabular-nums">
+            <span
+              aria-hidden
+              className="size-2 animate-pulse rounded-full bg-destructive"
+            />
+            <span className="sr-only">Listening</span>
+            {clock(elapsed)}
+          </BubbleContent>
+        </Bubble>
+      )}
+      {/* Cancels through the overlay's click, like a tap anywhere. */}
+      <Button type="button" variant="outline" onPointerDown={keepFocus}>
+        Cancel
+      </Button>
+    </div>,
+    document.body,
   )
 }

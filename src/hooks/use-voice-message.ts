@@ -72,6 +72,9 @@ export function useVoiceMessage({
   const [files, setFiles] = useState(0)
   const recorder = useRef<MediaRecorder | null>(null)
   const discard = useRef(false)
+  /** Bumped by `cancel`: a start or transcription from before it is
+   * dropped. */
+  const session = useRef(0)
   const mounted = useRef(true)
   const latest = useRef(onTranscript)
   latest.current = onTranscript
@@ -107,18 +110,21 @@ export function useVoiceMessage({
     return text
   }
 
-  const start = async () => {
-    if (!supported || recorder.current) return
+  /** Starts recording; resolves false when it couldn't (no mic…). */
+  const start = async (): Promise<boolean> => {
+    if (!supported || recorder.current) return false
+    const run = session.current
     let stream: MediaStream
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     } catch (error) {
       failed("Couldn't record", new Error(micError(error)))
-      return
+      return false
     }
-    if (!mounted.current) {
+    // Gone, or cancelled while the mic was being asked for.
+    if (!mounted.current || session.current !== run) {
       for (const track of stream.getTracks()) track.stop()
-      return
+      return false
     }
     const rec = new MediaRecorder(stream)
     const chunks: Array<Blob> = []
@@ -144,14 +150,18 @@ export function useVoiceMessage({
       }
       if (mounted.current) setState('transcribing')
       const audio = new Blob(chunks, { type: rec.mimeType })
+      const cancelled = () => session.current !== run
       void transcribe(audio)
         .then((text) => {
+          if (cancelled()) return
           if (mounted.current) latest.current(text)
           else intoDraft(text)
         })
-        .catch((error: unknown) => failed("Couldn't transcribe that", error))
+        .catch((error: unknown) => {
+          if (!cancelled()) failed("Couldn't transcribe that", error)
+        })
         .finally(() => {
-          if (mounted.current) setState('idle')
+          if (mounted.current && !cancelled()) setState('idle')
         })
     }
     discard.current = false
@@ -159,6 +169,7 @@ export function useVoiceMessage({
     setSeconds(0)
     setState('recording')
     rec.start()
+    return true
   }
 
   /** Stops recording and sends it to be transcribed. */
@@ -166,10 +177,13 @@ export function useVoiceMessage({
     if (recorder.current?.state === 'recording') recorder.current.stop()
   }
 
-  /** Stops recording and drops it. */
+  /** Drops it all: a start still asking for the mic, the recording, or
+   * its transcription on the way (its text is thrown away). */
   const cancel = () => {
+    session.current++
     discard.current = true
     if (recorder.current?.state === 'recording') recorder.current.stop()
+    else setState('idle')
   }
 
   /** Transcribes the audio files among `list` into the draft's text and

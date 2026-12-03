@@ -18,8 +18,8 @@ export const Route = createFileRoute('/manifest.webmanifest')({
             start_url: '/',
             scope: '/',
             display: 'standalone',
-            background_color: '#ffffff',
-            theme_color: '#ffffff',
+            background_color: '#0a0a0a', // The launch screen: dark, always.
+            theme_color: '#0a0a0a',
             icons: [
               { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
               { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
