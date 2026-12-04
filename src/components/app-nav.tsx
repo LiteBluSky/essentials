@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/tooltip'
 import { toast } from '@/components/ui/toast'
 import { APPS } from '@/lib/apps'
-import { tapMic, useMicAvailable } from '@/lib/mic'
+import { pressMic, tapMic, useMicAvailable, useMicPress } from '@/lib/mic'
 
 function useCurrentApp() {
   const pathname = useLocation({ select: (l) => l.pathname })
@@ -64,13 +64,16 @@ const RIGHT = APPS.slice(LEFT.length)
  * Phones (below `lg`): the apps as a row of icons at the bottom of the
  * screen, under the Ask Jarvis field (in `MobileDock`), in `APPS` order,
  * the current one highlighted. In the middle a big round mic (the primary
- * colour, so inverted) taps the Jarvis mic on screen (`tapMic`: the field's,
- * or Chat's box on Chat), which opens its full-screen overlay; only there
- * when a mic is (Jarvis on and the browser can listen).
+ * colour, so inverted) works the Jarvis mic on screen (the field's, or
+ * Chat's box on Chat) like that mic itself: a tap opens its full-screen
+ * overlay, a hold records until let go and then sends (`pressMic`); only
+ * there when a mic is (Jarvis on and the browser can listen).
  */
 export function PhoneNav() {
   const current = useCurrentApp()
   const mic = useMicAvailable()
+  const hold = useMicPress()
+  const noMic = () => toast.add({ title: 'No microphone here', type: 'error' })
 
   return (
     <nav
@@ -83,13 +86,22 @@ export function PhoneNav() {
           <Button
             size="icon"
             aria-label="Talk to Jarvis"
-            className="size-12 rounded-full shadow-md [&_svg:not([class*='size-'])]:size-6"
-            // Keep the focus where it is (and a phone's keyboard).
-            onPointerDown={(e) => e.preventDefault()}
-            onClick={() => {
-              if (!tapMic()) {
-                toast.add({ title: 'No microphone here', type: 'error' })
-              }
+            className="size-12 touch-none rounded-full shadow-md select-none [-webkit-touch-callout:none] [&_svg:not([class*='size-'])]:size-6"
+            onPointerDown={(e) => {
+              if (e.button !== 0) return
+              // Keep the focus where it is (and a phone's keyboard).
+              e.preventDefault()
+              const release = pressMic()
+              if (release === false) noMic()
+              hold.begin(e, release || null)
+            }}
+            onPointerUp={hold.letGo}
+            onPointerCancel={hold.letGo}
+            // A long press would open the phone's context menu.
+            onContextMenu={(e) => e.preventDefault()}
+            onClick={(e) => {
+              // Pointer presses are handled above; this is Enter / Space.
+              if (e.detail === 0 && !tapMic()) noMic()
             }}
           >
             <MicIcon />

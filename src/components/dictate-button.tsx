@@ -8,13 +8,11 @@ import { InputGroupButton } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import type { Dictation } from '@/hooks/use-dictation'
 import type { VoiceMessage } from '@/hooks/use-voice-message'
-import { registerMic } from '@/lib/mic'
+import { registerMic, useMicPress } from '@/lib/mic'
+import type { MicRelease } from '@/lib/mic'
 import { clock } from '@/lib/voice'
 import { cn } from '@/lib/utils'
 import { Hint } from '@/components/hint'
-
-/** A press at least this long (ms) is a hold: letting go stops. */
-const HOLD_MS = 350
 
 /**
  * Whether the overlay is up: from `setOpen(true)` until `active` has been
@@ -34,16 +32,21 @@ function useOverlay(active: boolean) {
 }
 
 /** Puts this mic in the registry (`lib/mic.ts`) while `enabled`, so the
- * phones' bottom bar can tap it (`tap`: start, with the overlay). */
-function useRegisterMic(enabled: boolean, tap: () => void) {
+ * phones' bottom bar can tap it (`tap`: start, with the overlay) or press
+ * and hold it (`press`: start; its release sends or opens the overlay). */
+function useRegisterMic(
+  enabled: boolean,
+  actions: { tap: () => void; press: () => MicRelease | null },
+) {
   const button = useRef<HTMLButtonElement>(null)
-  const latest = useRef(tap)
-  latest.current = tap
+  const latest = useRef(actions)
+  latest.current = actions
   useEffect(() => {
     if (!enabled) return
     return registerMic({
       el: () => button.current,
-      tap: () => latest.current(),
+      tap: () => latest.current.tap(),
+      press: () => latest.current.press(),
     })
   }, [enabled])
   return button
@@ -75,16 +78,25 @@ export function DictateButton({
   size?: 'icon-xs' | 'icon-sm'
   className?: string
 }) {
-  /** When this press started listening (null: it stopped it, or none). */
-  const pressedAt = useRef<number | null>(null)
+  const hold = useMicPress()
   const [overlay, setOverlay] = useOverlay(dictation.listening)
-  const button = useRegisterMic(
-    !voice?.supported && dictation.supported,
-    () => {
+  /** Starts listening (held: pauses don't end it); letting go of a hold
+   * stops, a tap opens the overlay, listening on until its mic is tapped. */
+  const press = (): MicRelease | null => {
+    if (disabled || dictation.listening) return null
+    if (!dictation.start(value, { hold: true })) return null
+    return (held) => {
+      if (held) dictation.finish()
+      else setOverlay(true)
+    }
+  }
+  const button = useRegisterMic(!voice?.supported && dictation.supported, {
+    tap: () => {
       if (disabled || dictation.listening) return
       if (dictation.start(value, { hold: true })) setOverlay(true)
     },
-  )
+    press,
+  })
   if (voice?.supported) {
     return (
       <VoiceButton
@@ -97,15 +109,6 @@ export function DictateButton({
   }
   if (!dictation.supported) return null
   const { listening } = dictation
-
-  const letGo = (e: React.PointerEvent) => {
-    const at = pressedAt.current
-    pressedAt.current = null
-    if (at === null) return
-    if (e.timeStamp - at >= HOLD_MS) dictation.finish()
-    // A tap: the overlay, listening on (held) until its mic is tapped.
-    else setOverlay(true)
-  }
 
   return (
     <>
@@ -128,16 +131,14 @@ export function DictateButton({
             if (e.button !== 0) return
             e.preventDefault() // Keep the focus (and a phone's keyboard).
             if (listening) {
-              pressedAt.current = null
+              hold.begin(e, null)
               dictation.finish()
               return
             }
-            pressedAt.current = dictation.start(value, { hold: true })
-              ? e.timeStamp
-              : null
+            hold.begin(e, press())
           }}
-          onPointerUp={letGo}
-          onPointerCancel={letGo}
+          onPointerUp={hold.letGo}
+          onPointerCancel={hold.letGo}
           // A long press would open the phone's context menu.
           onContextMenu={(e) => e.preventDefault()}
           onClick={(e) => {
@@ -179,10 +180,7 @@ function VoiceButton({
   size: 'icon-xs' | 'icon-sm'
   className?: string
 }) {
-  /** When this press started recording (null: it stopped it, or none). */
-  const pressedAt = useRef<number | null>(null)
-  /** This press's `start`, to close the overlay if it couldn't record. */
-  const starting = useRef<Promise<boolean> | null>(null)
+  const hold = useMicPress()
   const { state, recording } = voice
   const busy = state === 'transcribing'
   const [overlay, setOverlay] = useOverlay(state !== 'idle')
@@ -196,19 +194,28 @@ function VoiceButton({
       if (!ok) setOverlay(false)
     })
   }
-  const button = useRegisterMic(true, () => {
-    if (!disabled && state === 'idle') openOverlay(voice.start())
-  })
-
-  const letGo = (e: React.PointerEvent) => {
-    const at = pressedAt.current
-    pressedAt.current = null
-    if (at === null) return
-    // A hold sends on letting go; a tap opens the overlay and keeps
-    // recording until its mic is tapped.
-    if (e.timeStamp - at >= HOLD_MS) voice.finish()
-    else openOverlay(starting.current)
+  /** Starts recording. Letting go of a hold sends it (or drops it if the
+   * mic wasn't recording yet, e.g. still asking for permission); a tap
+   * opens the overlay and keeps recording until its mic is tapped. */
+  const press = (): MicRelease | null => {
+    if (disabled || state !== 'idle') return null
+    const started = voice.start()
+    let ready: boolean | null = null
+    void started.then((ok) => {
+      ready = ok
+    })
+    return (held) => {
+      if (!held) openOverlay(started)
+      else if (ready === null) voice.cancel()
+      else if (ready) voice.finish()
+    }
   }
+  const button = useRegisterMic(true, {
+    tap: () => {
+      if (!disabled && state === 'idle') openOverlay(voice.start())
+    },
+    press,
+  })
 
   return (
     <>
@@ -229,15 +236,14 @@ function VoiceButton({
             if (e.button !== 0) return
             e.preventDefault() // Keep the focus (and a phone's keyboard).
             if (recording) {
-              pressedAt.current = null
+              hold.begin(e, null)
               voice.finish()
               return
             }
-            pressedAt.current = e.timeStamp
-            starting.current = voice.start()
+            hold.begin(e, press())
           }}
-          onPointerUp={letGo}
-          onPointerCancel={letGo}
+          onPointerUp={hold.letGo}
+          onPointerCancel={hold.letGo}
           // A long press would open the phone's context menu.
           onContextMenu={(e) => e.preventDefault()}
           onClick={(e) => {

@@ -695,6 +695,9 @@ it. Add new tasks under the right phase instead of doing unplanned work.
       black), manifest background / theme colour `#0a0a0a`
 - [ ] Verify on a phone: the overlay, the bottom bar's mic (field and
       Chat), the dark launch screen after reinstalling
+- [x] The bottom bar's mic takes a hold too (records, sends on letting
+      go), like the field's; a hold let go before the mic was recording
+      drops it instead of recording on with no overlay
 
 ## History of the notes app (before the merge)
 
