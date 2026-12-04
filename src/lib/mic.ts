@@ -1,11 +1,15 @@
-import { useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { PointerEvent } from 'react'
 
 /** A press on a mic at least this long (ms) is a hold: letting go sends. */
 export const HOLD_MS = 350
 
+/** How far (px) a held mic press slides up to lock: hands free. */
+export const LOCK_PX = 80
+
 /** What letting go of a mic press does: `held` (pressed ≥ `HOLD_MS`)
- * stops and sends; a tap opens the full-screen overlay, still listening. */
+ * stops and sends; a tap opens the full-screen overlay, still listening
+ * (hands free), as does sliding a held press up `LOCK_PX` (locked). */
 export type MicRelease = (held: boolean) => void
 
 /**
@@ -60,20 +64,68 @@ export function pressMic(): MicRelease | null | false {
   return mic ? mic.press() : false
 }
 
+/** A held mic press, for its lock hint: the button's box and how far
+ * the press has slid up (0 to `LOCK_PX`). */
+export interface MicHold {
+  rect: DOMRect
+  lift: number
+}
+
 /**
- * A mic button's press and release: `begin` with the press's release (or
- * null: nothing started), `letGo` on pointer up / cancel tells it whether
- * the press was a hold.
+ * A mic button's press, like WhatsApp: `begin` with the press's release
+ * (or null: nothing started); `move` follows it, and sliding up `LOCK_PX`
+ * locks it (hands free, the press's `release(false)`); `letGo` on pointer
+ * up / cancel sends a hold or opens hands free on a tap. `held` is set
+ * once the press is a hold (for `MicLockHint`).
  */
 export function useMicPress() {
-  const pressed = useRef<{ at: number; release: MicRelease } | null>(null)
+  const pressed = useRef<{
+    at: number
+    y: number
+    release: MicRelease
+  } | null>(null)
+  const timer = useRef<number | undefined>(undefined)
+  const [held, setHeld] = useState<MicHold | null>(null)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  /** Forgets the press; returns it. */
+  const end = () => {
+    const press = pressed.current
+    pressed.current = null
+    window.clearTimeout(timer.current)
+    setHeld(null)
+    return press
+  }
+
   return {
-    begin(e: PointerEvent, release: MicRelease | null) {
-      pressed.current = release ? { at: e.timeStamp, release } : null
+    held,
+    begin(e: PointerEvent<HTMLElement>, release: MicRelease | null) {
+      end()
+      if (!release) return
+      const el = e.currentTarget
+      // Its moves and its release come here even off the button (a touch
+      // is captured already).
+      try {
+        el.setPointerCapture(e.pointerId)
+      } catch {
+        // Not a pointer that can be captured: it still sends / taps.
+      }
+      pressed.current = { at: e.timeStamp, y: e.clientY, release }
+      timer.current = window.setTimeout(() => {
+        if (pressed.current) {
+          setHeld({ rect: el.getBoundingClientRect(), lift: 0 })
+        }
+      }, HOLD_MS)
+    },
+    move(e: PointerEvent) {
+      const press = pressed.current
+      if (!press) return
+      const lift = Math.max(0, press.y - e.clientY)
+      if (lift >= LOCK_PX) end()?.release(false)
+      else setHeld((hold) => hold && { ...hold, lift })
     },
     letGo(e: PointerEvent) {
-      const press = pressed.current
-      pressed.current = null
+      const press = end()
       press?.release(e.timeStamp - press.at >= HOLD_MS)
     },
   }

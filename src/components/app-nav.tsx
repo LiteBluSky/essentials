@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/tooltip'
 import { toast } from '@/components/ui/toast'
 import { APPS } from '@/lib/apps'
+import { MicLockHint } from '@/components/dictate-button'
 import { pressMic, tapMic, useMicAvailable, useMicPress } from '@/lib/mic'
 
 function useCurrentApp() {
@@ -95,6 +96,7 @@ export function PhoneNav() {
               if (release === false) noMic()
               hold.begin(e, release || null)
             }}
+            onPointerMove={hold.move}
             onPointerUp={hold.letGo}
             onPointerCancel={hold.letGo}
             // A long press would open the phone's context menu.
@@ -111,6 +113,8 @@ export function PhoneNav() {
         <span />
       )}
       <PhoneNavSide apps={RIGHT} current={current} />
+      {/* A portal: over the mic while it's held. */}
+      <MicLockHint hold={hold.held} />
     </nav>
   )
 }

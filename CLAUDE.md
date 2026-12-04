@@ -794,14 +794,17 @@ dot and the time (the overlay's own timer); nothing else) and
 records until its mic is tapped (or Enter) to send; **a tap anywhere else**
 (Cancel too) or Esc **cancels it all**: `voice.cancel()` drops a start
 still asking for the mic, the recording, or its transcription on the way
-(`session`), `dictation.cancel()` puts the field's text back as it was. Or hold the mic and let go (`HOLD_MS` in `lib/mic.ts`), no
-overlay: letting go sends it (a voice message let go before the mic was
-recording, e.g. still asking for permission, is dropped). The elapsed time shows, then "Transcribing…" (the overlay closes
+(`session`), `dictation.cancel()` puts the field's text back as it was. Or **hold** the mic (`HOLD_MS` in `lib/mic.ts`), like WhatsApp: no
+overlay, a pill with a lock over the mic (`MicLockHint`); letting go sends
+it (a voice message let go before the mic was recording, e.g. still
+asking for permission, is dropped), sliding up `LOCK_PX` (80 px) to the
+lock locks it: hands free, the overlay as after a tap. The overlay only
+counts clicks pressed on it (a tap's late click would cancel it). The elapsed time shows, then "Transcribing…" (the overlay closes
 once it's done). On phones the big mic in the middle of the bottom bar
 (`PhoneNav`) works the Jarvis mic on screen the same way (`tapMic` /
 `pressMic` in `lib/mic.ts`: every `DictateButton` registers its `tap` and
-`press`; the first visible one wins; `useMicPress` tells a tap from a
-hold for both buttons). The recording
+`press`; the first visible one wins; `useMicPress` tells a tap, a hold
+and a slide up to lock apart for both buttons, capturing the pointer). The recording
 (any format the browser makes) becomes 16 kHz mono WAV in the browser
 (`toWav` in `lib/voice.ts`, at most `MAX_AUDIO_SECONDS`, 10 min, where it
 stops by itself) and goes to `transcribeAudio`
@@ -1325,8 +1328,9 @@ The apps are in `APPS` order (the order Alt+H / Alt+L and the swipe go
 through), 4 left and 4 right of a **mic in the middle**: bigger
 (`size-12`), a filled circle in the primary colour (inverted), which works
 the Jarvis mic on screen (the field's, or Chat's box) like that mic: a tap
-opens the mic overlay, a hold records and sends on letting go; only there
-when a mic is (`useMicAvailable`).
+opens the mic overlay, a hold records and sends on letting go, a hold
+slid up to the lock goes hands free (the overlay); only there when a mic
+is (`useMicAvailable`).
 
 ### Settings (every app's ⋮ menu)
 

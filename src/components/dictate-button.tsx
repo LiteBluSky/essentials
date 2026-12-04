@@ -1,4 +1,4 @@
-import { MicIcon } from 'lucide-react'
+import { ChevronUpIcon, LockIcon, MicIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -8,8 +8,8 @@ import { InputGroupButton } from '@/components/ui/input-group'
 import { Spinner } from '@/components/ui/spinner'
 import type { Dictation } from '@/hooks/use-dictation'
 import type { VoiceMessage } from '@/hooks/use-voice-message'
-import { registerMic, useMicPress } from '@/lib/mic'
-import type { MicRelease } from '@/lib/mic'
+import { LOCK_PX, registerMic, useMicPress } from '@/lib/mic'
+import type { MicHold, MicRelease } from '@/lib/mic'
 import { clock } from '@/lib/voice'
 import { cn } from '@/lib/utils'
 import { Hint } from '@/components/hint'
@@ -137,6 +137,7 @@ export function DictateButton({
             }
             hold.begin(e, press())
           }}
+          onPointerMove={hold.move}
           onPointerUp={hold.letGo}
           onPointerCancel={hold.letGo}
           // A long press would open the phone's context menu.
@@ -153,6 +154,7 @@ export function DictateButton({
           />
         </InputGroupButton>
       </Hint>
+      <MicLockHint hold={hold.held} />
       {overlay && (
         <MicOverlay
           label="Dictating"
@@ -242,6 +244,7 @@ function VoiceButton({
             }
             hold.begin(e, press())
           }}
+          onPointerMove={hold.move}
           onPointerUp={hold.letGo}
           onPointerCancel={hold.letGo}
           // A long press would open the phone's context menu.
@@ -273,6 +276,7 @@ function VoiceButton({
       {busy && (
         <span className="text-xs text-muted-foreground">Transcribing…</span>
       )}
+      <MicLockHint hold={hold.held} />
       {overlay && (
         <MicOverlay
           label="Voice message"
@@ -287,6 +291,46 @@ function VoiceButton({
         />
       )}
     </>
+  )
+}
+
+/**
+ * Over a held mic (`useMicPress`), like WhatsApp: a pill with a lock and
+ * an arrow up, the lock filling in as the press slides up towards it;
+ * there it locks (hands free: the overlay). Nothing when not held.
+ */
+export function MicLockHint({ hold }: { hold: MicHold | null }) {
+  if (!hold) return null
+  const { rect, lift } = hold
+  const progress = Math.min(1, lift / LOCK_PX)
+  return createPortal(
+    <div
+      role="status"
+      data-no-swipe
+      className="pointer-events-none fixed z-50 flex -translate-x-1/2 animate-in flex-col items-center gap-1 rounded-full border bg-popover px-1.5 py-2 text-popover-foreground shadow-md duration-150 fade-in-0 slide-in-from-bottom-2"
+      style={{
+        left: rect.left + rect.width / 2,
+        bottom: window.innerHeight - rect.top + 12,
+      }}
+    >
+      <span className="sr-only">Slide up to lock</span>
+      <span
+        aria-hidden
+        className={cn(
+          'flex size-7 items-center justify-center rounded-full transition-colors',
+          progress > 0.6 && 'bg-primary text-primary-foreground',
+        )}
+        style={{ transform: `scale(${1 + progress * 0.25})` }}
+      >
+        <LockIcon className="size-4" />
+      </span>
+      <ChevronUpIcon
+        aria-hidden
+        className="size-4 animate-bounce text-muted-foreground"
+        style={{ opacity: 1 - progress }}
+      />
+    </div>,
+    document.body,
   )
 }
 
@@ -349,6 +393,15 @@ function MicOverlay({
 
   // Keep the focus in the field (and a phone's keyboard).
   const keepFocus = (e: React.PointerEvent) => e.preventDefault()
+  /** A press began on the overlay. A tap on a mic opens it as the finger
+   * lifts, and a phone sends that tap's click after, onto the overlay:
+   * only a click pressed here (or from the keyboard) counts. */
+  const pressedHere = useRef(false)
+  const ours = (e: React.MouseEvent) => {
+    const here = pressedHere.current || e.detail === 0
+    pressedHere.current = false
+    return here
+  }
 
   return createPortal(
     <div
@@ -358,11 +411,17 @@ function MicOverlay({
       data-no-swipe
       // The page blurred under it (like a dialog's backdrop), nothing else.
       className="fixed inset-0 z-50 flex animate-in flex-col items-center justify-center gap-6 p-6 duration-150 fade-in-0 select-none supports-backdrop-filter:backdrop-blur-xs"
-      onPointerDown={keepFocus}
+      onPointerDown={(e) => {
+        pressedHere.current = true
+        keepFocus(e)
+      }}
       onContextMenu={(e) => e.preventDefault()}
-      // Anywhere but the mic (the Cancel button too) cancels.
+      // Anywhere but the mic (the Cancel button too) cancels; the mic
+      // sends / stops.
       onClick={(e) => {
+        if (!ours(e)) return
         if (!mic.current?.contains(e.target as Node)) onCancel()
+        else if (!busy) onStop()
       }}
     >
       <div ref={mic} className="relative">
@@ -377,8 +436,8 @@ function MicOverlay({
           aria-label={stopLabel}
           disabled={busy}
           className="relative size-32 rounded-full shadow-lg"
+          // Its click goes through the overlay's (above).
           onPointerDown={keepFocus}
-          onClick={onStop}
         >
           {busy ? (
             <Spinner className="size-10" />

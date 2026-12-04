@@ -698,6 +698,11 @@ it. Add new tasks under the right phase instead of doing unplanned work.
 - [x] The bottom bar's mic takes a hold too (records, sends on letting
       go), like the field's; a hold let go before the mic was recording
       drops it instead of recording on with no overlay
+- [x] A tap on a mic opens the overlay again on phones: the tap's late
+      click landed on the new overlay and cancelled it; the overlay now
+      only counts clicks pressed on it
+- [x] Hold the mic like WhatsApp: a lock shows over it, slide up to lock
+      (hands free, the overlay), let go to send
 
 ## History of the notes app (before the merge)
 
