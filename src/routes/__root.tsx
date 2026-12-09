@@ -40,12 +40,10 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       },
       {
         name: 'viewport',
-        // viewport-fit=cover: an installed app draws under the phone's
-        // bars (the dock and the header keep clear with the safe-area
-        // insets); resizes-content: the on-screen keyboard shrinks the page,
-        // so the dock, Chat's box and sheets sit just above it.
-        content:
-          'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content',
+        // viewport-fit=cover: an installed app may draw under the phone's
+        // bars; the page, the dock and the sheets keep clear of them with
+        // the safe-area insets (styles.css).
+        content: 'width=device-width, initial-scale=1, viewport-fit=cover',
       },
       {
         title: APP_NAME,

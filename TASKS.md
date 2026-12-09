@@ -758,7 +758,15 @@ big targets, sheets, no key hints. Every app built from the same parts.
 - [x] Phones: row ⋮ buttons visible on touch (they were invisible but
       tappable), compact task cards, a calendar that fits, Chat's list
       switches at `lg` like everything else
-- [ ] Verify in a real browser, PC and phone
+- [x] CLAUDE.md: the shared parts, the two feels, the wording rules
+- [ ] Verify in a real browser, PC and phone: every header (desktop and
+      phone), the sheets (forms with the keyboard up, the note editor,
+      confirmations), the status bar colour in the installed app, row
+      menus and their keys, the folder grid's counts, Chat at 768–1023 px
+- [ ] `pnpm build` + restart the server (built into a scratch folder to
+      check it: the server was up)
+- [ ] Optional: one shared ⋮ menu tail (Settings / history / Install,
+      copied in 8 menus), and one copy of the tree code (TASKS 12)
 
 ## History of the notes app (before the merge)
 

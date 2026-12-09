@@ -72,6 +72,27 @@ it. Add new tasks there rather than doing unplanned work.
   toast manager; `<Toaster>` wraps the app in `__root.tsx`).
 - `src/components/ui/**` is vendored shadcn source — excluded from ESLint and
   Prettier. Don't edit it for app-specific styling; compose around it.
+- **Build pages from the shared parts**, so every app looks and behaves
+  alike (don't hand-roll another copy): `AppHeader` + `NewFolderButton` /
+  `NewItemButton` / `HeaderButton` (`components/app-header.tsx`),
+  `TreeSearch` / `EmptyTree` / `NoMatches` (`components/tree-page.tsx`),
+  `MonthSwitcher` (Calendar, Finances), `DeleteConfirm` for things without
+  a bin (`components/delete-confirm.tsx`), `AutosaveFooter` for autosaving
+  forms, `MenuShortcut` for a menu item's key, `EditPrompt` ("Press e to…"
+  / "Tap Edit to…").
+- **Two feels, one app.** Desktop (`lg` up) is keyboard-first: key hints
+  (`ShortcutKey`, `MenuShortcut`), tooltips, the keyboard-help button.
+  Phones (below `lg`) are touch-first: no key hints anywhere (give each
+  `ShortcutKey` / `Kbd` `className="max-lg:hidden"`), finger-sized
+  targets (h-9 / size-9 and up), the app's name as a large title,
+  dialogs and confirmations as **bottom sheets** (`styles.css`, so every
+  `DialogContent` / `AlertDialogContent` gets it; command palettes stay at
+  the top), pressed states (`active:`) since there's no hover, and
+  hover-only controls shown on touch (`pointer-coarse:opacity-100`).
+- Wording, the same in every app: dialog titles "New X" / "Edit X";
+  items that open a dialog end with "…"; delete confirms `Delete “X”?`
+  with "This can’t be undone." where there's no bin; done toasts name the
+  item (`Deleted “X”`, `Moved “X” to the bin`); errors "Couldn't …".
 
 ## Apps
 
@@ -116,9 +137,10 @@ Each app is self-contained and namespaced; only the shell is shared.
   folder form/select) is duplicated per app on purpose for now (see
   TASKS.md); keep the copies behaving alike.
 - **Adding an app**: route + `APPS` entry + its namespaced files + tables
-  prefixed with the app name; render `<AppNav />` at the left of its header
-  (Alt+H / Alt+L reach it on their own); call `useGlobalSearch`,
-  render `<GlobalSearch>` and the header search button, and add its folders
+  prefixed with the app name; render `<AppHeader>` (the navbar, its search
+  button, help, theme and profile; Alt+H / Alt+L reach it on their own)
+  with its own actions and ⋮ menu; call `useGlobalSearch`,
+  render `<GlobalSearch>`, and add its folders
   and items to `search.server.ts`; render `<AssistantBox>` under the header
   and prefetch `assistantEnabledQueryOptions` in its loader; add its page to
   `PAGES` in `public/sw.js` (bump the cache name).
@@ -344,7 +366,7 @@ unless it's actually slow.
 
 ## UI
 
-Each app is one page laid out the same way: header (the **app navbar** on
+Each app is one page laid out the same way: header (`AppHeader`: the **app navbar** on
 the left — an icon per app, its name in a tooltip, the current one
 highlighted — then New
 folder, New <item>, and a `ButtonGroup` of global search, the ⋮
@@ -355,7 +377,9 @@ and Chat included; no app select: the apps are in the bottom dock, see
 Navbar): the buttons spread edge to edge (`justify-between`; Calendar adds its month row the
 same way, and Tasks' view toggles spread too), and New folder (and Chat's New chat) are icon-only
 (`ICON_ON_PHONES`, label in `aria-label`)); New <item> (Finances' Add too) is
-a + icon at every width, its name and key in a `Hint`), the app's quick list, search box, then the tree. Folders are
+a + icon at every width, its name and key in a `Hint`; on phones the
+buttons are h-9, the keyboard-help button is hidden and the app's name
+follows as a large `h1`, but not on Calendar, whose month is its title), the app's quick list, search box, then the tree. Folders are
 `Collapsible` rows (expanded state persisted in localStorage per app), each
 row has a hover `DropdownMenu`, and the same actions on **right click /
 long press** (on touch, in the trees: hold still and let go; see Drag and drop): `RowContextMenu`
@@ -363,19 +387,23 @@ long press** (on touch, in the trees: hold still and let go; see Drag and drop):
 element and reuses the hover menu's items (`NoteMenuItems`,
 `LinkMenuItems`, `TaskMenuItems`, `ContactMenuItems`; the dropdown and the
 context menu share Base UI's menu parts), in the trees and the quick
-lists. Create/edit happens in a `Dialog`, delete
+lists. Every item menu has the same groups: Open (Bookmarks: Open link)
+and Edit or move… | its own actions (copy, favourite, complete) | Move up /
+down | Delete, each with its key on desktop (`MenuShortcut`); the hover ⋮
+button shows on touch screens. Create/edit happens in a `Dialog`, delete
 confirms in an `AlertDialog`. **Forms save as you type** (no Save
 button): `useAutosave` (`hooks/use-autosave.ts`) saves the values once
 typing pauses (`AUTOSAVE_DELAY_MS`, 500 ms), creating a new item on its
 first valid save and updating it after, one save at a time; anything
 still waiting is saved when the dialog closes (Esc, outside click).
-`AutosaveStatus` (`components/autosave-status.tsx`) at the footer's left
+`AutosaveFooter` (`components/autosave-status.tsx`): `AutosaveStatus` at the footer's left
 says so ("Saving…" with a spinner, "Saved" with a check, or why it can't
-save yet), next to a **Done** button (= save now and close; Enter /
-Ctrl+Enter too). Item and folder forms in every tree app and Calendar's
+save yet: "Needs a …"), next to a **Done** button (= save now and close; Enter /
+Ctrl+Enter too, its hint on desktop), in one row at every width. Item and folder forms in every tree app and Calendar's
 strip dialog work this way; Finances and Settings keep their buttons. Theme: Light/Dark/System dropdown
 (`src/lib/theme.ts`, shared by all apps; an inline head script applies it
-before first paint). Page titles are `<App> · ${APP_NAME}`.
+before first paint, and sets `theme-color` to match, so a phone's status
+bar follows the theme). Page titles are `<App> · ${APP_NAME}`.
 
 **Phone grid** (below `lg`; Bookmarks, Notes, Tasks' folders view,
 Contacts, Passwords): instead of the tree, one folder at a time as a grid
