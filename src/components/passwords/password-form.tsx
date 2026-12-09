@@ -4,9 +4,7 @@ import { EyeIcon, EyeOffIcon, RefreshCwIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { ReferenceAutocomplete } from '@/components/reference-autocomplete'
-import { Button } from '@/components/ui/button'
-import { AutosaveStatus } from '@/components/autosave-status'
-import { DialogFooter } from '@/components/ui/dialog'
+import { AutosaveFooter } from '@/components/autosave-status'
 import {
   Field,
   FieldDescription,
@@ -259,13 +257,14 @@ export function PasswordForm({
           }}
         />
       </FieldGroup>
-      <DialogFooter className="items-center sm:justify-between">
-        <AutosaveStatus
-          status={autosave.status}
-          invalid={check.error?.issues[0]?.message}
-        />
-        <Button type="submit">Done</Button>
-      </DialogFooter>
+      <AutosaveFooter
+        status={autosave.status}
+        invalid={
+          check.error?.issues[0]?.path[0] === 'name'
+            ? 'Needs a name'
+            : check.error?.issues[0]?.message
+        }
+      />
     </form>
   )
 }

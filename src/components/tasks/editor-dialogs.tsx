@@ -254,10 +254,16 @@ function TaskView({
         )}
       </dl>
 
-      <DialogFooter>
-        <Button variant="ghost" onClick={() => onDelete(task)}>
+      <DialogFooter className="flex-row flex-wrap items-center justify-end">
+        <Button
+          variant="ghost"
+          aria-label="Delete"
+          className="mr-auto max-lg:w-8 max-lg:p-0!"
+          onClick={() => onDelete(task)}
+        >
           <Trash2Icon data-icon="inline-start" />
-          Delete
+          <span className="max-lg:hidden">Delete</span>
+          <ShortcutKey id="viewer.delete" className="max-lg:hidden" />
         </Button>
         <Button variant="outline" onClick={() => onEdit(task)}>
           <PencilIcon data-icon="inline-start" />

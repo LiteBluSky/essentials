@@ -334,20 +334,40 @@ function NoteView({
         )}
       </div>
 
-      <DialogFooter className="shrink-0">
-        <Button variant="ghost" onClick={() => onDelete(note)}>
+      <DialogFooter className="flex-row flex-wrap items-center justify-end shrink-0">
+        <Button
+          variant="ghost"
+          aria-label="Delete"
+          className="mr-auto max-lg:w-8 max-lg:p-0!"
+          onClick={() => onDelete(note)}
+        >
           <Trash2Icon data-icon="inline-start" />
-          Delete
+          <span className="max-lg:hidden">Delete</span>
+          <ShortcutKey id="viewer.delete" className="max-lg:hidden" />
         </Button>
-        <Button variant="outline" onClick={copy} disabled={!note.body}>
+        <Button
+          variant="outline"
+          aria-label="Copy text"
+          className="max-lg:w-8 max-lg:p-0!"
+          onClick={copy}
+          disabled={!note.body}
+        >
           <CopyIcon data-icon="inline-start" />
-          Copy text
+          <span className="max-lg:hidden">Copy text</span>
         </Button>
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" />}>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="outline"
+                aria-label="Download"
+                className="max-lg:w-8 max-lg:p-0!"
+              />
+            }
+          >
             <DownloadIcon data-icon="inline-start" />
-            Download
-            <ChevronDownIcon data-icon="inline-end" />
+            <span className="max-lg:hidden">Download</span>
+            <ChevronDownIcon data-icon="inline-end" className="max-lg:hidden" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuGroup>

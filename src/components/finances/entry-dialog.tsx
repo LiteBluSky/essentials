@@ -126,7 +126,7 @@ function EntryForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Edit</DialogTitle>
+        <DialogTitle>Edit entry</DialogTitle>
         <DialogDescription>
           {entry.subscriptionId !== null
             ? 'Added by something recurring.'
@@ -267,7 +267,7 @@ function EntryForm({
             />
           </div>
         </FieldGroup>
-        <DialogFooter className="sm:justify-between">
+        <DialogFooter className="flex-row items-center justify-between">
           <Button
             type="button"
             variant="outline"

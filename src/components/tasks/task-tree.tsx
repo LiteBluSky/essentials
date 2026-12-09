@@ -16,6 +16,7 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 
+import { MenuShortcut } from '@/components/menu-shortcut'
 import { RowContextMenu } from '@/components/row-context-menu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -401,7 +402,7 @@ export function FolderMenuItems({
           }}
         >
           <PlusIcon />
-          New task here
+          New task here…
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => {
@@ -410,7 +411,7 @@ export function FolderMenuItems({
           }}
         >
           <FolderPlusIcon />
-          New subfolder
+          New subfolder…
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() =>
@@ -422,7 +423,8 @@ export function FolderMenuItems({
           }
         >
           <PencilIcon />
-          Edit or move
+          Edit or move…
+          <MenuShortcut id="tree.edit" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <ShiftItems shift={shift} />
@@ -434,6 +436,7 @@ export function FolderMenuItems({
         >
           <Trash2Icon />
           Delete
+          <MenuShortcut id="tree.delete" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
     </>
@@ -627,10 +630,7 @@ export function TaskMenuItems({
         >
           <EyeIcon />
           Open
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => onComplete(task.id)}>
-          {done ? <RotateCcwIcon /> : <CircleCheckIcon />}
-          {done ? 'Reopen' : 'Complete'}
+          <MenuShortcut id="tree.open" />
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() =>
@@ -643,7 +643,16 @@ export function TaskMenuItems({
           }
         >
           <PencilIcon />
-          Edit or move
+          Edit or move…
+          <MenuShortcut id="tree.edit" />
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuItem onClick={() => onComplete(task.id)}>
+          {done ? <RotateCcwIcon /> : <CircleCheckIcon />}
+          {done ? 'Reopen' : 'Complete'}
+          <MenuShortcut id="tasks.complete" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
       {canShift && <ShiftItems shift={shift} />}
@@ -655,6 +664,7 @@ export function TaskMenuItems({
         >
           <Trash2Icon />
           Delete
+          <MenuShortcut id="tree.delete" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
     </>

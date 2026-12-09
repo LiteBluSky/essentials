@@ -747,11 +747,11 @@ big targets, sheets, no key hints. Every app built from the same parts.
 - [x] Delete wording alike everywhere: toasts name the item (`Deleted
       “X”`; the bin line only when something went to the bin), confirms
       say "This can’t be undone." where there's no bin
-- [ ] Row menus alike: same groups and icons, an Open in Bookmarks, key
+- [x] Row menus alike: same groups and icons, an Open in Bookmarks, key
       hints on desktop, an ellipsis on items that open a dialog
-- [ ] Details dialogs and forms alike: footers, Done with its Ctrl+Enter
+- [x] Details dialogs and forms alike: footers, Done with its Ctrl+Enter
       hint (desktop), "Needs a …" messages, "Edit entry"
-- [ ] Phones: dialogs as bottom sheets, safe areas (`viewport-fit=cover`),
+- [x] Phones: dialogs as bottom sheets, safe areas (`viewport-fit=cover`),
       status bar follows the theme, no tap flash, press feedback
 - [ ] Phones: bigger touch targets (header, bottom bar, Jarvis field,
       rows), the app's name as a title, no key hints or keyboard button

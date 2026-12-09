@@ -15,6 +15,7 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 
+import { MenuShortcut } from '@/components/menu-shortcut'
 import { RowContextMenu } from '@/components/row-context-menu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -245,7 +246,7 @@ export function FolderMenuItems({
           }}
         >
           <PlusIcon />
-          New note here
+          New note here…
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => {
@@ -254,7 +255,7 @@ export function FolderMenuItems({
           }}
         >
           <FolderPlusIcon />
-          New subfolder
+          New subfolder…
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() =>
@@ -262,7 +263,8 @@ export function FolderMenuItems({
           }
         >
           <PencilIcon />
-          Edit or move
+          Edit or move…
+          <MenuShortcut id="tree.edit" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <ShiftItems shift={shift} />
@@ -274,6 +276,7 @@ export function FolderMenuItems({
         >
           <Trash2Icon />
           Delete
+          <MenuShortcut id="tree.delete" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
     </>
@@ -384,6 +387,7 @@ export function NoteMenuItems({
         >
           <EyeIcon />
           Open
+          <MenuShortcut id="tree.open" />
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() =>
@@ -396,8 +400,12 @@ export function NoteMenuItems({
           }
         >
           <PencilIcon />
-          Edit or move
+          Edit or move…
+          <MenuShortcut id="tree.edit" />
         </DropdownMenuItem>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
         <DropdownMenuItem onClick={copy} disabled={!note.body}>
           <CopyIcon />
           Copy text
@@ -412,6 +420,7 @@ export function NoteMenuItems({
         >
           <Trash2Icon />
           Delete
+          <MenuShortcut id="tree.delete" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
     </>

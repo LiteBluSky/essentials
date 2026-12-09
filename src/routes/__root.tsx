@@ -40,13 +40,19 @@ export const Route = createRootRouteWithContext<MyRouterContext>()({
       },
       {
         name: 'viewport',
-        content: 'width=device-width, initial-scale=1',
+        // viewport-fit=cover: an installed app draws under the phone's
+        // bars (the dock and the header keep clear with the safe-area
+        // insets); resizes-content: the on-screen keyboard shrinks the page,
+        // so the dock, Chat's box and sheets sit just above it.
+        content:
+          'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content',
       },
       {
         title: APP_NAME,
       },
       // Installed app (PWA): see manifest[.]webmanifest.ts and public/sw.js.
-      { name: 'theme-color', content: '#ffffff' },
+      // theme-color follows the theme (applyThemeColor in lib/theme.ts).
+      { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
       { name: 'mobile-web-app-capable', content: 'yes' },
       { name: 'apple-mobile-web-app-capable', content: 'yes' },
       { name: 'apple-mobile-web-app-title', content: APP_NAME },

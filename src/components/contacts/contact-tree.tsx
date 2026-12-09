@@ -12,8 +12,10 @@ import {
   PlusIcon,
   Trash2Icon,
   UserIcon,
+  EyeIcon,
 } from 'lucide-react'
 
+import { MenuShortcut } from '@/components/menu-shortcut'
 import { RowContextMenu } from '@/components/row-context-menu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -252,7 +254,7 @@ export function FolderMenuItems({
           }}
         >
           <PlusIcon />
-          New contact here
+          New contact here…
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => {
@@ -261,7 +263,7 @@ export function FolderMenuItems({
           }}
         >
           <FolderPlusIcon />
-          New subfolder
+          New subfolder…
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() =>
@@ -273,7 +275,8 @@ export function FolderMenuItems({
           }
         >
           <PencilIcon />
-          Edit or move
+          Edit or move…
+          <MenuShortcut id="tree.edit" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <ShiftItems shift={shift} />
@@ -285,6 +288,7 @@ export function FolderMenuItems({
         >
           <Trash2Icon />
           Delete
+          <MenuShortcut id="tree.delete" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
     </>
@@ -401,8 +405,9 @@ export function ContactMenuItems({
             onEdit({ kind: 'contact', mode: 'view', contactId: contact.id })
           }
         >
-          <UserIcon />
+          <EyeIcon />
           Open
+          <MenuShortcut id="tree.open" />
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() =>
@@ -415,8 +420,12 @@ export function ContactMenuItems({
           }
         >
           <PencilIcon />
-          Edit or move
+          Edit or move…
+          <MenuShortcut id="tree.edit" />
         </DropdownMenuItem>
+      </DropdownMenuGroup>
+      {(contact.phone || contact.email) && <DropdownMenuSeparator />}
+      <DropdownMenuGroup>
         {contact.phone && (
           <DropdownMenuItem onClick={() => copy(contact.phone, 'Phone')}>
             <CopyIcon />
@@ -439,6 +448,7 @@ export function ContactMenuItems({
         >
           <Trash2Icon />
           Delete
+          <MenuShortcut id="tree.delete" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
     </>

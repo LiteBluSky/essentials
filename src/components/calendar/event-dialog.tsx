@@ -1,5 +1,7 @@
 import { useForm, useStore } from '@tanstack/react-form'
+import { AutosaveStatus } from '@/components/autosave-status'
 import { DeleteConfirm } from '@/components/delete-confirm'
+import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { Trash2Icon } from 'lucide-react'
@@ -43,9 +45,8 @@ import {
   deleteEvent,
   updateEvent,
 } from '@/server/calendar.functions'
-import { shortcutKey } from '@/lib/shortcuts'
+import { MOD_LABEL, shortcutKey } from '@/lib/shortcuts'
 import { Hint } from '@/components/hint'
-import { AutosaveStatus } from '@/components/autosave-status'
 
 /** What the dialog is doing: a new strip over a range, or editing one. */
 export type EventEditor =
@@ -283,7 +284,7 @@ function EventForm({
             }
           />
         </FieldGroup>
-        <DialogFooter className="sm:justify-between">
+        <DialogFooter className="flex-row items-center justify-between">
           {event ? (
             <Button
               type="button"
@@ -298,7 +299,13 @@ function EventForm({
           )}
           <div className="flex items-center gap-3">
             <AutosaveStatus status={autosave.status} />
-            <Button type="submit">Done</Button>
+            <Button type="submit">
+              Done
+              <KbdGroup className="max-lg:hidden">
+                <Kbd>{MOD_LABEL}</Kbd>
+                <Kbd>Enter</Kbd>
+              </KbdGroup>
+            </Button>
           </div>
         </DialogFooter>
       </form>

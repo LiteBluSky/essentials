@@ -1,5 +1,6 @@
 import {
   ChevronDownIcon,
+  ExternalLinkIcon,
   ChevronRightIcon,
   CopyIcon,
   FolderIcon,
@@ -16,6 +17,7 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 
+import { MenuShortcut } from '@/components/menu-shortcut'
 import { RowContextMenu } from '@/components/row-context-menu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -248,7 +250,7 @@ export function FolderMenuItems({
           }}
         >
           <PlusIcon />
-          New link here
+          New link here…
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => {
@@ -257,7 +259,7 @@ export function FolderMenuItems({
           }}
         >
           <FolderPlusIcon />
-          New subfolder
+          New subfolder…
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() =>
@@ -269,7 +271,8 @@ export function FolderMenuItems({
           }
         >
           <PencilIcon />
-          Edit or move
+          Edit or move…
+          <MenuShortcut id="tree.edit" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <ShiftItems shift={shift} />
@@ -281,6 +284,7 @@ export function FolderMenuItems({
         >
           <Trash2Icon />
           Delete
+          <MenuShortcut id="tree.delete" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
     </>
@@ -418,13 +422,24 @@ export function LinkMenuItems({
     <>
       <DropdownMenuGroup>
         <DropdownMenuItem
+          onClick={() => window.open(link.url, '_blank', 'noreferrer')}
+        >
+          <ExternalLinkIcon />
+          Open link
+          <MenuShortcut id="tree.open" />
+        </DropdownMenuItem>
+        <DropdownMenuItem
           onClick={() =>
             onEdit({ kind: 'link', link, folderId: link.folderId })
           }
         >
           <PencilIcon />
-          Edit or move
+          Edit or move…
+          <MenuShortcut id="tree.edit" />
         </DropdownMenuItem>
+      </DropdownMenuGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
         <DropdownMenuItem onClick={copy}>
           <CopyIcon />
           Copy URL
@@ -432,6 +447,7 @@ export function LinkMenuItems({
         <DropdownMenuItem onClick={() => onToggleFavorite(link.id)}>
           {isFavorite ? <StarOffIcon /> : <StarIcon />}
           {isFavorite ? 'Remove from favourites' : 'Add to favourites'}
+          <MenuShortcut id="bookmarks.favorite" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <ShiftItems shift={shift} />
@@ -443,6 +459,7 @@ export function LinkMenuItems({
         >
           <Trash2Icon />
           Delete
+          <MenuShortcut id="tree.delete" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
     </>

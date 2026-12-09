@@ -13,9 +13,10 @@ import {
   PlusIcon,
   KeyRoundIcon,
   Trash2Icon,
-  UserIcon,
+  EyeIcon,
 } from 'lucide-react'
 
+import { MenuShortcut } from '@/components/menu-shortcut'
 import { RowContextMenu } from '@/components/row-context-menu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -257,7 +258,7 @@ export function FolderMenuItems({
           }}
         >
           <PlusIcon />
-          New password here
+          New password here…
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() => {
@@ -266,7 +267,7 @@ export function FolderMenuItems({
           }}
         >
           <FolderPlusIcon />
-          New subfolder
+          New subfolder…
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() =>
@@ -278,7 +279,8 @@ export function FolderMenuItems({
           }
         >
           <PencilIcon />
-          Edit or move
+          Edit or move…
+          <MenuShortcut id="tree.edit" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <ShiftItems shift={shift} />
@@ -290,6 +292,7 @@ export function FolderMenuItems({
         >
           <Trash2Icon />
           Delete
+          <MenuShortcut id="tree.delete" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
     </>
@@ -398,8 +401,9 @@ export function PasswordMenuItems({
             onEdit({ kind: 'password', mode: 'view', passwordId: password.id })
           }
         >
-          <KeyRoundIcon />
+          <EyeIcon />
           Open
+          <MenuShortcut id="tree.open" />
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() =>
@@ -412,7 +416,8 @@ export function PasswordMenuItems({
           }
         >
           <PencilIcon />
-          Edit or move
+          Edit or move…
+          <MenuShortcut id="tree.edit" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
@@ -426,20 +431,16 @@ export function PasswordMenuItems({
         </DropdownMenuItem>
         {password.username && (
           <DropdownMenuItem onClick={() => copyUsername(password)}>
-            <UserIcon />
+            <CopyIcon />
             Copy username
-            <DropdownMenuShortcut>
-              <ShortcutKey id="passwords.copyUsername" />
-            </DropdownMenuShortcut>
+            <MenuShortcut id="passwords.copyUsername" />
           </DropdownMenuItem>
         )}
         {password.url && (
           <DropdownMenuItem onClick={() => openSite(password)}>
             <ExternalLinkIcon />
             Open website
-            <DropdownMenuShortcut>
-              <ShortcutKey id="passwords.openSite" />
-            </DropdownMenuShortcut>
+            <MenuShortcut id="passwords.openSite" />
           </DropdownMenuItem>
         )}
       </DropdownMenuGroup>
@@ -452,6 +453,7 @@ export function PasswordMenuItems({
         >
           <Trash2Icon />
           Delete
+          <MenuShortcut id="tree.delete" />
         </DropdownMenuItem>
       </DropdownMenuGroup>
     </>

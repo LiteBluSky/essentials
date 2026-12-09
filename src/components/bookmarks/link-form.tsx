@@ -3,9 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 
 import { ReferenceAutocomplete } from '@/components/reference-autocomplete'
-import { Button } from '@/components/ui/button'
-import { AutosaveStatus } from '@/components/autosave-status'
-import { DialogFooter } from '@/components/ui/dialog'
+import { AutosaveFooter } from '@/components/autosave-status'
 import {
   Field,
   FieldDescription,
@@ -173,7 +171,7 @@ export function LinkForm({
               field.state.meta.isTouched && !field.state.meta.isValid
             return (
               <Field data-invalid={isInvalid}>
-                <FieldLabel htmlFor={field.name}>Notes</FieldLabel>
+                <FieldLabel htmlFor={field.name}>Description</FieldLabel>
                 <Textarea
                   ref={descriptionRef}
                   id={field.name}
@@ -191,10 +189,7 @@ export function LinkForm({
           }}
         />
       </FieldGroup>
-      <DialogFooter className="items-center sm:justify-between">
-        <AutosaveStatus status={autosave.status} invalid="Needs a full URL" />
-        <Button type="submit">Done</Button>
-      </DialogFooter>
+      <AutosaveFooter status={autosave.status} invalid="Needs a full URL" />
     </form>
   )
 }

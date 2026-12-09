@@ -144,7 +144,7 @@ export function ImportExportMenu({ tree }: { tree: Tree }) {
           <DropdownMenuGroup>
             <DropdownMenuItem onClick={() => setBinOpen(true)}>
               <Trash2Icon />
-              Bin
+              Bin…
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />

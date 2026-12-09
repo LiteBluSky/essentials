@@ -303,10 +303,16 @@ function PasswordView({
         <p className="break-words whitespace-pre-wrap">{secret.notes}</p>
       )}
 
-      <DialogFooter>
-        <Button variant="ghost" onClick={() => onDelete(password)}>
+      <DialogFooter className="flex-row flex-wrap items-center justify-end">
+        <Button
+          variant="ghost"
+          aria-label="Delete"
+          className="mr-auto max-lg:w-8 max-lg:p-0!"
+          onClick={() => onDelete(password)}
+        >
           <Trash2Icon data-icon="inline-start" />
-          Delete
+          <span className="max-lg:hidden">Delete</span>
+          <ShortcutKey id="viewer.delete" className="max-lg:hidden" />
         </Button>
         {/* Focused on open so the keys work straight away. */}
         <Button autoFocus onClick={() => onEdit(password)}>

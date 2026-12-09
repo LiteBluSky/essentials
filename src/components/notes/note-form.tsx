@@ -18,8 +18,7 @@ import type { KeyboardEvent, RefObject } from 'react'
 import { ReferenceAutocomplete } from '@/components/reference-autocomplete'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
-import { AutosaveStatus } from '@/components/autosave-status'
-import { DialogFooter } from '@/components/ui/dialog'
+import { AutosaveFooter } from '@/components/autosave-status'
 import {
   Field,
   FieldDescription,
@@ -28,7 +27,7 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Kbd, KbdGroup } from '@/components/ui/kbd'
+import { Kbd } from '@/components/ui/kbd'
 import { Textarea } from '@/components/ui/textarea'
 import type { Note } from '@/db/schema'
 import {
@@ -43,7 +42,7 @@ import {
 import type { Edit, LineStyle } from '@/lib/notes/markdown-edit'
 import { noteInput } from '@/lib/notes/schemas'
 import type { NoteInput } from '@/lib/notes/schemas'
-import { MOD_LABEL, isShortcut, useShortcutLabels } from '@/lib/shortcuts'
+import { isShortcut, useShortcutLabels } from '@/lib/shortcuts'
 import type { ShortcutId } from '@/lib/shortcuts'
 import { isNoteEmpty } from '@/lib/notes/tree'
 import type { FolderOption } from '@/lib/notes/tree'
@@ -428,16 +427,7 @@ export function NoteForm({
           }}
         />
       </FieldGroup>
-      <DialogFooter className="items-center sm:justify-between">
-        <AutosaveStatus status={autosave.status} invalid="Saves as you type" />
-        <Button type="submit">
-          Done
-          <KbdGroup className="max-lg:hidden">
-            <Kbd>{MOD_LABEL}</Kbd>
-            <Kbd>Enter</Kbd>
-          </KbdGroup>
-        </Button>
-      </DialogFooter>
+      <AutosaveFooter status={autosave.status} />
     </form>
   )
 }
