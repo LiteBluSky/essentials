@@ -414,7 +414,7 @@ tree's menus, `FolderMenuItems` / `<Item>MenuItems`, on a long press /
 right click; Tasks keeps its cards (`TaskList`) under the folder tiles).
 Folder tiles are tinted with the folder's **colour** (`folderTileClass`;
 the tree's folder icon uses `folderIconClass`; picked in every folder form
-with `FolderColorPicker`). The folder shown is in the URL, `?folder=<id>`
+with `FolderColorPicker`, and set by Jarvis through `update_folder`). The folder shown is in the URL, `?folder=<id>`
 (`folderSearch` in each route's `validateSearch`; a missing / gone one =
 top level): a tap opens it as a new history entry, so the phone's back
 button goes up, and the path above the grid (back button + `Breadcrumb`)
@@ -734,7 +734,8 @@ none = Unsorted);
 find / with pieces, each found once, else nothing changes) / `append`,
 bookmarks title / url /
 description / favourite, any `folder_id` to move), `delete_item`,
-`create_folder`, `update_folder` (rename / move), `delete_folder` (with
+`create_folder` (a `color` only when asked), `update_folder` (rename / move /
+recolour; `list_folders` shows each colour), `delete_folder` (with
 everything in it). Edits go through each app's own server functions
 (validation, cycle guard, Bin for deleted notes / links). The shared prompt
 (`APP_PROMPT` in `prompts.server.ts`) says to look things up first, never

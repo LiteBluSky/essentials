@@ -15,6 +15,8 @@ import {
 import { UNSORTED_FOLDER, isFinancePart } from '@/lib/assistant'
 import type { AssistantResult, ChangeSummary } from '@/lib/assistant'
 import { linkInput } from '@/lib/bookmarks/schemas'
+import { FOLDER_COLORS } from '@/lib/folder-colors'
+import type { FolderColor } from '@/lib/folder-colors'
 import { contactInput } from '@/lib/contacts/schemas'
 import { REFERENCE_TYPES, formatReference } from '@/lib/references'
 import { noteInput } from '@/lib/notes/schemas'
@@ -55,6 +57,19 @@ const appArg = z.enum(APPS)
 /** The apps with folders and items (the Calendar has its own tools). */
 type App = (typeof APPS)[number]
 const id = z.number().int().positive()
+
+const FOLDER_COLOR_KEYS = FOLDER_COLORS.map((c) => c.key)
+/** "stone (grey)": the keys the model picks from, with the UI's name where
+ * it differs. */
+const FOLDER_COLOR_NAMES = FOLDER_COLORS.map((c) =>
+  c.key === c.label.toLowerCase()
+    ? c.key
+    : `${c.key} (${c.label.toLowerCase()})`,
+).join(', ')
+const folderColorArg = z
+  .enum(FOLDER_COLOR_KEYS as [FolderColor, ...Array<FolderColor>])
+  .nullable()
+  .optional()
 
 export const LOOKUP_TOOLS: Array<ToolDef> = [
   {
@@ -132,7 +147,7 @@ export const LOOKUP_TOOLS: Array<ToolDef> = [
   {
     name: 'list_folders',
     description:
-      "List an app's folders with their ids and paths (for moving things or creating subfolders).",
+      "List an app's folders with their ids, paths and colours (for moving things, creating subfolders or recolouring them).",
     parameters: {
       type: 'object',
       properties: { app: { type: 'string', enum: APPS } },
@@ -246,6 +261,11 @@ export const EDIT_TOOLS: Array<ToolDef> = [
         app: { type: 'string', enum: APPS },
         name: { type: 'string' },
         parent_id: { type: ['integer', 'null'] },
+        color: {
+          type: 'string',
+          enum: FOLDER_COLOR_KEYS,
+          description: `Only if the user asked for a colour: the closest of ${FOLDER_COLOR_NAMES}. Omit otherwise (no colour).`,
+        },
       },
       required: ['app', 'name'],
       additionalProperties: false,
@@ -254,7 +274,7 @@ export const EDIT_TOOLS: Array<ToolDef> = [
   {
     name: 'update_folder',
     description:
-      'Rename a folder and/or move it (parent_id: the new parent folder, null = top level).',
+      'Rename a folder, move it (parent_id: the new parent folder, null = top level) and/or change its colour: give only what changes.',
     parameters: {
       type: 'object',
       properties: {
@@ -262,6 +282,11 @@ export const EDIT_TOOLS: Array<ToolDef> = [
         id: { type: 'integer' },
         name: { type: 'string' },
         parent_id: { type: ['integer', 'null'] },
+        color: {
+          type: ['string', 'null'],
+          enum: [...FOLDER_COLOR_KEYS, null],
+          description: `The folder's colour (its icon and tile are tinted with it): the closest of ${FOLDER_COLOR_NAMES}; null removes it.`,
+        },
       },
       required: ['app', 'id'],
       additionalProperties: false,
@@ -388,12 +413,14 @@ const createFolderArgs = z.object({
   app: appArg,
   name: z.string().trim().min(1).max(255),
   parent_id: id.nullable().optional(),
+  color: folderColorArg,
 })
 const updateFolderArgs = z.object({
   app: appArg,
   id,
   name: z.string().trim().min(1).max(255).optional(),
   parent_id: id.nullable().optional(),
+  color: folderColorArg,
 })
 const bookmarkArgs = z.object({
   url: z.string().min(1),
@@ -424,7 +451,12 @@ const FOLDER_TABLES = {
 async function folderList(app: App) {
   const table = FOLDER_TABLES[app]
   const rows = await db
-    .select({ id: table.id, name: table.name, parentId: table.parentId })
+    .select({
+      id: table.id,
+      name: table.name,
+      parentId: table.parentId,
+      color: table.color,
+    })
     .from(table)
   const byId = new Map(rows.map((r) => [r.id, r]))
   const path = (folderId: number | null) => {
@@ -751,9 +783,15 @@ const REMOVE_FOLDER: Record<App, (id: number) => Promise<void>> = {
   tasks: tasksDb.removeFolder,
   contacts: contactsDb.removeFolder,
 }
+/** What the folder tools write (a left-out colour stays as it is). */
+type FolderFields = {
+  name: string
+  parentId: number | null
+  color?: FolderColor | null
+}
 const INSERT_FOLDER: Record<
   App,
-  (input: { name: string; parentId: number | null }) => Promise<{ id: number }>
+  (input: FolderFields) => Promise<{ id: number }>
 > = {
   bookmarks: bookmarksDb.insertFolder,
   notes: notesDb.insertFolder,
@@ -762,10 +800,7 @@ const INSERT_FOLDER: Record<
 }
 const EDIT_FOLDER: Record<
   App,
-  (
-    id: number,
-    input: { name: string; parentId: number | null },
-  ) => Promise<void>
+  (id: number, input: FolderFields) => Promise<void>
 > = {
   bookmarks: bookmarksDb.editFolder,
   notes: notesDb.editFolder,
@@ -840,7 +875,11 @@ export async function runTool(
       const parsed = z.object({ app: appArg }).safeParse(args)
       if (!parsed.success) return bad
       const { rows, path } = await folderList(parsed.data.app)
-      return rows.map((row) => ({ id: row.id, path: path(row.id) }))
+      return rows.map((row) => ({
+        id: row.id,
+        path: path(row.id),
+        ...(row.color && { color: row.color }),
+      }))
     }
     case 'update_item': {
       const parsed = updateArgs.safeParse(args)
@@ -864,10 +903,11 @@ export async function runTool(
     case 'create_folder': {
       const parsed = createFolderArgs.safeParse(args)
       if (!parsed.success) return bad
-      const { app, name: folderName, parent_id } = parsed.data
+      const { app, name: folderName, parent_id, color } = parsed.data
       const { id: folderId } = await INSERT_FOLDER[app]({
         name: folderName,
         parentId: parent_id ?? null,
+        color: color ?? null,
       })
       const summary = {
         app,
@@ -881,7 +921,13 @@ export async function runTool(
     case 'update_folder': {
       const parsed = updateFolderArgs.safeParse(args)
       if (!parsed.success) return bad
-      const { app, id: folderId, name: folderName, parent_id } = parsed.data
+      const {
+        app,
+        id: folderId,
+        name: folderName,
+        parent_id,
+        color,
+      } = parsed.data
       const before = await getFolder(app, folderId)
       if (!before) return { error: 'No folder with that id' }
       const parentId =
@@ -889,6 +935,7 @@ export async function runTool(
       await EDIT_FOLDER[app](folderId, {
         name: folderName ?? String(before.name),
         parentId,
+        color,
       })
       const summary = {
         app,
@@ -900,6 +947,11 @@ export async function runTool(
       const details = [
         folderName && folderName !== before.name ? 'renamed' : '',
         parentId !== before.parentId ? 'moved' : '',
+        color !== undefined && color !== (before.color ?? null)
+          ? color
+            ? `coloured ${FOLDER_COLORS.find((c) => c.key === color)!.label.toLowerCase()}`
+            : 'colour removed'
+          : '',
       ].filter(Boolean)
       return changed(ctx, {
         ...summary,

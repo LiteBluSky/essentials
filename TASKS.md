@@ -820,3 +820,10 @@ big targets, sheets, no key hints. Every app built from the same parts.
 
 - [ ] Export a note / folder as `.md` files
 - [ ] Optional seed script with a few nested folders/notes
+
+## 38. Jarvis catches up (Dec 2026)
+
+- [x] Jarvis sees and changes folder colours: `list_folders` shows them,
+      `update_folder` sets / removes one, `create_folder` takes one when
+      asked (with Undo); the prompt says so
+- [ ] Verify with a real provider: "make my Work folder blue", then Undo
