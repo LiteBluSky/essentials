@@ -15,18 +15,13 @@ import { toast } from '@/components/ui/toast'
 import { nextTheme, readTheme, setTheme } from '@/lib/theme'
 import type { Theme } from '@/lib/theme'
 import { isShortcut } from '@/lib/shortcuts'
+import { overlayOpen } from '@/components/app-switcher'
 
 const OPTIONS = [
   { value: 'light', label: 'Light', icon: SunIcon },
   { value: 'dark', label: 'Dark', icon: MoonIcon },
   { value: 'system', label: 'System', icon: MonitorIcon },
 ] as const
-
-function popupOpen() {
-  return !!document.querySelector(
-    '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
-  )
-}
 
 export function ThemeToggle() {
   // "system" until hydrated; the inline head script has already applied the
@@ -39,7 +34,7 @@ export function ThemeToggle() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
-      if (!isShortcut(e, 'global.theme') || popupOpen()) return
+      if (!isShortcut(e, 'global.theme') || overlayOpen()) return
       e.preventDefault()
       const next = nextTheme(readTheme())
       setTheme(next)

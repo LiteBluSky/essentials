@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { CloudIcon, HardDriveIcon, UserIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { popupOpen } from '@/components/app-switcher'
+import { overlayOpen } from '@/components/app-switcher'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -90,7 +90,7 @@ export function ProfileSwitcher() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
-      if (!isShortcut(e, 'global.profile') || popupOpen()) return
+      if (!isShortcut(e, 'global.profile') || overlayOpen()) return
       e.preventDefault()
       setOpen(true)
     }

@@ -30,16 +30,10 @@ export function isTyping(target: EventTarget | null) {
   )
 }
 
-/** A dialog, menu or popover is open: the page's keys are off. A toast
- * counts (on purpose): Esc dismisses it, see `ToastEscape`. */
-export function popupOpen() {
-  return !!document.querySelector(
-    '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
-  )
-}
-
-/** The same, toasts aside (Base UI gives a toast `role="dialog"` too): what
- * Esc belongs to before it may dismiss the toasts or stop Jarvis. */
+/** A dialog, menu or popover is open: the page's keys are off (and Esc
+ * belongs to it, before it may dismiss the toasts or stop Jarvis). Toasts
+ * don't count, though Base UI gives them `role="dialog"` too: the keys work
+ * with one on screen. */
 export function overlayOpen() {
   return !!document.querySelector(
     '[role="dialog"]:not([data-slot="toast"]), [role="alertdialog"]:not([data-slot="toast"]), [role="menu"], [role="listbox"]',
@@ -65,7 +59,7 @@ export function AppSwitcher() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
-      if (!isShortcut(e, 'global.appSwitcher') || popupOpen()) return
+      if (!isShortcut(e, 'global.appSwitcher') || overlayOpen()) return
       e.preventDefault()
       const index = APPS.findIndex((app) => app === current)
       setValue(APPS[(index + 1) % APPS.length].name)
@@ -82,7 +76,7 @@ export function AppSwitcher() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const step = appSwitchStep(e)
-      if (step === null || e.defaultPrevented || popupOpen()) return
+      if (step === null || e.defaultPrevented || overlayOpen()) return
       e.preventDefault()
       switchApp(step)
     }

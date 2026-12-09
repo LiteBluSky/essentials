@@ -37,8 +37,7 @@ function isTyping(target: EventTarget | null) {
  * navbar. While a request runs: a spinner and Stop (Esc too, when not
  * typing and nothing else wants it); a request that finished while its
  * prompt was gone (another app) leaves "Open in Chat" for 5 s (or until dismissed).
- * Deliberately not a toast: toasts count as dialogs and hold the app keys
- * and the swipe, and this must leave them free.
+ * Not a toast: it stays put while the request runs and has its own Stop.
  */
 export function JarvisActivity() {
   const activities = useActivities()

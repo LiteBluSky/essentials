@@ -5,11 +5,10 @@ import { useToastManager } from '@/components/ui/toast'
 import { isShortcut } from '@/lib/shortcuts'
 
 /**
- * Esc dismisses the toasts on screen (all of them), from anywhere: while one
- * shows, the app-level keys (Alt+H / Alt+L, `f`, `p`, Shift+T, the swipe)
- * are off, so this is how the keyboard gets them back. Mounted once, inside
- * the `<Toaster>`. An Esc something else took (a dialog or menu, a tree's
- * cut, stopping Jarvis) is left alone.
+ * Esc dismisses the toasts on screen (all of them), from anywhere. They
+ * don't hold any keys (every shortcut works with one showing); this just
+ * clears them away. Mounted once, inside the `<Toaster>`. An Esc something
+ * else took (a dialog or menu, a tree's cut, stopping Jarvis) is left alone.
  */
 export function ToastEscape() {
   const { toasts, close } = useToastManager()

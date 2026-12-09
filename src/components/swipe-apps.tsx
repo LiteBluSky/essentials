@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 
-import { popupOpen } from '@/components/app-switcher'
+import { overlayOpen } from '@/components/app-switcher'
 import { useAppSwitch } from '@/hooks/use-app-switch'
 import { isHoldDragging } from '@/hooks/use-hold-to-drag'
 
@@ -19,8 +19,9 @@ const SIDEWAYS = 2
 /** The screen's edges belong to the browser's back / forward gesture. */
 const EDGE = 24
 
+// A toast swipes away by itself.
 const IGNORE =
-  'input, textarea, select, [contenteditable="true"], [data-no-swipe]'
+  'input, textarea, select, [contenteditable="true"], [data-no-swipe], [data-slot="toast"]'
 
 /** Inside something that scrolls sideways (a wide table, a chip row…). */
 function inSideScroller(target: Element) {
@@ -43,7 +44,7 @@ export function SwipeApps() {
 
     const onStart = (e: TouchEvent) => {
       start = null
-      if (!phone.matches || e.touches.length !== 1 || popupOpen()) return
+      if (!phone.matches || e.touches.length !== 1 || overlayOpen()) return
       const touch = e.touches[0]
       const target = e.target
       if (!(target instanceof Element) || target.closest(IGNORE)) return
@@ -67,7 +68,7 @@ export function SwipeApps() {
         Math.abs(dx) < MIN_DISTANCE ||
         Math.abs(dx) < SIDEWAYS * Math.abs(dy) ||
         e.timeStamp - from.at > MAX_DURATION ||
-        popupOpen() ||
+        overlayOpen() ||
         isHoldDragging() ||
         !(window.getSelection()?.isCollapsed ?? true)
       ) {

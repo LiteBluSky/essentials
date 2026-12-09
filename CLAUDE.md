@@ -1343,8 +1343,8 @@ runs (the field, the panel, Chat, Advice — all through
 the header says so with Stop (Esc too, when not typing); it survives
 switching apps, so a request can be stopped from anywhere. One that
 finished while its prompt was gone (another app) leaves "Open in Chat"
-(or the error) for 5 s, or until dismissed; a stop shows "Stopped" for 3 s. **Not a
-toast** on purpose: toasts hold the app keys and the swipe.
+(or the error) for 5 s, or until dismissed; a stop shows "Stopped" for 3 s. Not a
+toast: it stays put while the request runs and has its own Stop.
 
 **Navbar** (`components/app-nav.tsx`, every app): one icon button per
 app (`APPS`), the current one highlighted (`secondary`, `aria-current`),
@@ -1541,13 +1541,15 @@ The keys below are the defaults.
   editing and removing stay in Settings. In Bookmarks / Notes / Tasks /
   Contacts a tree's `p` pastes first when something is cut (`paste`
   returns false when nothing is, leaving the key to the switcher).
-- **Esc dismisses the toasts** (all of them; `components/toast-escape.tsx`,
-  mounted once in `__root.tsx`). Base UI gives a toast `role="dialog"`, so
-  while one shows `popupOpen()` is true and the app-level keys (Alt+H /
-  Alt+L, `f`, `p`, Shift+T, the swipe) wait: that's deliberate (the owner
-  likes it), and Esc is the way out. An Esc something else took (a dialog
-  or menu, a tree's cut, stopping Jarvis) is left alone; code that must
-  ignore toasts uses `overlayOpen()` (`app-switcher.tsx`).
+- **Toasts never hold the keys**: every shortcut (Alt+H / Alt+L, `f`,
+  `p`, Shift+T, the trees' keys…) and the phone swipe work while one
+  shows. Base UI gives a toast `role="dialog"`, so "is a dialog / menu
+  open?" is always `overlayOpen()` (`app-switcher.tsx`), which leaves
+  toasts out; never query `[role="dialog"]` alone. A swipe that starts on
+  a toast only swipes the toast away. **Esc dismisses the toasts** (all of
+  them; `components/toast-escape.tsx`, mounted once in `__root.tsx`); an
+  Esc something else took (a dialog or menu, a tree's cut, stopping
+  Jarvis) is left alone.
 - `u` presses **Undo** on the newest notification that offers one
   (Jarvis's changes, a completed task): `ToastUndo` in
   `components/toast-escape.tsx`, the `global.undo` shortcut, caught in

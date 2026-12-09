@@ -723,6 +723,14 @@ it. Add new tasks under the right phase instead of doing unplanned work.
 - [ ] Folder colours in import / export and the assistant's folder tools
 - [ ] Optional: drag tiles into folders (hold and drag, like the tree)
 
+## 39. Toasts don't hold the keys (Dec 2026)
+
+- [x] Every shortcut and the phone swipe work while a toast shows (the
+      "is a dialog open?" check, `overlayOpen()`, leaves toasts out); Esc
+      still dismisses them, `u` still presses Undo
+- [ ] Verify in a real browser: Alt+H / Alt+L, `f`, `p`, Shift+T and the
+      tree keys with a toast up; swiping a toast away on a phone
+
 ## History of the notes app (before the merge)
 
 ### Notes 0. Scaffold (from the bookmarks app)
