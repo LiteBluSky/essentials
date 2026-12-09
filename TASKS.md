@@ -745,7 +745,7 @@ big targets, sheets, no key hints. Every app built from the same parts.
       states in every tree app (`EmptyTree`, `NoMatches` with Clear search;
       `components/tree-page.tsx`)
 - [x] Delete wording alike everywhere: toasts name the item (`Deleted
-      “X”`; the bin line only when something went to the bin), confirms
+    “X”`; the bin line only when something went to the bin), confirms
       say "This can’t be undone." where there's no bin
 - [x] Row menus alike: same groups and icons, an Open in Bookmarks, key
       hints on desktop, an ellipsis on items that open a dialog
