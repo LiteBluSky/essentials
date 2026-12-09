@@ -763,8 +763,7 @@ big targets, sheets, no key hints. Every app built from the same parts.
       phone), the sheets (forms with the keyboard up, the note editor,
       confirmations), the status bar colour in the installed app, row
       menus and their keys, the folder grid's counts, Chat at 768–1023 px
-- [ ] `pnpm build` + restart the server (built into a scratch folder to
-      check it: the server was up)
+- [x] `pnpm build` + restart the server
 - [ ] Optional: one shared ⋮ menu tail (Settings / history / Install,
       copied in 8 menus), and one copy of the tree code (TASKS 12)
 
