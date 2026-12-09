@@ -43,6 +43,8 @@ body {
      page starts below it. */
   main {
     padding-top: max(2rem, calc(env(safe-area-inset-top) + 1rem));
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
   }
   [data-mobile-dock] {
     padding-left: max(0.75rem, env(safe-area-inset-left));
@@ -67,6 +69,8 @@ body {
     overscroll-behavior: contain;
     border-radius: 1rem 1rem 0 0;
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
     animation-duration: 200ms;
     --tw-enter-scale: 1;
     --tw-exit-scale: 1;

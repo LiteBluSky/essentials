@@ -267,7 +267,7 @@ function EntryForm({
             />
           </div>
         </FieldGroup>
-        <DialogFooter className="flex-row items-center justify-between">
+        <DialogFooter className="flex-row items-center justify-between sm:justify-between">
           <Button
             type="button"
             variant="outline"

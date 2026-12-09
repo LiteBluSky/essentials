@@ -19,7 +19,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { useAppTransitions } from '@/hooks/use-app-switch'
 import { registerServiceWorker } from '@/hooks/use-install-app'
 import { APP_NAME } from '@/lib/config'
-import { THEME_SCRIPT } from '@/lib/theme'
+import { THEME_SCRIPT, applyThemeColor } from '@/lib/theme'
 import { useJarvis } from '@/stores/jarvis'
 import { useUi } from '@/stores/ui'
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
@@ -122,6 +122,9 @@ function AppShell() {
   useEffect(() => {
     void useJarvis.persist.rehydrate()
     void useUi.persist.rehydrate()
+    // The theme-color tag is the head script's, outside React: put it back
+    // if React ever re-rendered the head.
+    applyThemeColor(document.documentElement.classList.contains('dark'))
   }, [])
   useAppTransitions()
   return null

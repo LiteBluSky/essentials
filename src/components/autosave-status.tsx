@@ -61,7 +61,7 @@ export function AutosaveFooter({
   invalid?: string
 }) {
   return (
-    <DialogFooter className="flex-row items-center justify-between">
+    <DialogFooter className="flex-row items-center justify-between sm:justify-between">
       <AutosaveStatus status={status} invalid={invalid} />
       <Button type="submit">
         Done

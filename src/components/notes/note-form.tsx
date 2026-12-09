@@ -427,7 +427,7 @@ export function NoteForm({
           }}
         />
       </FieldGroup>
-      <AutosaveFooter status={autosave.status} />
+      <AutosaveFooter status={autosave.status} invalid="Saves as you type" />
     </form>
   )
 }
