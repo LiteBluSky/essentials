@@ -704,6 +704,25 @@ it. Add new tasks under the right phase instead of doing unplanned work.
 - [x] Hold the mic like WhatsApp: a lock shows over it, slide up to lock
       (hands free, the overlay), let go to send
 
+## 38. Phone grid and folder colours (Dec 2026)
+
+- [x] Folder colours: `color` on the five folder tables (migration 0024),
+      15 swatches + none in every folder form (`FolderColorPicker`,
+      `lib/folder-colors.ts`); the tree's folder icon takes the colour
+- [x] Phones (below `lg`): Bookmarks, Notes, Tasks (folders view),
+      Contacts and Passwords show one folder at a time as a grid of tiles
+      (coloured folder tiles, then the items; Tasks keeps its cards), a
+      tap opens a folder on its own page (`?folder=`), back / the path
+      above go up, a long press opens the tile's menu
+- [x] The folder open is remembered per app (switching apps and back)
+      and is where the header's New folder / New item create
+- [x] Search (and Tasks' day filter) still shows matches as a tree
+- [x] Offline: a folder's page falls back to its app's cached page
+- [ ] Verify on a phone: tiles, long-press menus (no stray open after
+      the hold), back button / up, colours in light and dark
+- [ ] Folder colours in import / export and the assistant's folder tools
+- [ ] Optional: drag tiles into folders (hold and drag, like the tree)
+
 ## History of the notes app (before the merge)
 
 ### Notes 0. Scaffold (from the bookmarks app)

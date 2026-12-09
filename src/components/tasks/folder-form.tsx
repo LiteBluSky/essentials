@@ -11,6 +11,8 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { FolderColorPicker } from '@/components/folder-color-picker'
+import type { FolderColor } from '@/lib/folder-colors'
 import type { Folder } from '@/db/schema'
 import { useAutosave } from '@/hooks/use-autosave'
 import { folderInput } from '@/lib/tasks/schemas'
@@ -41,8 +43,10 @@ export function FolderForm({
     defaultValues: {
       name: folder?.name ?? '',
       parentId: folder ? folder.parentId : parentId,
+      // Stored as text; the form only ever offers the known keys.
+      color: (folder?.color ?? null) as FolderColor | null,
     },
-    validators: { onSubmit: folderInput },
+    validators: { onSubmit: folderInput.required({ color: true }) },
     onSubmit: async () => {
       try {
         await autosave.flush()
@@ -117,6 +121,19 @@ export function FolderForm({
                 value={field.state.value}
                 onChange={field.handleChange}
                 options={parentOptions}
+              />
+            </Field>
+          )}
+        />
+        <form.Field
+          name="color"
+          children={(field) => (
+            <Field>
+              <FieldLabel id="folder-color">Colour</FieldLabel>
+              <FolderColorPicker
+                id="folder-color"
+                value={field.state.value}
+                onChange={field.handleChange}
               />
             </Field>
           )}

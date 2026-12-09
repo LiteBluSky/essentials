@@ -37,6 +37,8 @@ export const folders = sqliteTable(
     id: integer().primaryKey({ autoIncrement: true }),
     name: text().notNull(),
     parentId: integer('parent_id'),
+    /** A key of `FOLDER_COLORS` (lib/folder-colors.ts); null = none. */
+    color: text(),
     position: integer().notNull().default(0),
     ...timestamps,
   },
@@ -110,6 +112,8 @@ export const noteFolders = sqliteTable(
     id: integer().primaryKey({ autoIncrement: true }),
     name: text().notNull(),
     parentId: integer('parent_id'),
+    /** A key of `FOLDER_COLORS` (lib/folder-colors.ts); null = none. */
+    color: text(),
     position: integer().notNull().default(0),
     ...timestamps,
   },
@@ -185,6 +189,8 @@ export const taskFolders = sqliteTable(
     id: integer().primaryKey({ autoIncrement: true }),
     name: text().notNull(),
     parentId: integer('parent_id'),
+    /** A key of `FOLDER_COLORS` (lib/folder-colors.ts); null = none. */
+    color: text(),
     position: integer().notNull().default(0),
     ...timestamps,
   },
@@ -250,6 +256,8 @@ export const contactFolders = sqliteTable(
     id: integer().primaryKey({ autoIncrement: true }),
     name: text().notNull(),
     parentId: integer('parent_id'),
+    /** A key of `FOLDER_COLORS` (lib/folder-colors.ts); null = none. */
+    color: text(),
     position: integer().notNull().default(0),
     ...timestamps,
   },
@@ -316,6 +324,8 @@ export const passwordFolders = sqliteTable(
     id: integer().primaryKey({ autoIncrement: true }),
     name: text().notNull(),
     parentId: integer('parent_id'),
+    /** A key of `FOLDER_COLORS` (lib/folder-colors.ts); null = none. */
+    color: text(),
     position: integer().notNull().default(0),
     ...timestamps,
   },

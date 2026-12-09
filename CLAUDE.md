@@ -101,7 +101,10 @@ Each app is self-contained and namespaced; only the shell is shared.
   `hooks/use-dictation.ts`, `components/dictate-button.tsx`,
   `hooks/use-voice-message.ts`, `lib/voice.ts`, `server/transcribe.*.ts`,
   `lib/attachments.ts`, `hooks/use-attachments.ts`,
-  `components/attachments.tsx`),
+  `components/attachments.tsx`), the phone grid and folder colours
+  (`components/folder-explorer.tsx`, `lib/explorer.ts`,
+  `hooks/use-explorer.ts`, `lib/folder-colors.ts`,
+  `components/folder-color-picker.tsx`),
   settings
   (`components/settings-dialog.tsx`,
   `lib/settings.ts`, `server/settings.*.ts`), the database switch
@@ -134,7 +137,7 @@ store in `src/stores/`**, never only in a route component's `useState`:
   a failed / stopped one goes back into its draft. The Ask field's request
   is `ask`. Panel state + draft text persist (localStorage `jarvis`).
 - `stores/ui.ts` (`useUi`): each tree's search (`useTreeQuery(app)`), the
-  Calendar's month, its profile scope (persisted, localStorage `ui`).
+  folder each phone grid shows (`explorerFolders`), the Calendar's month, its profile scope (persisted, localStorage `ui`).
 - Both persist with `skipHydration` and are rehydrated in `AppShell`
   (`__root.tsx`), so the first client render matches the server's.
 - The Jarvis panel (`AssistantSidebar`, `xl` up) and the phones' floating
@@ -151,7 +154,8 @@ store in `src/stores/`**, never only in a route component's `useState`:
 One SQLite file holds every app. Bookmark tables keep their original names.
 
 - `folders` (bookmark folders) / `note_folders` — `id`, `name`, `parentId`
-  (self-reference, `null` = root), `position`, timestamps. Deleting a folder
+  (self-reference, `null` = root), `color` (a key of `FOLDER_COLORS` in
+  `src/lib/folder-colors.ts`, null = none), `position`, timestamps. Deleting a folder
   cascades to its subfolders and items. Same shape, so one `Folder` type.
 - `links` — `id`, `title`, `url`, `description?`, `folderId` (`null` =
   root), `position`, `favoritePosition?` (set = favourite; orders the
@@ -372,6 +376,31 @@ Ctrl+Enter too). Item and folder forms in every tree app and Calendar's
 strip dialog work this way; Finances and Settings keep their buttons. Theme: Light/Dark/System dropdown
 (`src/lib/theme.ts`, shared by all apps; an inline head script applies it
 before first paint). Page titles are `<App> · ${APP_NAME}`.
+
+**Phone grid** (below `lg`; Bookmarks, Notes, Tasks' folders view,
+Contacts, Passwords): instead of the tree, one folder at a time as a grid
+of tiles, like a phone's file manager (`components/folder-explorer.tsx`:
+`ExplorerPath`, `FolderTile`, `ItemTile`; each app's
+`components/<app>/<x>-explorer.tsx` fills it with its own tiles and its
+tree's menus, `FolderMenuItems` / `<Item>MenuItems`, on a long press /
+right click; Tasks keeps its cards (`TaskList`) under the folder tiles).
+Folder tiles are tinted with the folder's **colour** (`folderTileClass`;
+the tree's folder icon uses `folderIconClass`; picked in every folder form
+with `FolderColorPicker`). The folder shown is in the URL, `?folder=<id>`
+(`folderSearch` in each route's `validateSearch`; a missing / gone one =
+top level): a tap opens it as a new history entry, so the phone's back
+button goes up, and the path above the grid (back button + `Breadcrumb`)
+goes up too, back in history when that's where the page came from
+(`explorerFrom` in the history state), else in its place (`useExplorer`).
+It's remembered per app (`explorerFolders`, this visit) and reopened when
+the app is entered again on a phone (`restoreFolder` in `beforeLoad`, only
+for `cause: 'enter'`). The header's New folder / New <item> create in the
+folder shown (`newIn()`, phones only); the quick lists (Favourites,
+Recent, Up next) hide inside a folder. Searching (and Tasks' day filter)
+shows the tree as before; the global search's folder pick opens it in the
+grid (`revealFolder`). Both the tree and the grid are rendered and CSS
+picks one (`max-lg:hidden` / `lg:hidden`), so the server render is right
+at every width. No drag and drop or cut / paste in the grid: Edit or move.
 
 **Footer** (`components/app-footer.tsx`, every app but Calendar, last in
 its `<main>`): the database in use on the left (Local, or the remote's

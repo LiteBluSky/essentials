@@ -169,6 +169,13 @@
       "when": 1795675920663,
       "tag": "0023_yummy_gressill",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1796800485397,
+      "tag": "0024_chief_terror",
+      "breakpoints": true
     }
   ]
 }

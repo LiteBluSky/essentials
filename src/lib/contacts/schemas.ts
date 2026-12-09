@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { folderColor } from '@/lib/folder-colors'
+
 import { parseBirthday } from './birthday'
 
 // Shared between TanStack Form validators and server-function validators.
@@ -15,6 +17,7 @@ export const folderInput = z.object({
     .min(1, 'Name is required')
     .max(255, 'Keep it under 255 characters'),
   parentId: id.nullable(),
+  color: folderColor,
 })
 export type FolderInput = z.infer<typeof folderInput>
 

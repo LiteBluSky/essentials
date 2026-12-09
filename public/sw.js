@@ -6,7 +6,7 @@
 //   (read-only: saving needs the server).
 // `/` only redirects to the first app, so redirected responses aren't cached
 // (a browser refuses them for navigations) and pages are cached by app path.
-const CACHE = 'app-v8'
+const CACHE = 'app-v9'
 const PAGES = [
   '/bookmarks',
   '/notes',
@@ -76,7 +76,11 @@ self.addEventListener('fetch', (event) => {
         const hit = await caches.match(request)
         if (hit) return hit
         if (request.mode === 'navigate') {
-          const page = await caches.match(PAGES[0])
+          // The same app without its query (a folder's page: `?folder=`),
+          // else the first app.
+          const page =
+            (await caches.match(new URL(request.url).pathname)) ??
+            (await caches.match(PAGES[0]))
           if (page) return page
         }
         return Response.error()

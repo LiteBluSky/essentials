@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
+import { z } from 'zod'
 import {
   BookmarkIcon,
   FolderPlusIcon,
@@ -41,6 +42,10 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { useCutLink } from '@/hooks/bookmarks/use-cut-link'
 import { useExpandedFolders } from '@/hooks/use-expanded-folders'
+import { useExplorer } from '@/hooks/use-explorer'
+import { folderSearch, restoreFolder } from '@/lib/explorer'
+import { BookmarkExplorer } from '@/components/bookmarks/bookmark-explorer'
+import { cn } from '@/lib/utils'
 import { useGlobalSearch } from '@/hooks/use-global-search'
 import { useFavorite } from '@/hooks/bookmarks/use-favorite'
 import { useTreeKeyboard } from '@/hooks/bookmarks/use-tree-keyboard'
@@ -60,6 +65,9 @@ import { ShortcutKey } from '@/components/shortcut-key'
 import { Hint } from '@/components/hint'
 
 export const Route = createFileRoute('/bookmarks')({
+  // `?folder=<id>`: the folder the phone grid shows (lib/explorer.ts).
+  validateSearch: z.object({ folder: folderSearch }),
+  beforeLoad: (ctx) => restoreFolder('bookmarks', ctx),
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(bookmarksTreeQueryOptions),
@@ -83,6 +91,13 @@ function Home() {
   const toggleFavorite = useFavorite()
 
   const { expanded, setOpen, collapseAll } = useExpandedFolders('bookmarks')
+  // Phones: one folder at a time, as a grid (`?folder=`).
+  const explorer = useExplorer(
+    'bookmarks',
+    Route.useSearch().folder,
+    data.folders,
+  )
+  const inFolder = explorer.current !== null
 
   const [editor, setEditor] = useState<EditorState | null>(null)
   const [editorOpen, setEditorOpen] = useState(false)
@@ -95,6 +110,7 @@ function Home() {
   // `z` / the header button: search every app. Picks for this app land here.
   const globalSearch = useGlobalSearch({
     app: 'bookmarks',
+    revealFolder: explorer.reveal,
     folders: data.folders,
     setFolderOpen: setOpen,
     clearSearch: () => setQuery(''),
@@ -193,7 +209,9 @@ function Home() {
               variant="outline"
               aria-label="New folder"
               className={ICON_ON_PHONES}
-              onClick={() => openEditor({ kind: 'folder', parentId: null })}
+              onClick={() =>
+                openEditor({ kind: 'folder', parentId: explorer.newIn() })
+              }
             >
               <FolderPlusIcon data-icon="inline-start" />
               <span className="max-lg:hidden">Folder</span>
@@ -203,7 +221,9 @@ function Home() {
               <Button
                 aria-label="New link"
                 size="icon"
-                onClick={() => openEditor({ kind: 'link', folderId: null })}
+                onClick={() =>
+                  openEditor({ kind: 'link', folderId: explorer.newIn() })
+                }
               >
                 <PlusIcon />
               </Button>
@@ -241,18 +261,21 @@ function Home() {
 
       <AssistantBox enabled={!dialogOpen} />
 
-      {/* Own provider so the menu's move up/down works outside the tree. */}
-      <TreeDndProvider
-        tree={tree}
-        enabled={false}
-        onExpand={(id) => setOpen(id, true)}
-      >
-        <FavoritesList
-          favorites={favorites}
-          onEdit={openEditor}
-          onToggleFavorite={toggleFavorite}
-        />
-      </TreeDndProvider>
+      {/* Own provider so the menu's move up/down works outside the tree.
+          On a phone a folder's page shows just the folder. */}
+      <div className={cn('contents', inFolder && 'max-lg:hidden')}>
+        <TreeDndProvider
+          tree={tree}
+          enabled={false}
+          onExpand={(id) => setOpen(id, true)}
+        >
+          <FavoritesList
+            favorites={favorites}
+            onEdit={openEditor}
+            onToggleFavorite={toggleFavorite}
+          />
+        </TreeDndProvider>
+      </div>
 
       <InputGroup>
         <InputGroupAddon>
@@ -323,23 +346,41 @@ function Home() {
           </EmptyHeader>
         </Empty>
       ) : (
-        <div ref={treeRef}>
-          <TreeDndProvider
-            tree={tree}
-            enabled={!searching}
-            onExpand={(id) => setOpen(id, true)}
-          >
-            <BookmarkTree
-              tree={visible}
-              expanded={expanded}
-              forceOpen={searching}
-              onToggle={setOpen}
-              onEdit={openEditor}
-              cutId={clipboard.cutId}
-              onToggleFavorite={toggleFavorite}
-            />
-          </TreeDndProvider>
-        </div>
+        <>
+          {/* Phones show the grid instead, but search results as a tree. */}
+          <div ref={treeRef} className={cn(!searching && 'max-lg:hidden')}>
+            <TreeDndProvider
+              tree={tree}
+              enabled={!searching}
+              onExpand={(id) => setOpen(id, true)}
+            >
+              <BookmarkTree
+                tree={visible}
+                expanded={expanded}
+                forceOpen={searching}
+                onToggle={setOpen}
+                onEdit={openEditor}
+                cutId={clipboard.cutId}
+                onToggleFavorite={toggleFavorite}
+              />
+            </TreeDndProvider>
+          </div>
+          {!searching && (
+            <div className="lg:hidden">
+              <TreeDndProvider tree={tree} enabled={false} onExpand={noop}>
+                <BookmarkExplorer
+                  tree={tree}
+                  path={explorer.path}
+                  onOpen={explorer.open}
+                  onUp={explorer.up}
+                  onEdit={openEditor}
+                  cutId={clipboard.cutId}
+                  onToggleFavorite={toggleFavorite}
+                />
+              </TreeDndProvider>
+            </div>
+          )}
+        </>
       )}
 
       <EditorDialogs
@@ -357,6 +398,8 @@ function Home() {
     </main>
   )
 }
+
+const noop = () => {}
 
 /** Header buttons that show only their icon below `lg` (phones, folds, upright tablets). */
 const ICON_ON_PHONES = 'max-lg:w-8 max-lg:p-0!'

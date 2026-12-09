@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
+import { z } from 'zod'
 import {
   FolderPlusIcon,
   KeyboardIcon,
@@ -13,6 +14,7 @@ import { useMemo, useRef, useState } from 'react'
 import type { EditorState } from '@/components/notes/editor'
 import { EditorDialogs } from '@/components/notes/editor-dialogs'
 import { ImportExportMenu } from '@/components/notes/import-export-menu'
+import { NoteExplorer } from '@/components/notes/note-explorer'
 import { NoteTree } from '@/components/notes/note-tree'
 import { QuickNotes } from '@/components/notes/quick-notes'
 import { ShortcutsDialog } from '@/components/notes/shortcuts-dialog'
@@ -44,6 +46,9 @@ import { useExpandedFolders } from '@/hooks/use-expanded-folders'
 import { useGlobalSearch } from '@/hooks/use-global-search'
 import { useTreeKeyboard } from '@/hooks/notes/use-tree-keyboard'
 import { useViewNote } from '@/hooks/notes/use-view-note'
+import { useExplorer } from '@/hooks/use-explorer'
+import { folderSearch, restoreFolder } from '@/lib/explorer'
+import { cn } from '@/lib/utils'
 import { APP_NAME } from '@/lib/config'
 import { useTreeQuery } from '@/stores/ui'
 import { useShortcutLabels, useShortcuts } from '@/lib/shortcuts'
@@ -61,6 +66,9 @@ import { ShortcutKey } from '@/components/shortcut-key'
 import { Hint } from '@/components/hint'
 
 export const Route = createFileRoute('/notes')({
+  // `?folder=<id>`: the folder the phone grid shows (lib/explorer.ts).
+  validateSearch: z.object({ folder: folderSearch }),
+  beforeLoad: (ctx) => restoreFolder('notes', ctx),
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(notesTreeQueryOptions),
@@ -84,6 +92,9 @@ function Home() {
   const viewNote = useViewNote()
 
   const { expanded, setOpen, collapseAll } = useExpandedFolders('notes')
+  // Phones: one folder at a time, as a grid (`?folder=`).
+  const explorer = useExplorer('notes', Route.useSearch().folder, data.folders)
+  const inFolder = explorer.current !== null
 
   const [editor, setEditor] = useState<EditorState | null>(null)
   const [editorOpen, setEditorOpen] = useState(false)
@@ -104,6 +115,7 @@ function Home() {
     setFolderOpen: setOpen,
     clearSearch: () => setQuery(''),
     openItem: (id) => openEditor({ kind: 'note', mode: 'view', noteId: id }),
+    revealFolder: explorer.reveal,
     enabled: !editorOpen && !helpOpen,
   })
   const dialogOpen = editorOpen || helpOpen || globalSearch.open
@@ -204,7 +216,9 @@ function Home() {
               variant="outline"
               aria-label="New folder"
               className={ICON_ON_PHONES}
-              onClick={() => openEditor({ kind: 'folder', parentId: null })}
+              onClick={() =>
+                openEditor({ kind: 'folder', parentId: explorer.newIn() })
+              }
             >
               <FolderPlusIcon data-icon="inline-start" />
               <span className="max-lg:hidden">Folder</span>
@@ -214,7 +228,7 @@ function Home() {
               <Button
                 aria-label="New note"
                 size="icon"
-                onClick={() => newNote()}
+                onClick={() => newNote(explorer.newIn())}
               >
                 <PlusIcon />
               </Button>
@@ -252,18 +266,21 @@ function Home() {
 
       <AssistantBox enabled={!dialogOpen} />
 
-      {/* Own provider so the menu's move up/down works outside the tree. */}
-      <TreeDndProvider
-        tree={tree}
-        enabled={false}
-        onExpand={(id) => setOpen(id, true)}
-      >
-        <QuickNotes
-          recent={quick.recent}
-          popular={quick.popular}
-          onEdit={openEditor}
-        />
-      </TreeDndProvider>
+      {/* Own provider so the menu's move up/down works outside the tree.
+          On a phone a folder's page shows just the folder. */}
+      <div className={cn('contents', inFolder && 'max-lg:hidden')}>
+        <TreeDndProvider
+          tree={tree}
+          enabled={false}
+          onExpand={(id) => setOpen(id, true)}
+        >
+          <QuickNotes
+            recent={quick.recent}
+            popular={quick.popular}
+            onEdit={openEditor}
+          />
+        </TreeDndProvider>
+      </div>
 
       <InputGroup>
         <InputGroupAddon>
@@ -332,22 +349,39 @@ function Home() {
           </EmptyHeader>
         </Empty>
       ) : (
-        <div ref={treeRef}>
-          <TreeDndProvider
-            tree={tree}
-            enabled={!searching}
-            onExpand={(id) => setOpen(id, true)}
-          >
-            <NoteTree
-              tree={visible}
-              expanded={expanded}
-              forceOpen={searching}
-              onToggle={setOpen}
-              onEdit={openEditor}
-              cutId={clipboard.cutId}
-            />
-          </TreeDndProvider>
-        </div>
+        <>
+          {/* Phones show the grid instead, but search results as a tree. */}
+          <div ref={treeRef} className={cn(!searching && 'max-lg:hidden')}>
+            <TreeDndProvider
+              tree={tree}
+              enabled={!searching}
+              onExpand={(id) => setOpen(id, true)}
+            >
+              <NoteTree
+                tree={visible}
+                expanded={expanded}
+                forceOpen={searching}
+                onToggle={setOpen}
+                onEdit={openEditor}
+                cutId={clipboard.cutId}
+              />
+            </TreeDndProvider>
+          </div>
+          {!searching && (
+            <div className="lg:hidden">
+              <TreeDndProvider tree={tree} enabled={false} onExpand={noop}>
+                <NoteExplorer
+                  tree={tree}
+                  path={explorer.path}
+                  onOpen={explorer.open}
+                  onUp={explorer.up}
+                  onEdit={openEditor}
+                  cutId={clipboard.cutId}
+                />
+              </TreeDndProvider>
+            </div>
+          )}
+        </>
       )}
 
       <EditorDialogs
@@ -367,6 +401,8 @@ function Home() {
     </main>
   )
 }
+
+const noop = () => {}
 
 /** Header buttons that show only their icon below `lg` (phones, folds, upright tablets). */
 const ICON_ON_PHONES = 'max-lg:w-8 max-lg:p-0!'

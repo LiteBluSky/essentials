@@ -28,6 +28,7 @@ import { ShortcutsDialog } from '@/components/tasks/shortcuts-dialog'
 import { TaskList, TaskTree } from '@/components/tasks/task-tree'
 import { TreeDndProvider } from '@/components/tasks/tree-dnd'
 import { UpNext } from '@/components/tasks/up-next'
+import { TaskExplorer } from '@/components/tasks/task-explorer'
 import { AppFooter } from '@/components/app-footer'
 import { AppNav } from '@/components/app-nav'
 import { AssistantBox } from '@/components/assistant-box'
@@ -56,6 +57,9 @@ import { useHydrated } from '@/hooks/use-hydrated'
 import { useTaskView } from '@/hooks/tasks/use-task-view'
 import { useTreeKeyboard } from '@/hooks/tasks/use-tree-keyboard'
 import { useExpandedFolders } from '@/hooks/use-expanded-folders'
+import { useExplorer } from '@/hooks/use-explorer'
+import { folderSearch, restoreFolder } from '@/lib/explorer'
+import { cn } from '@/lib/utils'
 import { useGlobalSearch } from '@/hooks/use-global-search'
 import { APP_NAME } from '@/lib/config'
 import { useTreeQuery } from '@/stores/ui'
@@ -87,7 +91,10 @@ export const Route = createFileRoute('/tasks')({
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional()
       .catch(undefined),
+    // The folder the phone grid shows (lib/explorer.ts).
+    folder: folderSearch,
   }),
+  beforeLoad: (ctx) => restoreFolder('tasks', ctx),
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(tasksTreeQueryOptions),
@@ -121,7 +128,10 @@ function Home() {
   useEffect(() => {
     if (!search.day) return
     setDay(search.day)
-    void navigateTasks({ search: {}, replace: true })
+    void navigateTasks({
+      search: (prev) => ({ ...prev, day: undefined }),
+      replace: true,
+    })
   }, [search.day, navigateTasks])
   const dated = useMemo(
     () => (day ? filterDay(shown, day) : shown),
@@ -146,6 +156,9 @@ function Home() {
   const complete = useCompleteTask()
 
   const { expanded, setOpen, collapseAll } = useExpandedFolders('tasks')
+  // Phones, in the folders view: one folder at a time, as a grid.
+  const explorer = useExplorer('tasks', search.folder, data.folders)
+  const inFolder = explorer.current !== null
 
   const [editor, setEditor] = useState<EditorState | null>(null)
   const [editorOpen, setEditorOpen] = useState(false)
@@ -183,6 +196,7 @@ function Home() {
       setLayout('folders')
     },
     openItem: (id) => openEditor({ kind: 'task', mode: 'view', taskId: id }),
+    revealFolder: explorer.reveal,
     enabled: !editorOpen && !helpOpen && !calendarOpen,
   })
   const dialogOpen = editorOpen || helpOpen || calendarOpen || globalSearch.open
@@ -272,6 +286,8 @@ function Home() {
     view.layout === 'list'
       ? !flat.length
       : !visible.folders.length && !visible.tasks.length
+  // Phones: the folders view as a grid, one folder at a time.
+  const grid = view.layout === 'folders' && !filtering
   const pathOf = (folderId: number | null) =>
     folderPath(tree, folderId).join(' / ')
 
@@ -286,7 +302,9 @@ function Home() {
               variant="outline"
               aria-label="New folder"
               className={ICON_ON_PHONES}
-              onClick={() => openEditor({ kind: 'folder', parentId: null })}
+              onClick={() =>
+                openEditor({ kind: 'folder', parentId: explorer.newIn() })
+              }
             >
               <FolderPlusIcon data-icon="inline-start" />
               <span className="max-lg:hidden">Folder</span>
@@ -296,7 +314,7 @@ function Home() {
               <Button
                 aria-label="New task"
                 size="icon"
-                onClick={() => newTask()}
+                onClick={() => newTask(explorer.newIn())}
               >
                 <PlusIcon />
               </Button>
@@ -344,15 +362,23 @@ function Home() {
 
       <AssistantBox enabled={!dialogOpen} />
 
-      {/* Own provider so the menu's move up/down works outside the tree. */}
-      <TreeDndProvider
-        tree={tree}
-        shown={shown}
-        enabled={false}
-        onExpand={(id) => setOpen(id, true)}
+      {/* Own provider so the menu's move up/down works outside the tree.
+          On a phone a folder's page shows just the folder. */}
+      <div
+        className={cn(
+          'contents',
+          inFolder && view.layout === 'folders' && 'max-lg:hidden',
+        )}
       >
-        <UpNext next={next} onEdit={openEditor} onComplete={complete} />
-      </TreeDndProvider>
+        <TreeDndProvider
+          tree={tree}
+          shown={shown}
+          enabled={false}
+          onExpand={(id) => setOpen(id, true)}
+        >
+          <UpNext next={next} onEdit={openEditor} onComplete={complete} />
+        </TreeDndProvider>
+      </div>
 
       <div className="flex flex-wrap gap-2">
         <InputGroup className="min-w-48 flex-1">
@@ -504,36 +530,62 @@ function Home() {
           </Empty>
         )
       ) : (
-        <div ref={treeRef}>
-          <TreeDndProvider
-            tree={tree}
-            shown={shown}
-            enabled={
-              !filtering && view.layout === 'folders' && view.status === 'open'
-            }
-            onExpand={(id) => setOpen(id, true)}
-          >
-            {view.layout === 'folders' ? (
-              <TaskTree
-                tree={visible}
-                expanded={expanded}
-                forceOpen={filtering}
-                onToggle={setOpen}
-                onEdit={openEditor}
-                onComplete={complete}
-                cutId={clipboard.cutId}
-              />
-            ) : (
-              <TaskList
-                tasks={flat}
-                pathOf={pathOf}
-                onEdit={openEditor}
-                onComplete={complete}
-                cutId={clipboard.cutId}
-              />
-            )}
-          </TreeDndProvider>
-        </div>
+        <>
+          {/* Phones show the folders view as a grid, but filtered (search,
+              day) as a tree. */}
+          <div ref={treeRef} className={cn(grid && 'max-lg:hidden')}>
+            <TreeDndProvider
+              tree={tree}
+              shown={shown}
+              enabled={
+                !filtering &&
+                view.layout === 'folders' &&
+                view.status === 'open'
+              }
+              onExpand={(id) => setOpen(id, true)}
+            >
+              {view.layout === 'folders' ? (
+                <TaskTree
+                  tree={visible}
+                  expanded={expanded}
+                  forceOpen={filtering}
+                  onToggle={setOpen}
+                  onEdit={openEditor}
+                  onComplete={complete}
+                  cutId={clipboard.cutId}
+                />
+              ) : (
+                <TaskList
+                  tasks={flat}
+                  pathOf={pathOf}
+                  onEdit={openEditor}
+                  onComplete={complete}
+                  cutId={clipboard.cutId}
+                />
+              )}
+            </TreeDndProvider>
+          </div>
+          {grid && (
+            <div className="lg:hidden">
+              <TreeDndProvider
+                tree={tree}
+                shown={shown}
+                enabled={false}
+                onExpand={noop}
+              >
+                <TaskExplorer
+                  tree={shown}
+                  path={explorer.path}
+                  onOpen={explorer.open}
+                  onUp={explorer.up}
+                  onEdit={openEditor}
+                  onComplete={complete}
+                  cutId={clipboard.cutId}
+                />
+              </TreeDndProvider>
+            </div>
+          )}
+        </>
       )}
 
       <EditorDialogs
@@ -576,6 +628,8 @@ function ViewButton({
     />
   )
 }
+
+const noop = () => {}
 
 /** Header buttons that show only their icon below `lg` (phones, folds, upright tablets). */
 const ICON_ON_PHONES = 'max-lg:w-8 max-lg:p-0!'

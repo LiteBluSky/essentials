@@ -3,7 +3,8 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 
 // What each app's page was showing, kept in the browser outside the routes,
 // so leaving an app and coming back finds it as it was: the tree's search
-// box, the Calendar's month and whose strips it shows. (Expanded folders,
+// box, the folder open in its phone grid, the Calendar's month and whose
+// strips it shows. (Expanded folders,
 // the Tasks view, … have their own localStorage keys already.)
 //
 // Only `calendarScope` outlives a reload (localStorage); the rest is for
@@ -16,11 +17,15 @@ type SetStateAction<T> = T | ((prev: T) => T)
 type UiState = {
   /** Each app's tree search, by app (`bookmarks`, `notes`, …). */
   queries: Record<string, string>
+  /** The folder each app's phone grid last showed (null = top level), to
+   * go back to it when the app is switched to (`restoreFolder`). */
+  explorerFolders: Record<string, number | null>
   /** The month the Calendar shows (`YYYY-MM-01`), once moved. */
   calendarMonth: string | null
   /** The Calendar: every profile's strips and tasks, or this profile's. */
   calendarScope: CalendarScope
   setQuery: (app: string, query: string) => void
+  setExplorerFolder: (app: string, folder: number | null) => void
   setCalendarMonth: (month: string) => void
   setCalendarScope: (scope: CalendarScope) => void
 }
@@ -29,10 +34,17 @@ export const useUi = create<UiState>()(
   persist(
     (set) => ({
       queries: {},
+      explorerFolders: {},
       calendarMonth: null,
       calendarScope: 'all',
       setQuery: (app, query) =>
         set((s) => ({ queries: { ...s.queries, [app]: query } })),
+      setExplorerFolder: (app, folder) =>
+        set((s) =>
+          s.explorerFolders[app] === folder
+            ? s
+            : { explorerFolders: { ...s.explorerFolders, [app]: folder } },
+        ),
       setCalendarMonth: (calendarMonth) => set({ calendarMonth }),
       setCalendarScope: (calendarScope) => set({ calendarScope }),
     }),

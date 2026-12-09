@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
+import { z } from 'zod'
 import {
   FolderPlusIcon,
   KeyRoundIcon,
@@ -46,6 +47,10 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { useCutPassword } from '@/hooks/passwords/use-cut-password'
 import { useExpandedFolders } from '@/hooks/use-expanded-folders'
+import { useExplorer } from '@/hooks/use-explorer'
+import { folderSearch, restoreFolder } from '@/lib/explorer'
+import { PasswordExplorer } from '@/components/passwords/password-explorer'
+import { cn } from '@/lib/utils'
 import { useGlobalSearch } from '@/hooks/use-global-search'
 import { useTreeKeyboard } from '@/hooks/passwords/use-tree-keyboard'
 import { APP_NAME } from '@/lib/config'
@@ -63,6 +68,9 @@ import { ShortcutKey } from '@/components/shortcut-key'
 import { Hint } from '@/components/hint'
 
 export const Route = createFileRoute('/passwords')({
+  // `?folder=<id>`: the folder the phone grid shows (lib/explorer.ts).
+  validateSearch: z.object({ folder: folderSearch }),
+  beforeLoad: (ctx) => restoreFolder('passwords', ctx),
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(passwordsTreeQueryOptions),
@@ -94,6 +102,12 @@ function Home() {
   const searching = query.trim().length > 0
 
   const { expanded, setOpen, collapseAll } = useExpandedFolders('passwords')
+  // Phones: one folder at a time, as a grid (`?folder=`).
+  const explorer = useExplorer(
+    'passwords',
+    Route.useSearch().folder,
+    data.folders,
+  )
 
   const [editor, setEditor] = useState<EditorState | null>(null)
   const [editorOpen, setEditorOpen] = useState(false)
@@ -129,6 +143,7 @@ function Home() {
   // `z` / the header button: search every app. Picks for this app land here.
   const globalSearch = useGlobalSearch({
     app: 'passwords',
+    revealFolder: explorer.reveal,
     folders: data.folders,
     setFolderOpen: setOpen,
     clearSearch: () => setQuery(''),
@@ -248,7 +263,9 @@ function Home() {
               aria-label="New folder"
               className={ICON_ON_PHONES}
               disabled={!unlocked}
-              onClick={() => openEditor({ kind: 'folder', parentId: null })}
+              onClick={() =>
+                openEditor({ kind: 'folder', parentId: explorer.newIn() })
+              }
             >
               <FolderPlusIcon data-icon="inline-start" />
               <span className="max-lg:hidden">Folder</span>
@@ -260,7 +277,11 @@ function Home() {
                 size="icon"
                 disabled={!unlocked}
                 onClick={() =>
-                  openEditor({ kind: 'password', mode: 'edit', folderId: null })
+                  openEditor({
+                    kind: 'password',
+                    mode: 'edit',
+                    folderId: explorer.newIn(),
+                  })
                 }
               >
                 <PlusIcon />
@@ -381,22 +402,39 @@ function Home() {
               </EmptyHeader>
             </Empty>
           ) : (
-            <div ref={treeRef}>
-              <TreeDndProvider
-                tree={tree}
-                enabled={!searching}
-                onExpand={(id) => setOpen(id, true)}
-              >
-                <PasswordTree
-                  tree={visible}
-                  expanded={expanded}
-                  forceOpen={searching}
-                  onToggle={setOpen}
-                  onEdit={openEditor}
-                  cutId={clipboard.cutId}
-                />
-              </TreeDndProvider>
-            </div>
+            <>
+              {/* Phones show the grid instead, but search results as a tree. */}
+              <div ref={treeRef} className={cn(!searching && 'max-lg:hidden')}>
+                <TreeDndProvider
+                  tree={tree}
+                  enabled={!searching}
+                  onExpand={(id) => setOpen(id, true)}
+                >
+                  <PasswordTree
+                    tree={visible}
+                    expanded={expanded}
+                    forceOpen={searching}
+                    onToggle={setOpen}
+                    onEdit={openEditor}
+                    cutId={clipboard.cutId}
+                  />
+                </TreeDndProvider>
+              </div>
+              {!searching && (
+                <div className="lg:hidden">
+                  <TreeDndProvider tree={tree} enabled={false} onExpand={noop}>
+                    <PasswordExplorer
+                      tree={tree}
+                      path={explorer.path}
+                      onOpen={explorer.open}
+                      onUp={explorer.up}
+                      onEdit={openEditor}
+                      cutId={clipboard.cutId}
+                    />
+                  </TreeDndProvider>
+                </div>
+              )}
+            </>
           )}
         </>
       )}
@@ -429,6 +467,8 @@ function Home() {
     </main>
   )
 }
+
+const noop = () => {}
 
 /** Header buttons that show only their icon below `lg` (phones, folds, upright tablets). */
 const ICON_ON_PHONES = 'max-lg:w-8 max-lg:p-0!'

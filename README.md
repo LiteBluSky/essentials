@@ -44,7 +44,10 @@ time the server starts.
 Switch between them with the navbar at the top (on a phone, the icons at
 the bottom in the same order, with a big mic in the middle to talk to
 Jarvis), `Alt+H` / `Alt+L`, or a
-sideways swipe on a phone. `z` searches all of them at once. Deleted links
+sideways swipe on a phone. On a phone the folder apps show a grid instead
+of the tree, like a file manager: tap a folder to open it, back to go up,
+hold a tile for its menu. Folders can have a colour (pick it when creating
+or editing one). `z` searches all of them at once. Deleted links
 and notes go to a **Bin** (⋮ menu) for a day.
 
 Everything below is optional and off until you set it up; the app works

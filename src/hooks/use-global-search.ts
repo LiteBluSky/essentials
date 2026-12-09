@@ -25,7 +25,8 @@ function focusFolderRow(id: number, tries = 5) {
  * An app page's side of the global search: `z` opens it (while `enabled`,
  * i.e. no other dialog is open and not typing), and an item picked for this
  * app is opened (`openItem`) or, for a folder, revealed: the search is
- * cleared, the folder and its ancestors expanded and its row focused.
+ * cleared, the folder and its ancestors expanded and its row focused (and,
+ * on a phone, `revealFolder` opens it in the grid).
  */
 export function useGlobalSearch({
   app,
@@ -33,6 +34,7 @@ export function useGlobalSearch({
   setFolderOpen,
   clearSearch,
   openItem,
+  revealFolder,
   enabled,
 }: {
   app: SearchApp
@@ -41,6 +43,8 @@ export function useGlobalSearch({
   clearSearch: () => void
   /** Opens an item of this app (bookmarks have none: links open directly). */
   openItem?: (id: number) => void
+  /** Opens a folder in the phone grid (`useExplorer().reveal`). */
+  revealFolder?: (id: number) => void
   enabled: boolean
 }) {
   const [open, setOpen] = useState(false)
@@ -58,8 +62,20 @@ export function useGlobalSearch({
   }, [enabled])
 
   // Always call the latest callbacks from the (stable) listener.
-  const latest = useRef({ folders, setFolderOpen, clearSearch, openItem })
-  latest.current = { folders, setFolderOpen, clearSearch, openItem }
+  const latest = useRef({
+    folders,
+    setFolderOpen,
+    clearSearch,
+    openItem,
+    revealFolder,
+  })
+  latest.current = {
+    folders,
+    setFolderOpen,
+    clearSearch,
+    openItem,
+    revealFolder,
+  }
 
   useEffect(() => {
     const handle = () => {
@@ -78,6 +94,7 @@ export function useGlobalSearch({
         id = all.find((f) => f.id === current)?.parentId ?? null
       }
       focusFolderRow(target.id)
+      actions.revealFolder?.(target.id)
     }
     handle() // Picked from another app, which navigated here.
     return onTarget(handle)

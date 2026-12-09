@@ -45,6 +45,7 @@ import { useHydrated } from '@/hooks/use-hydrated'
 import { plainReferences } from '@/lib/references'
 import { ageLabel, dueLabel, taskTone } from '@/lib/tasks/tree'
 import type { FolderNode, TaskTone, Tree } from '@/lib/tasks/tree'
+import { folderIconClass } from '@/lib/folder-colors'
 import { cn } from '@/lib/utils'
 import type { OpenEditor } from './editor'
 import { useRootDrop, useShiftItem, useTreeRowDnd } from './tree-dnd'
@@ -282,59 +283,14 @@ function FolderRow({
     { kind: 'folder', node },
     folder.name,
   )
-  const shift = useShiftItem(item, folder.parentId)
   const indent = depth * INDENT_PX
   // The hover menu's and the right click / long press menu's items.
   const menu = (
-    <>
-      <DropdownMenuGroup>
-        <DropdownMenuItem
-          onClick={() => {
-            props.onToggle(folder.id, true)
-            props.onEdit({
-              kind: 'task',
-              mode: 'edit',
-              folderId: folder.id,
-            })
-          }}
-        >
-          <PlusIcon />
-          New task here
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() => {
-            props.onToggle(folder.id, true)
-            props.onEdit({ kind: 'folder', parentId: folder.id })
-          }}
-        >
-          <FolderPlusIcon />
-          New subfolder
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onClick={() =>
-            props.onEdit({
-              kind: 'folder',
-              folder,
-              parentId: folder.parentId,
-            })
-          }
-        >
-          <PencilIcon />
-          Rename or move
-        </DropdownMenuItem>
-      </DropdownMenuGroup>
-      <ShiftItems shift={shift} />
-      <DropdownMenuSeparator />
-      <DropdownMenuGroup>
-        <DropdownMenuItem
-          variant="destructive"
-          onClick={() => props.onEdit({ kind: 'delete-folder', node })}
-        >
-          <Trash2Icon />
-          Delete
-        </DropdownMenuItem>
-      </DropdownMenuGroup>
-    </>
+    <FolderMenuItems
+      node={node}
+      onEdit={props.onEdit}
+      onExpand={(id) => props.onToggle(id, true)}
+    />
   )
 
   return (
@@ -378,7 +334,11 @@ function FolderRow({
             ) : (
               <ChevronRightIcon data-icon="inline-start" />
             )}
-            {open ? <FolderOpenIcon /> : <FolderIcon />}
+            {open ? (
+              <FolderOpenIcon className={folderIconClass(folder.color)} />
+            ) : (
+              <FolderIcon className={folderIconClass(folder.color)} />
+            )}
             <span className="truncate">{folder.name}</span>
             {node.taskCount > 0 && (
               <Badge variant="secondary" className="ml-auto">
@@ -411,6 +371,72 @@ function FolderRow({
         </CollapsibleContent>
       </Collapsible>
     </li>
+  )
+}
+
+/** A folder's actions: its tree row's menus and its phone grid tile's. */
+export function FolderMenuItems({
+  node,
+  onEdit,
+  onExpand,
+}: {
+  node: FolderNode
+  onEdit: OpenEditor
+  /** Opens the folder in the tree before adding to it. */
+  onExpand: (id: number) => void
+}) {
+  const { folder } = node
+  const shift = useShiftItem({ kind: 'folder', id: folder.id }, folder.parentId)
+  return (
+    <>
+      <DropdownMenuGroup>
+        <DropdownMenuItem
+          onClick={() => {
+            onExpand(folder.id)
+            onEdit({
+              kind: 'task',
+              mode: 'edit',
+              folderId: folder.id,
+            })
+          }}
+        >
+          <PlusIcon />
+          New task here
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => {
+            onExpand(folder.id)
+            onEdit({ kind: 'folder', parentId: folder.id })
+          }}
+        >
+          <FolderPlusIcon />
+          New subfolder
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() =>
+            onEdit({
+              kind: 'folder',
+              folder,
+              parentId: folder.parentId,
+            })
+          }
+        >
+          <PencilIcon />
+          Edit or move
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
+      <ShiftItems shift={shift} />
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuItem
+          variant="destructive"
+          onClick={() => onEdit({ kind: 'delete-folder', node })}
+        >
+          <Trash2Icon />
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuGroup>
+    </>
   )
 }
 
