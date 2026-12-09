@@ -1,14 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import {
-  FolderPlusIcon,
-  KeyRoundIcon,
-  KeyboardIcon,
-  PlusIcon,
-  SearchIcon,
-  SearchXIcon,
-} from 'lucide-react'
+import { KeyRoundIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { PasswordTree } from '@/components/passwords/password-tree'
@@ -24,26 +17,14 @@ import {
   useOpenSite,
 } from '@/components/passwords/actions'
 import { AppFooter } from '@/components/app-footer'
-import { AppNav } from '@/components/app-nav'
+import {
+  AppHeader,
+  NewFolderButton,
+  NewItemButton,
+} from '@/components/app-header'
+import { EmptyTree, NoMatches, TreeSearch } from '@/components/tree-page'
 import { AssistantBox } from '@/components/assistant-box'
 import { GlobalSearch } from '@/components/global-search'
-import { ProfileButton } from '@/components/profile-switcher'
-import { ThemeToggle } from '@/components/theme-toggle'
-import { Button } from '@/components/ui/button'
-import { ButtonGroup } from '@/components/ui/button-group'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '@/components/ui/input-group'
 import { Separator } from '@/components/ui/separator'
 import { useCutPassword } from '@/hooks/passwords/use-cut-password'
 import { useExpandedFolders } from '@/hooks/use-expanded-folders'
@@ -55,7 +36,7 @@ import { useGlobalSearch } from '@/hooks/use-global-search'
 import { useTreeKeyboard } from '@/hooks/passwords/use-tree-keyboard'
 import { APP_NAME } from '@/lib/config'
 import { useTreeQuery } from '@/stores/ui'
-import { useShortcutLabels, useShortcuts } from '@/lib/shortcuts'
+import { useShortcuts } from '@/lib/shortcuts'
 import { buildTree, filterTree, findFolder } from '@/lib/passwords/tree'
 import { lockVault, touchVault, useUnlocked } from '@/lib/passwords/vault'
 import { databasesQueryOptions } from '@/server/databases.functions'
@@ -64,8 +45,6 @@ import {
   passwordVaultQueryOptions,
   passwordsTreeQueryOptions,
 } from '@/server/passwords.functions'
-import { ShortcutKey } from '@/components/shortcut-key'
-import { Hint } from '@/components/hint'
 
 export const Route = createFileRoute('/passwords')({
   // `?folder=<id>`: the folder the phone grid shows (lib/explorer.ts).
@@ -89,7 +68,6 @@ export const Route = createFileRoute('/passwords')({
 // `IDLE_LOCK_MS` without a key press or click, on reload, or with `L`.
 // Kept away from Jarvis: not in its search, no tools, no `@` references.
 function Home() {
-  const keyLabel = useShortcutLabels()
   const openSite = useOpenSite()
   const { data } = useSuspenseQuery(passwordsTreeQueryOptions)
   const { data: vault } = useSuspenseQuery(passwordVaultQueryOptions)
@@ -253,70 +231,33 @@ function Home() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-4 px-4 py-8">
-      {/* On phones the actions spread across (the apps are at the bottom). */}
-      <header className="flex items-center justify-between gap-4 max-lg:flex-col max-lg:items-stretch">
-        <AppNav />
-        <div className="flex justify-between gap-2">
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              aria-label="New folder"
-              className={ICON_ON_PHONES}
+      <AppHeader
+        actions={
+          <>
+            <NewFolderButton
               disabled={!unlocked}
               onClick={() =>
                 openEditor({ kind: 'folder', parentId: explorer.newIn() })
               }
-            >
-              <FolderPlusIcon data-icon="inline-start" />
-              <span className="max-lg:hidden">Folder</span>
-              <ShortcutKey id="global.newFolder" className="max-lg:hidden" />
-            </Button>
-            <Hint label={`New password (${keyLabel('tree.new')})`}>
-              <Button
-                aria-label="New password"
-                size="icon"
-                disabled={!unlocked}
-                onClick={() =>
-                  openEditor({
-                    kind: 'password',
-                    mode: 'edit',
-                    folderId: explorer.newIn(),
-                  })
-                }
-              >
-                <PlusIcon />
-              </Button>
-            </Hint>
-          </div>
-          <ButtonGroup aria-label="Settings">
-            <Hint
-              label={`Search everything (${keyLabel('global.globalSearch')})`}
-            >
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Search everything"
-                onClick={() => globalSearch.setOpen(true)}
-              >
-                <SearchIcon />
-              </Button>
-            </Hint>
-            <ImportExportMenu tree={tree} unlocked={unlocked} />
-            <Hint label={`Keyboard shortcuts (${keyLabel('global.help')})`}>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Keyboard shortcuts"
-                onClick={() => setHelpOpen(true)}
-              >
-                <KeyboardIcon />
-              </Button>
-            </Hint>
-            <ThemeToggle />
-            <ProfileButton />
-          </ButtonGroup>
-        </div>
-      </header>
+            />
+            <NewItemButton
+              label="New password"
+              shortcut="tree.new"
+              disabled={!unlocked}
+              onClick={() =>
+                openEditor({
+                  kind: 'password',
+                  mode: 'edit',
+                  folderId: explorer.newIn(),
+                })
+              }
+            />
+          </>
+        }
+        menu={<ImportExportMenu tree={tree} unlocked={unlocked} />}
+        onSearch={() => globalSearch.setOpen(true)}
+        onHelp={() => setHelpOpen(true)}
+      />
 
       <AssistantBox enabled={!dialogOpen} />
 
@@ -324,83 +265,31 @@ function Home() {
         <LockScreen vault={vault} />
       ) : (
         <>
-          <InputGroup>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchRef}
-              type="search"
-              aria-label="Search passwords"
-              placeholder="Search passwords…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  setQuery('')
-                  e.currentTarget.blur()
-                }
-                // Jump into the tree (first match while searching).
-                if (e.key === 'Enter' || e.key === 'ArrowDown') {
-                  const first =
-                    treeRef.current?.querySelector<HTMLElement>(
-                      '[data-tree-item]',
-                    )
-                  if (first) {
-                    e.preventDefault()
-                    first.focus()
-                  }
-                }
-              }}
-            />
-            {!searching && (
-              <InputGroupAddon align="inline-end">
-                <ShortcutKey id="global.search" className="max-lg:hidden" />
-              </InputGroupAddon>
-            )}
-          </InputGroup>
+          <TreeSearch
+            inputRef={searchRef}
+            treeRef={treeRef}
+            placeholder="Search passwords…"
+            value={query}
+            onChange={setQuery}
+          />
 
           <Separator />
 
           {isEmpty ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <KeyRoundIcon />
-                </EmptyMedia>
-                <EmptyTitle>No passwords yet</EmptyTitle>
-                <EmptyDescription>
-                  Add a login, or create a folder to group them (work,
-                  banking…).
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button
-                  onClick={() =>
-                    openEditor({
-                      kind: 'password',
-                      mode: 'edit',
-                      folderId: null,
-                    })
-                  }
-                >
-                  <PlusIcon data-icon="inline-start" />
-                  Add password
-                </Button>
-              </EmptyContent>
-            </Empty>
+            <EmptyTree
+              icon={<KeyRoundIcon />}
+              title="No passwords yet"
+              description="Logins are encrypted in this browser before they’re saved. Folders group them (work, banks…)."
+              newLabel="New password"
+              onNew={() =>
+                openEditor({ kind: 'password', mode: 'edit', folderId: null })
+              }
+              onNewFolder={() => openEditor({ kind: 'folder', parentId: null })}
+            />
           ) : noMatches ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <SearchXIcon />
-                </EmptyMedia>
-                <EmptyTitle>No matches</EmptyTitle>
-                <EmptyDescription>
-                  Nothing matches “{query.trim()}”.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <NoMatches onClear={() => setQuery('')}>
+              Nothing matches “{query.trim()}”.
+            </NoMatches>
           ) : (
             <>
               {/* Phones show the grid instead, but search results as a tree. */}
@@ -469,6 +358,3 @@ function Home() {
 }
 
 const noop = () => {}
-
-/** Header buttons that show only their icon below `lg` (phones, folds, upright tablets). */
-const ICON_ON_PHONES = 'max-lg:w-8 max-lg:p-0!'

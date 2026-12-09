@@ -388,6 +388,27 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
+/** Names what went, and says so when notes went to the bin (folders don't). */
+function deletedToast(
+  state: Extract<EditorState, { kind: 'delete-note' | 'delete-folder' }>,
+) {
+  if (state.kind === 'delete-note') {
+    return {
+      title: `Moved “${noteLabel(state.note)}” to the bin`,
+      description: 'Restore it from ⋮ → Bin within a day.',
+      type: 'success',
+    }
+  }
+  const notes = state.node.noteCount
+  return {
+    title: `Deleted “${state.node.folder.name}”`,
+    description: notes
+      ? `${plural(notes, 'note')} went to the bin (⋮ → Bin) for a day.`
+      : undefined,
+    type: 'success',
+  }
+}
+
 function DeleteConfirm({
   state,
   onDone,
@@ -406,11 +427,7 @@ function DeleteConfirm({
         queryClient.invalidateQueries(notesTreeQueryOptions),
         queryClient.invalidateQueries(notesBinQueryOptions),
       ])
-      toast.add({
-        title: 'Moved to the bin',
-        description: 'Restore it from the ⋮ menu within a day.',
-        type: 'success',
-      })
+      toast.add(deletedToast(state))
       onDone()
     },
     onError: (error) =>

@@ -104,6 +104,27 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
+/** Names what went, and says so when links went to the bin (folders don't). */
+function deletedToast(
+  state: Extract<EditorState, { kind: 'delete-link' | 'delete-folder' }>,
+) {
+  if (state.kind === 'delete-link') {
+    return {
+      title: `Moved “${state.link.title}” to the bin`,
+      description: 'Restore it from ⋮ → Bin within a day.',
+      type: 'success',
+    }
+  }
+  const links = state.node.linkCount
+  return {
+    title: `Deleted “${state.node.folder.name}”`,
+    description: links
+      ? `${plural(links, 'link')} went to the bin (⋮ → Bin) for a day.`
+      : undefined,
+    type: 'success',
+  }
+}
+
 function DeleteConfirm({
   state,
   onDone,
@@ -122,11 +143,7 @@ function DeleteConfirm({
         queryClient.invalidateQueries(bookmarksTreeQueryOptions),
         queryClient.invalidateQueries(bookmarksBinQueryOptions),
       ])
-      toast.add({
-        title: 'Moved to the bin',
-        description: 'Restore it from the ⋮ menu within a day.',
-        type: 'success',
-      })
+      toast.add(deletedToast(state))
       onDone()
     },
     onError: (error) =>

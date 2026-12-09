@@ -408,4 +408,3 @@ function FinancesPage() {
 }
 
 type FinancesTab = 'month' | 'recurring' | 'budgets' | 'savings'
-

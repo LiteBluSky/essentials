@@ -5,15 +5,10 @@ import {
   CalendarIcon,
   CircleCheckBigIcon,
   CircleIcon,
-  FolderPlusIcon,
   FolderTreeIcon,
-  KeyboardIcon,
   ListChecksIcon,
   ListIcon,
   PartyPopperIcon,
-  PlusIcon,
-  SearchIcon,
-  SearchXIcon,
   XIcon,
 } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
@@ -30,26 +25,23 @@ import { TreeDndProvider } from '@/components/tasks/tree-dnd'
 import { UpNext } from '@/components/tasks/up-next'
 import { TaskExplorer } from '@/components/tasks/task-explorer'
 import { AppFooter } from '@/components/app-footer'
-import { AppNav } from '@/components/app-nav'
+import {
+  AppHeader,
+  NewFolderButton,
+  NewItemButton,
+} from '@/components/app-header'
+import { EmptyTree, NoMatches, TreeSearch } from '@/components/tree-page'
 import { AssistantBox } from '@/components/assistant-box'
 import { GlobalSearch } from '@/components/global-search'
-import { ProfileButton } from '@/components/profile-switcher'
-import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '@/components/ui/input-group'
 import { Separator } from '@/components/ui/separator'
 import { useCompleteTask } from '@/hooks/tasks/use-complete-task'
 import { useCutTask } from '@/hooks/tasks/use-cut-task'
@@ -293,72 +285,37 @@ function Home() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-4 px-4 py-8">
-      {/* On phones the actions spread across (the apps are at the bottom). */}
-      <header className="flex items-center justify-between gap-4 max-lg:flex-col max-lg:items-stretch">
-        <AppNav />
-        <div className="flex justify-between gap-2">
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              aria-label="New folder"
-              className={ICON_ON_PHONES}
+      <AppHeader
+        actions={
+          <>
+            <NewFolderButton
               onClick={() =>
                 openEditor({ kind: 'folder', parentId: explorer.newIn() })
               }
+            />
+            <NewItemButton
+              label="New task"
+              shortcut="tree.new"
+              onClick={() => newTask(explorer.newIn())}
+            />
+          </>
+        }
+        tools={
+          <Hint label={`Calendar (${keyLabel('tasks.calendar')})`}>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Calendar"
+              onClick={() => setCalendarOpen(true)}
             >
-              <FolderPlusIcon data-icon="inline-start" />
-              <span className="max-lg:hidden">Folder</span>
-              <ShortcutKey id="global.newFolder" className="max-lg:hidden" />
+              <CalendarDaysIcon />
             </Button>
-            <Hint label={`New task (${keyLabel('tree.new')})`}>
-              <Button
-                aria-label="New task"
-                size="icon"
-                onClick={() => newTask(explorer.newIn())}
-              >
-                <PlusIcon />
-              </Button>
-            </Hint>
-          </div>
-          <ButtonGroup aria-label="Settings">
-            <Hint
-              label={`Search everything (${keyLabel('global.globalSearch')})`}
-            >
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Search everything"
-                onClick={() => globalSearch.setOpen(true)}
-              >
-                <SearchIcon />
-              </Button>
-            </Hint>
-            <Hint label={`Calendar (${keyLabel('tasks.calendar')})`}>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Calendar"
-                onClick={() => setCalendarOpen(true)}
-              >
-                <CalendarDaysIcon />
-              </Button>
-            </Hint>
-            <ImportExportMenu tree={tree} />
-            <Hint label={`Keyboard shortcuts (${keyLabel('global.help')})`}>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Keyboard shortcuts"
-                onClick={() => setHelpOpen(true)}
-              >
-                <KeyboardIcon />
-              </Button>
-            </Hint>
-            <ThemeToggle />
-            <ProfileButton />
-          </ButtonGroup>
-        </div>
-      </header>
+          </Hint>
+        }
+        menu={<ImportExportMenu tree={tree} />}
+        onSearch={() => globalSearch.setOpen(true)}
+        onHelp={() => setHelpOpen(true)}
+      />
 
       <AssistantBox enabled={!dialogOpen} />
 
@@ -381,41 +338,14 @@ function Home() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <InputGroup className="min-w-48 flex-1">
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            ref={searchRef}
-            type="search"
-            aria-label="Search tasks"
-            placeholder="Search tasks…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                setQuery('')
-                e.currentTarget.blur()
-              }
-              // Jump into the tree (first match while searching).
-              if (e.key === 'Enter' || e.key === 'ArrowDown') {
-                const first =
-                  treeRef.current?.querySelector<HTMLElement>(
-                    '[data-tree-item]',
-                  )
-                if (first) {
-                  e.preventDefault()
-                  first.focus()
-                }
-              }
-            }}
-          />
-          {!searching && (
-            <InputGroupAddon align="inline-end">
-              <ShortcutKey id="global.search" className="max-lg:hidden" />
-            </InputGroupAddon>
-          )}
-        </InputGroup>
+        <TreeSearch
+          className="min-w-48 flex-1"
+          inputRef={searchRef}
+          treeRef={treeRef}
+          placeholder="Search tasks…"
+          value={query}
+          onChange={setQuery}
+        />
         {day && (
           <Button
             variant="secondary"
@@ -474,37 +404,25 @@ function Home() {
       <Separator />
 
       {isEmpty ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <ListChecksIcon />
-            </EmptyMedia>
-            <EmptyTitle>No tasks yet</EmptyTitle>
-            <EmptyDescription>
-              Press <ShortcutKey id="tree.new" /> to add one.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <Button onClick={() => newTask()}>
-              <PlusIcon data-icon="inline-start" />
-              New task
-            </Button>
-          </EmptyContent>
-        </Empty>
+        <EmptyTree
+          icon={<ListChecksIcon />}
+          title="No tasks yet"
+          description="Things to do, with a due date and a reminder if you like. Folders group them."
+          newLabel="New task"
+          onNew={() => newTask()}
+          onNewFolder={() => openEditor({ kind: 'folder', parentId: null })}
+        />
       ) : filtering && noneShown ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <SearchXIcon />
-            </EmptyMedia>
-            <EmptyTitle>No matches</EmptyTitle>
-            <EmptyDescription>
-              Nothing {view.status === 'done' ? 'completed' : 'open'}
-              {day && ` dated ${format(parseISO(day), 'd MMM yyyy')}`}
-              {searching && ` matches “${query.trim()}”`}.
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <NoMatches
+          onClear={() => {
+            setQuery('')
+            setDay(null)
+          }}
+        >
+          Nothing {view.status === 'done' ? 'completed' : 'open'}
+          {day && ` dated ${format(parseISO(day), 'd MMM yyyy')}`}
+          {searching && ` matches “${query.trim()}”`}.
+        </NoMatches>
       ) : noneShown ? (
         view.status === 'done' ? (
           <Empty>
@@ -630,6 +548,3 @@ function ViewButton({
 }
 
 const noop = () => {}
-
-/** Header buttons that show only their icon below `lg` (phones, folds, upright tablets). */
-const ICON_ON_PHONES = 'max-lg:w-8 max-lg:p-0!'
