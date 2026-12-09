@@ -62,7 +62,12 @@ export function BookmarkExplorer({
             <FolderTile
               key={child.folder.id}
               folder={child.folder}
-              detail={countLabel(child.linkCount, 'link', 'links')}
+              detail={countLabel(
+                child.linkCount,
+                'link',
+                'links',
+                child.folders.length,
+              )}
               menu={
                 <FolderMenuItems node={child} onEdit={onEdit} onExpand={noop} />
               }

@@ -48,7 +48,7 @@ import { FolderForm } from './folder-form'
 import { TaskAge, TaskCheck } from './task-tree'
 import { TaskForm } from './task-form'
 import { shortcutKey } from '@/lib/shortcuts'
-import { ShortcutKey } from '@/components/shortcut-key'
+import { EditPrompt, ShortcutKey } from '@/components/shortcut-key'
 
 // `state` is kept around after closing (only `open` flips) so the dialog
 // content doesn't blank out during its exit animation.
@@ -225,7 +225,7 @@ function TaskView({
         </p>
       ) : (
         <p className="text-muted-foreground">
-          No description. Press <ShortcutKey id="viewer.edit" /> to add one.
+          No description. <EditPrompt to="add one" />
         </p>
       )}
 

@@ -170,7 +170,7 @@ function TaskCard({
       <Card
         size="sm"
         data-undated={undated || undefined}
-        className="relative h-44 gap-2 transition-colors hover:bg-accent/50 has-[[data-tree-item]:focus-visible]:ring-2 has-[[data-tree-item]:focus-visible]:ring-ring data-undated:border data-undated:border-dashed data-undated:border-foreground/30 data-undated:ring-0"
+        className="relative h-44 gap-2 transition-colors hover:bg-accent/50 active:bg-accent/50 max-sm:h-auto max-sm:min-h-24 has-[[data-tree-item]:focus-visible]:ring-2 has-[[data-tree-item]:focus-visible]:ring-ring data-undated:border data-undated:border-dashed data-undated:border-foreground/30 data-undated:ring-0"
       >
         <CardHeader className="flex items-center gap-1">
           <span className="relative z-10 -ml-2 flex">
@@ -216,7 +216,7 @@ function TaskCard({
           </Button>
 
           {task.description && (
-            <CardDescription className="line-clamp-3 break-words whitespace-pre-line">
+            <CardDescription className="line-clamp-3 break-words max-sm:line-clamp-2 whitespace-pre-line">
               {plainReferences(task.description)}
             </CardDescription>
           )}
@@ -709,7 +709,7 @@ function RowMenu({
             variant="ghost"
             size="icon-sm"
             aria-label={label}
-            className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
+            className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
           />
         }
       >

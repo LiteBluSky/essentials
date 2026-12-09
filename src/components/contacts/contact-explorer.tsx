@@ -64,7 +64,12 @@ export function ContactExplorer({
             <FolderTile
               key={child.folder.id}
               folder={child.folder}
-              detail={countLabel(child.contactCount, 'contact', 'contacts')}
+              detail={countLabel(
+                child.contactCount,
+                'contact',
+                'contacts',
+                child.folders.length,
+              )}
               menu={
                 <FolderMenuItems node={child} onEdit={onEdit} onExpand={noop} />
               }

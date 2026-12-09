@@ -67,7 +67,7 @@ import { Markdown } from './markdown'
 import { NoteForm } from './note-form'
 import { downloadMarkdown, downloadPdf } from './note-download'
 import { usePrintNote } from './note-print'
-import { ShortcutKey } from '@/components/shortcut-key'
+import { EditPrompt, ShortcutKey } from '@/components/shortcut-key'
 
 // `state` is kept around after closing (only `open` flips) so the dialog
 // content doesn't blank out during its exit animation.
@@ -328,8 +328,7 @@ function NoteView({
           </Markdown>
         ) : (
           <p className="text-muted-foreground">
-            Nothing written yet. Press <ShortcutKey id="viewer.edit" /> to
-            start.
+            Nothing written yet. <EditPrompt to="start" />
           </p>
         )}
       </div>

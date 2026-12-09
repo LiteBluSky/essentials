@@ -570,7 +570,7 @@ function ConversationRow({
         size="icon-sm"
         aria-label={`${pinned ? 'Unpin' : 'Pin'} “${conversation.title}”`}
         aria-pressed={pinned}
-        className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
+        className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
         onClick={onPin}
       >
         {pinned ? <PinOffIcon /> : <PinIcon />}
@@ -579,7 +579,7 @@ function ConversationRow({
         variant="ghost"
         size="icon-sm"
         aria-label={`Delete “${conversation.title}”`}
-        className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100"
+        className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
         onClick={onDelete}
       >
         <Trash2Icon />

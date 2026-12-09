@@ -493,7 +493,7 @@ function RowMenu({
             variant="ghost"
             size="icon-sm"
             aria-label={label}
-            className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
+            className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
           />
         }
       >

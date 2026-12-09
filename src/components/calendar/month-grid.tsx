@@ -140,7 +140,7 @@ function DayCell({ day, modifiers, className, children, ...props }: DayProps) {
       onPointerDown={(e) => onDayPointerDown(iso, e)}
       onContextMenu={(e) => onDayContextMenu(iso, e)}
     >
-      <div className="flex h-full min-h-20 flex-col gap-0.5 pb-1">
+      <div className="flex h-full min-h-20 max-lg:min-h-14 flex-col gap-0.5 pb-1">
         <div className="flex px-1 pt-1">{children}</div>
         {lanes.map((slot, lane) =>
           slot && slot !== 'covered' ? (

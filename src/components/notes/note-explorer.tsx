@@ -57,7 +57,12 @@ export function NoteExplorer({
             <FolderTile
               key={child.folder.id}
               folder={child.folder}
-              detail={countLabel(child.noteCount, 'note', 'notes')}
+              detail={countLabel(
+                child.noteCount,
+                'note',
+                'notes',
+                child.folders.length,
+              )}
               menu={
                 <FolderMenuItems node={child} onEdit={onEdit} onExpand={noop} />
               }

@@ -650,7 +650,10 @@ export function ChatComposer({
           onRemove={attachments.remove}
           disabled={busy}
         />
-        <InputGroupAddon align="block-end" className="p-2">
+        <InputGroupAddon
+          align="block-end"
+          className="p-2 max-lg:[&_button]:size-9"
+        >
           {!text && !dictation.listening && voice.state === 'idle' && (
             <ShortcutKey id="global.assistant" className="max-lg:hidden" />
           )}

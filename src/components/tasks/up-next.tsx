@@ -77,7 +77,9 @@ function QuickList({
                 onEdit({ kind: 'task', mode: 'view', taskId: task.id })
               }
             >
-              {numbered && i < UP_NEXT_KEYS && <Kbd>{i + 1}</Kbd>}
+              {numbered && i < UP_NEXT_KEYS && (
+                <Kbd className="max-lg:hidden">{i + 1}</Kbd>
+              )}
               <TaskTitle task={task} />
               <TaskAge task={task} className="ml-auto" />
             </Button>

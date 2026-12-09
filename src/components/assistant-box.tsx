@@ -510,7 +510,10 @@ function AssistantField({ enabled }: { enabled: boolean }) {
           disabled={pending}
         />
         {/* The same bottom row as Chat's box. */}
-        <InputGroupAddon align="block-end" className="p-2">
+        <InputGroupAddon
+          align="block-end"
+          className="p-2 max-lg:[&_button]:size-9"
+        >
           {!text &&
             !pending &&
             !dictation.listening &&

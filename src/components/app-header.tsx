@@ -6,7 +6,7 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-import { AppNav } from '@/components/app-nav'
+import { AppNav, useCurrentApp } from '@/components/app-nav'
 import { Hint } from '@/components/hint'
 import { ProfileButton } from '@/components/profile-switcher'
 import { ShortcutKey } from '@/components/shortcut-key'
@@ -27,7 +27,9 @@ export const ICON_ON_PHONES = 'max-lg:w-8 max-lg:p-0!'
  * global search, any app tools (`tools`), the app's ⋮ `menu`, shortcuts
  * help, theme and profile — as one `ButtonGroup`. On phones it stacks:
  * the actions and the tools spread edge to edge, and `children` (a row of
- * its own, like Calendar's month) goes under them.
+ * its own, like Calendar's month) goes under them. Phones also get the
+ * app's name as a large title under the buttons, like a phone app's
+ * (`title={false}` where the page has its own, e.g. Calendar's month).
  */
 export function AppHeader({
   actions,
@@ -36,6 +38,7 @@ export function AppHeader({
   menu,
   onSearch,
   onHelp,
+  title = true,
   children,
 }: {
   /** The app's own buttons, at the left of the action row. */
@@ -48,15 +51,24 @@ export function AppHeader({
   menu: ReactNode
   onSearch: () => void
   onHelp: () => void
+  /** The app's name as a title on phones (false: the page has its own). */
+  title?: boolean
   /** A row of its own: between the navbar and the actions on desktop, last on phones. */
   children?: ReactNode
 }) {
+  const app = useCurrentApp()
   const searchKey = useShortcutLabel('global.globalSearch')
   const helpKey = useShortcutLabel('global.help')
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 max-lg:flex-col max-lg:items-stretch">
+    // On phones every button is finger-sized (h-9, at least as wide).
+    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 max-lg:flex-col max-lg:items-stretch max-lg:[&_[data-slot=button]]:h-9 max-lg:[&_[data-slot=button]]:min-w-9">
       <AppNav />
+      {title && app && (
+        <h1 className="order-1 text-2xl font-semibold tracking-tight lg:hidden">
+          {app.name}
+        </h1>
+      )}
       {children && (
         <div className="flex items-center gap-3 max-lg:order-last max-lg:justify-between">
           {children}
@@ -79,11 +91,13 @@ export function AppHeader({
             </Hint>
             {tools}
             {menu}
+            {/* Keys are a desktop thing: not on phones. */}
             <Hint label={`Keyboard shortcuts (${helpKey})`}>
               <Button
                 variant="outline"
                 size="icon"
                 aria-label="Keyboard shortcuts"
+                className="max-lg:hidden"
                 onClick={onHelp}
               >
                 <KeyboardIcon />

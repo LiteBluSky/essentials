@@ -63,7 +63,12 @@ export function TaskExplorer({
                 <FolderTile
                   key={child.folder.id}
                   folder={child.folder}
-                  detail={countLabel(child.taskCount, 'task', 'tasks')}
+                  detail={countLabel(
+                    child.taskCount,
+                    'task',
+                    'tasks',
+                    child.folders.length,
+                  )}
                   menu={
                     <FolderMenuItems
                       node={child}

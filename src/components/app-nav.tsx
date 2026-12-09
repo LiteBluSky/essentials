@@ -14,9 +14,10 @@ import { APPS } from '@/lib/apps'
 import { MicLockHint } from '@/components/dictate-button'
 import { pressMic, tapMic, useMicAvailable, useMicPress } from '@/lib/mic'
 
-function useCurrentApp() {
+/** The app on screen (its `APPS` entry), from the URL. */
+export function useCurrentApp() {
   const pathname = useLocation({ select: (l) => l.pathname })
-  return APPS.find((app) => pathname.startsWith(app.path))?.path ?? null
+  return APPS.find((app) => pathname.startsWith(app.path)) ?? null
 }
 
 // Switches between the bundled apps (also Alt+H / Alt+L, and `f`): in the
@@ -24,7 +25,7 @@ function useCurrentApp() {
 // name in a tooltip on hover (and as the accessible name). On phones the
 // header has none: the apps are `PhoneNav`, at the bottom of the screen.
 export function AppNav() {
-  const current = useCurrentApp()
+  const current = useCurrentApp()?.path ?? null
 
   return (
     <TooltipProvider>
@@ -71,7 +72,7 @@ const RIGHT = APPS.slice(LEFT.length)
  * there when a mic is (Jarvis on and the browser can listen).
  */
 export function PhoneNav() {
-  const current = useCurrentApp()
+  const current = useCurrentApp()?.path ?? null
   const mic = useMicAvailable()
   const hold = useMicPress()
   const noMic = () => toast.add({ title: 'No microphone here', type: 'error' })
@@ -131,18 +132,20 @@ function PhoneNavSide({
       {apps.map(({ path, name, icon: Icon }) => {
         const active = path === current
         return (
-          <Hint key={path} label={name} side="top">
-            <Button
-              variant={active ? 'secondary' : 'ghost'}
-              size="icon"
-              nativeButton={false}
-              aria-label={name}
-              aria-current={active ? 'page' : undefined}
-              render={<Link to={path} />}
-            >
-              <Icon />
-            </Button>
-          </Hint>
+          // Phones only, so no hint (there's no hover): the name is its
+          // label. A finger-sized target, a size smaller on narrow phones.
+          <Button
+            key={path}
+            variant={active ? 'secondary' : 'ghost'}
+            size="icon"
+            className="size-9 active:bg-muted max-[22rem]:size-8"
+            nativeButton={false}
+            aria-label={name}
+            aria-current={active ? 'page' : undefined}
+            render={<Link to={path} />}
+          >
+            <Icon />
+          </Button>
         )
       })}
     </div>

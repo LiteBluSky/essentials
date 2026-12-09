@@ -66,7 +66,7 @@ export function CalendarKeysHint({
   actionKey: string
 }) {
   return (
-    <p className="flex flex-wrap items-center gap-1 border-t px-3 py-2 text-xs text-muted-foreground">
+    <p className="flex flex-wrap items-center gap-1 border-t px-3 py-2 text-xs text-muted-foreground max-lg:hidden">
       <ShortcutKey id="days.prevDay" />
       <ShortcutKey id="days.nextDay" /> day · <ShortcutKey id="days.nextWeek" />
       <ShortcutKey id="days.prevWeek" /> week ·{' '}
@@ -221,12 +221,12 @@ function CalendarBody({
         <Button variant="outline" onClick={() => onShowDay(date)}>
           <ListFilterIcon data-icon="inline-start" />
           Show {format(date, 'd MMM')}
-          <Kbd>Enter</Kbd>
+          <Kbd className="max-lg:hidden">Enter</Kbd>
         </Button>
         <Button onClick={() => onNewTask(date)}>
           <PlusIcon data-icon="inline-start" />
           New task due {format(date, 'd MMM')}
-          <ShortcutKey id="days.newTask" />
+          <ShortcutKey id="days.newTask" className="max-lg:hidden" />
         </Button>
       </DialogFooter>
     </div>

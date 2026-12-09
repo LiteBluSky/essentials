@@ -61,7 +61,7 @@ import { ContactForm } from './contact-form'
 import type { EditorState, OpenEditor } from './editor'
 import { FolderForm } from './folder-form'
 import { shortcutKey } from '@/lib/shortcuts'
-import { ShortcutKey } from '@/components/shortcut-key'
+import { EditPrompt, ShortcutKey } from '@/components/shortcut-key'
 import { Hint } from '@/components/hint'
 
 // `state` is kept around after closing (only `open` flips) so the dialog
@@ -322,8 +322,7 @@ function ContactView({
         </div>
       ) : (
         <p className="text-muted-foreground">
-          No phone, email or address yet. Press <ShortcutKey id="viewer.edit" />{' '}
-          to add them.
+          No phone, email or address yet. <EditPrompt to="add them" />
         </p>
       )}
 

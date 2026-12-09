@@ -26,3 +26,18 @@ export function ShortcutKey({
     </KbdGroup>
   )
 }
+
+/**
+ * "Press e to …" on desktop, "Tap Edit to …" on phones (no keys there):
+ * for the details dialogs' empty parts.
+ */
+export function EditPrompt({ to }: { to: string }) {
+  return (
+    <>
+      <span className="max-lg:hidden">
+        Press <ShortcutKey id="viewer.edit" /> to {to}.
+      </span>
+      <span className="lg:hidden">Tap Edit to {to}.</span>
+    </>
+  )
+}

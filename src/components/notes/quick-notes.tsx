@@ -70,7 +70,7 @@ function QuickList({
                 onEdit({ kind: 'note', mode: 'view', noteId: note.id })
               }
             >
-              <Kbd>{firstKey + i}</Kbd>
+              <Kbd className="max-lg:hidden">{firstKey + i}</Kbd>
               <FileTextIcon />
               <span className="truncate">{noteLabel(note)}</span>
             </Button>

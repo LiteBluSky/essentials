@@ -64,7 +64,12 @@ export function PasswordExplorer({
             <FolderTile
               key={child.folder.id}
               folder={child.folder}
-              detail={countLabel(child.passwordCount, 'password', 'passwords')}
+              detail={countLabel(
+                child.passwordCount,
+                'password',
+                'passwords',
+                child.folders.length,
+              )}
               menu={
                 <FolderMenuItems node={child} onEdit={onEdit} onExpand={noop} />
               }

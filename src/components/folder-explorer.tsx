@@ -120,8 +120,9 @@ export function ExplorerGrid({ children }: { children: React.ReactNode }) {
 
 // A tile: a button the size of its grid cell, its content stacked and
 // centred, long names wrapping onto a second line.
+// A press shows (`active:`): there's no hover on a phone.
 const TILE =
-  'h-full w-full flex-col items-center justify-start gap-1.5 px-2 py-3 text-center whitespace-normal'
+  'h-full w-full flex-col items-center justify-start gap-1.5 px-2 py-3 text-center whitespace-normal active:bg-muted'
 
 /** A folder: its icon in its colour (the tile tinted with it), name and how
  * much is in it; a tap opens it, a long press / right click its menu. */
@@ -245,8 +246,14 @@ export function ExplorerEmpty({
   )
 }
 
-/** "3 notes", "1 note", "Empty". */
-export function countLabel(count: number, one: string, many: string) {
-  if (count === 0) return 'Empty'
-  return `${count} ${count === 1 ? one : many}`
+/** "3 notes", "1 note"; with no items "2 folders", else "Empty". */
+export function countLabel(
+  count: number,
+  one: string,
+  many: string,
+  folders = 0,
+) {
+  if (count > 0) return `${count} ${count === 1 ? one : many}`
+  if (folders > 0) return `${folders} ${folders === 1 ? 'folder' : 'folders'}`
+  return 'Empty'
 }

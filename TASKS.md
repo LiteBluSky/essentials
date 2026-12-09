@@ -753,9 +753,9 @@ big targets, sheets, no key hints. Every app built from the same parts.
       hint (desktop), "Needs a …" messages, "Edit entry"
 - [x] Phones: dialogs as bottom sheets, safe areas (`viewport-fit=cover`),
       status bar follows the theme, no tap flash, press feedback
-- [ ] Phones: bigger touch targets (header, bottom bar, Jarvis field,
+- [x] Phones: bigger touch targets (header, bottom bar, Jarvis field,
       rows), the app's name as a title, no key hints or keyboard button
-- [ ] Phones: row ⋮ buttons visible on touch (they were invisible but
+- [x] Phones: row ⋮ buttons visible on touch (they were invisible but
       tappable), compact task cards, a calendar that fits, Chat's list
       switches at `lg` like everything else
 - [ ] Verify in a real browser, PC and phone

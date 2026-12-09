@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { MenuShortcut } from '@/components/menu-shortcut'
 import {
   DownloadIcon,
   EllipsisVerticalIcon,
@@ -21,10 +22,8 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { ShortcutKey } from '@/components/shortcut-key'
 import { toast } from '@/components/ui/toast'
 import { useInstallApp } from '@/hooks/use-install-app'
 import { APP_NAME } from '@/lib/config'
@@ -144,9 +143,7 @@ export function ImportExportMenu({
             <DropdownMenuItem disabled={!unlocked} onClick={lockVault}>
               <LockIcon />
               Lock
-              <DropdownMenuShortcut>
-                <ShortcutKey id="passwords.lock" />
-              </DropdownMenuShortcut>
+              <MenuShortcut id="passwords.lock" />
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={!unlocked}

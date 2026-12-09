@@ -47,7 +47,7 @@ export function FavoritesList({
               nativeButton={false}
               render={<a href={link.url} target="_blank" rel="noreferrer" />}
             >
-              <Kbd>{i + 1}</Kbd>
+              <Kbd className="max-lg:hidden">{i + 1}</Kbd>
               <GlobeIcon />
               <span className="truncate">{link.title}</span>
               <span className="truncate text-muted-foreground">

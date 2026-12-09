@@ -31,10 +31,8 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { ShortcutKey } from '@/components/shortcut-key'
 import type { Password } from '@/db/schema'
 import { siteLabel } from '@/lib/passwords/tree'
 import type { FolderNode, Tree } from '@/lib/passwords/tree'
@@ -425,9 +423,7 @@ export function PasswordMenuItems({
         <DropdownMenuItem onClick={() => copyPassword(password)}>
           <CopyIcon />
           Copy password
-          <DropdownMenuShortcut>
-            <ShortcutKey id="passwords.copyPassword" />
-          </DropdownMenuShortcut>
+          <MenuShortcut id="passwords.copyPassword" />
         </DropdownMenuItem>
         {password.username && (
           <DropdownMenuItem onClick={() => copyUsername(password)}>
@@ -498,7 +494,7 @@ function RowMenu({
             variant="ghost"
             size="icon-sm"
             aria-label={label}
-            className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100"
+            className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-popup-open:opacity-100 pointer-coarse:opacity-100"
           />
         }
       >

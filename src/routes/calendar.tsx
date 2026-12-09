@@ -781,6 +781,7 @@ function CalendarPage() {
         }
         onSearch={() => setSearchOpen(true)}
         onHelp={() => setHelpOpen(true)}
+        title={false}
       >
         <MonthSwitcher
           label={hydrated ? format(month, 'MMMM yyyy') : ''}
