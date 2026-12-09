@@ -372,7 +372,11 @@ function DeleteConfirm({
         : deleteFolder({ data: { id: state.node.folder.id } }),
     onSuccess: async () => {
       await queryClient.invalidateQueries(contactsTreeQueryOptions)
-      toast.add({ title: 'Deleted', type: 'success' })
+      const name =
+        state.kind === 'delete-contact'
+          ? state.contact.name
+          : state.node.folder.name
+      toast.add({ title: `Deleted “${name}”`, type: 'success' })
       onDone()
     },
     onError: (error) =>

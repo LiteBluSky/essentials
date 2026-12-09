@@ -1,18 +1,10 @@
 import { useForm } from '@tanstack/react-form'
+import { DeleteConfirm } from '@/components/delete-confirm'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Trash2Icon } from 'lucide-react'
 import { useState } from 'react'
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { AlertDialog, AlertDialogContent } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -34,7 +26,6 @@ import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { FinanceEntry } from '@/db/schema'
-import { useConfirmKey } from '@/hooks/use-confirm-key'
 import { UNCATEGORIZED, categoriesFor } from '@/lib/finances/categories'
 import type { CategoryKey, EntryKind } from '@/lib/finances/categories'
 import { centsToInput, parseAmount } from '@/lib/finances/money'
@@ -47,7 +38,6 @@ import {
   updateFinanceEntry,
 } from '@/server/finances.functions'
 import { CategorySelect, CurrencySelect, DayPicker } from './pickers'
-import { ShortcutKey } from '@/components/shortcut-key'
 
 /** Edit (or delete) one entry. */
 export function EntryDialog({
@@ -330,7 +320,10 @@ function DeleteEntryDialog({
       await queryClient.invalidateQueries(financesQueryOptions)
       onOpenChange(false)
       onDeleted()
-      toast.add({ title: 'Deleted', type: 'success' })
+      toast.add({
+        title: entry.title ? `Deleted “${entry.title}”` : 'Entry deleted',
+        type: 'success',
+      })
     },
     onError: (error) =>
       toast.add({
@@ -351,44 +344,5 @@ function DeleteEntryDialog({
         )}
       </AlertDialogContent>
     </AlertDialog>
-  )
-}
-
-/** "Delete …?" (`d` confirms, so `d` `d` deletes). */
-export function DeleteConfirm({
-  label,
-  pending,
-  onConfirm,
-  description,
-}: {
-  label: string
-  pending: boolean
-  onConfirm: () => void
-  /** Said before "This can't be undone." */
-  description?: string
-}) {
-  useConfirmKey(onConfirm)
-  return (
-    <>
-      <AlertDialogHeader>
-        <AlertDialogTitle>
-          Delete {label ? `“${label}”` : 'this'}?
-        </AlertDialogTitle>
-        <AlertDialogDescription>
-          {description ? `${description} ` : ''}This can’t be undone.
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
-        <AlertDialogAction
-          variant="destructive"
-          disabled={pending}
-          onClick={onConfirm}
-        >
-          Delete
-          <ShortcutKey id="global.confirm" />
-        </AlertDialogAction>
-      </AlertDialogFooter>
-    </>
   )
 }

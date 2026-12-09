@@ -1,19 +1,11 @@
 import { useForm, useStore } from '@tanstack/react-form'
+import { DeleteConfirm } from '@/components/delete-confirm'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { Trash2Icon } from 'lucide-react'
 import { useState } from 'react'
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { AlertDialog, AlertDialogContent } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -34,7 +26,6 @@ import { toast } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { CalendarEvent } from '@/db/schema'
 import { useAutosave } from '@/hooks/use-autosave'
-import { useConfirmKey } from '@/hooks/use-confirm-key'
 import {
   CALENDAR_COLORS,
   COLOR_KEYS,
@@ -53,7 +44,6 @@ import {
   updateEvent,
 } from '@/server/calendar.functions'
 import { shortcutKey } from '@/lib/shortcuts'
-import { ShortcutKey } from '@/components/shortcut-key'
 import { Hint } from '@/components/hint'
 import { AutosaveStatus } from '@/components/autosave-status'
 
@@ -348,7 +338,10 @@ export function DeleteStripDialog({
       await queryClient.invalidateQueries({ queryKey: ['calendar'] })
       onOpenChange(false)
       onDeleted?.()
-      toast.add({ title: 'Deleted', type: 'success' })
+      toast.add({
+        title: event?.title ? `Deleted “${event.title}”` : 'Strip deleted',
+        type: 'success',
+      })
     },
     onError: (error) =>
       toast.add({
@@ -369,38 +362,5 @@ export function DeleteStripDialog({
         )}
       </AlertDialogContent>
     </AlertDialog>
-  )
-}
-
-function DeleteConfirm({
-  label,
-  pending,
-  onConfirm,
-}: {
-  label: string
-  pending: boolean
-  onConfirm: () => void
-}) {
-  useConfirmKey(onConfirm)
-  return (
-    <>
-      <AlertDialogHeader>
-        <AlertDialogTitle>
-          Delete {label ? `“${label}”` : 'this'}?
-        </AlertDialogTitle>
-        <AlertDialogDescription>This can’t be undone.</AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
-        <AlertDialogAction
-          variant="destructive"
-          disabled={pending}
-          onClick={onConfirm}
-        >
-          Delete
-          <ShortcutKey id="global.confirm" />
-        </AlertDialogAction>
-      </AlertDialogFooter>
-    </>
   )
 }

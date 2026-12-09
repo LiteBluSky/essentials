@@ -424,7 +424,11 @@ function DeleteConfirm({
         : deleteFolder({ data: { id: state.node.folder.id } }),
     onSuccess: async () => {
       await queryClient.invalidateQueries(passwordsTreeQueryOptions)
-      toast.add({ title: 'Deleted', type: 'success' })
+      const name =
+        state.kind === 'delete-password'
+          ? state.password.name
+          : state.node.folder.name
+      toast.add({ title: `Deleted “${name}”`, type: 'success' })
       onDone()
     },
     onError: (error) =>
@@ -442,7 +446,7 @@ function DeleteConfirm({
   let description: string
   if (state.kind === 'delete-password') {
     title = `Delete “${state.password.name}”?`
-    description = 'The saved password is gone for good. This can’t be undone.'
+    description = 'This can’t be undone.'
   } else {
     const subfolders = countFolders(state.node)
     const passwords = state.node.passwordCount

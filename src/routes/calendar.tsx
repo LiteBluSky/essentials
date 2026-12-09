@@ -5,16 +5,11 @@ import {
 } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { addMonths, format, startOfMonth } from 'date-fns'
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  KeyboardIcon,
-  LayersIcon,
-  SearchIcon,
-} from 'lucide-react'
+import { LayersIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { AppNav } from '@/components/app-nav'
+import { AppHeader } from '@/components/app-header'
+import { MonthSwitcher } from '@/components/month-switcher'
 import { AssistantBox } from '@/components/assistant-box'
 import { CalendarMenu } from '@/components/calendar/calendar-menu'
 import {
@@ -32,11 +27,8 @@ import { StripsDialog } from '@/components/calendar/strips-dialog'
 import { CalendarTaskDialog } from '@/components/calendar/task-dialog'
 import type { EditorState as TaskEditorState } from '@/components/tasks/editor'
 import { GlobalSearch } from '@/components/global-search'
-import { ProfileButton } from '@/components/profile-switcher'
-import { ThemeToggle } from '@/components/theme-toggle'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { ButtonGroup } from '@/components/ui/button-group'
 import { useStripEdit } from '@/hooks/calendar/use-strip-edit'
 import { useHydrated } from '@/hooks/use-hydrated'
 import { byStart, isoDay, orderedRange, parseDay } from '@/lib/calendar/layout'
@@ -762,44 +754,10 @@ function CalendarPage() {
     : null
 
   return (
-    <main className="flex h-dvh w-full flex-col gap-3 px-4 pt-8 pb-3 sm:pb-4">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 max-lg:flex-col max-lg:items-stretch">
-        <AppNav />
-        <div className="flex items-center gap-3 max-lg:order-last max-lg:justify-between">
-          <ButtonGroup aria-label="Month">
-            <Hint label={`Previous month (${keyLabel('calendar.prevMonth')})`}>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Previous month"
-                onClick={() => setMonth((m) => addMonths(m, -1))}
-              >
-                <ChevronLeftIcon />
-              </Button>
-            </Hint>
-            <Button
-              variant="outline"
-              onClick={() => goToDay(isoDay(new Date()))}
-            >
-              Today
-            </Button>
-            <Hint label={`Next month (${keyLabel('calendar.nextMonth')})`}>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Next month"
-                onClick={() => setMonth((m) => addMonths(m, 1))}
-              >
-                <ChevronRightIcon />
-              </Button>
-            </Hint>
-          </ButtonGroup>
-          <h1 className="text-lg font-medium">
-            {hydrated ? format(month, 'MMMM yyyy') : ''}
-          </h1>
-        </div>
-        <div className="flex justify-end gap-2">
-          {hasOthers && (
+    <main className="flex h-dvh w-full flex-col gap-4 px-4 pt-8 pb-4">
+      <AppHeader
+        extra={
+          hasOthers && (
             <Hint
               label={`${showOthers ? 'Showing every profile' : 'Showing this profile only'} (${keyLabel('calendar.profiles')})`}
             >
@@ -813,39 +771,30 @@ function CalendarPage() {
                 <LayersIcon />
               </Button>
             </Hint>
-          )}
-          <ButtonGroup aria-label="Settings">
-            <Hint
-              label={`Search everything (${keyLabel('global.globalSearch')})`}
-            >
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Search everything"
-                onClick={() => setSearchOpen(true)}
-              >
-                <SearchIcon />
-              </Button>
-            </Hint>
-            <CalendarMenu
-              settingsOpen={settingsOpen}
-              onSettingsOpenChange={setSettingsOpen}
-            />
-            <Hint label={`Keyboard shortcuts (${keyLabel('global.help')})`}>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Keyboard shortcuts"
-                onClick={() => setHelpOpen(true)}
-              >
-                <KeyboardIcon />
-              </Button>
-            </Hint>
-            <ThemeToggle />
-            <ProfileButton />
-          </ButtonGroup>
-        </div>
-      </header>
+          )
+        }
+        menu={
+          <CalendarMenu
+            settingsOpen={settingsOpen}
+            onSettingsOpenChange={setSettingsOpen}
+          />
+        }
+        onSearch={() => setSearchOpen(true)}
+        onHelp={() => setHelpOpen(true)}
+      >
+        <MonthSwitcher
+          label={hydrated ? format(month, 'MMMM yyyy') : ''}
+          onPrev={() => setMonth((m) => addMonths(m, -1))}
+          onNext={() => setMonth((m) => addMonths(m, 1))}
+          onToday={() => goToDay(isoDay(new Date()))}
+          todayLabel="Today"
+          keys={{
+            prev: 'calendar.prevMonth',
+            next: 'calendar.nextMonth',
+            today: 'calendar.today',
+          }}
+        />
+      </AppHeader>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* Touch: the first day is tapped; the next tap makes the strip. */}

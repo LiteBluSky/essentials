@@ -28,7 +28,7 @@ export function NotesBin({
     ])
   const onError = (error: Error) =>
     toast.add({
-      title: 'Something went wrong',
+      title: "Couldn't update the bin",
       description: error.message,
       type: 'error',
     })

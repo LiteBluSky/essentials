@@ -1,6 +1,10 @@
 import type { ReactElement, ReactNode } from 'react'
 
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip'
 
 /**
  * A shadcn tooltip on one element (instead of a native `title`): the

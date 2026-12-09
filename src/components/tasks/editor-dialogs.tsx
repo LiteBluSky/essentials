@@ -302,7 +302,9 @@ function DeleteConfirm({
         : deleteFolder({ data: { id: state.node.folder.id } }),
     onSuccess: async () => {
       await queryClient.invalidateQueries(tasksTreeQueryOptions)
-      toast.add({ title: 'Deleted', type: 'success' })
+      const name =
+        state.kind === 'delete-task' ? state.task.title : state.node.folder.name
+      toast.add({ title: `Deleted “${name}”`, type: 'success' })
       onDone()
     },
     onError: (error) =>
@@ -320,7 +322,7 @@ function DeleteConfirm({
   let description: string
   if (state.kind === 'delete-task') {
     title = `Delete “${state.task.title}”?`
-    description = 'The task will be removed permanently.'
+    description = 'This can’t be undone.'
   } else {
     const subfolders = countFolders(state.node)
     const tasks = state.node.taskCount
@@ -332,7 +334,7 @@ function DeleteConfirm({
             tasks && plural(tasks, 'task'),
           ]
             .filter(Boolean)
-            .join(' and ')} inside it.`
+            .join(' and ')} inside it. This can’t be undone.`
         : 'The folder is empty.'
   }
 

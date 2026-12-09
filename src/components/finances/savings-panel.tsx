@@ -59,7 +59,7 @@ import {
   moveSavingMoney,
   updateSaving,
 } from '@/server/finances.functions'
-import { DeleteConfirm } from './entry-dialog'
+import { DeleteConfirm } from '@/components/delete-confirm'
 import { CurrencySelect } from './pickers'
 import { Hint } from '@/components/hint'
 

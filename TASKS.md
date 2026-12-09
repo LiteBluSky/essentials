@@ -738,12 +738,13 @@ big targets, sheets, no key hints. Every app built from the same parts.
 
 - [x] One shared header (`AppHeader`, `NewFolderButton`, `NewItemButton`,
       `HeaderButton` in `components/app-header.tsx`) for the tree apps
-- [ ] Finances, Calendar and Chat on `AppHeader` too (Finances gets the
-      profile button; same gaps and padding everywhere)
+- [x] Finances, Calendar and Chat on `AppHeader` too (Finances gets the
+      profile button; same gaps and padding everywhere; one `MonthSwitcher`
+      for Calendar and Finances; Chat's list switches at `lg`)
 - [x] One tree search box (`TreeSearch`) and the same empty / no-matches
       states in every tree app (`EmptyTree`, `NoMatches` with Clear search;
       `components/tree-page.tsx`)
-- [ ] Delete wording alike everywhere: toasts name the item (`Deleted
+- [x] Delete wording alike everywhere: toasts name the item (`Deleted
       “X”`; the bin line only when something went to the bin), confirms
       say "This can’t be undone." where there's no bin
 - [ ] Row menus alike: same groups and icons, an Open in Bookmarks, key

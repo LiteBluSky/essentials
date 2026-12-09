@@ -8,12 +8,10 @@ import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router'
 import { format, isToday } from 'date-fns'
 import {
   ChevronDownIcon,
-  KeyboardIcon,
   MessageSquarePlusIcon,
   MessagesSquareIcon,
   PinIcon,
   PinOffIcon,
-  SearchIcon,
   SettingsIcon,
   Trash2Icon,
 } from 'lucide-react'
@@ -21,7 +19,7 @@ import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 
 import { AppFooter } from '@/components/app-footer'
-import { AppNav } from '@/components/app-nav'
+import { AppHeader, HeaderButton } from '@/components/app-header'
 import { ChatMenu } from '@/components/chat/chat-menu'
 import { ShortcutsDialog } from '@/components/chat/shortcuts-dialog'
 import { ChatComposer, ChatThread } from '@/components/chat/chat-thread'
@@ -29,8 +27,6 @@ import { lastConversation, rememberConversation } from '@/lib/chat'
 import type { Attachment } from '@/lib/attachments'
 import { cancelChat, chatDraftKey, sendChat, useJarvis } from '@/stores/jarvis'
 import { GlobalSearch } from '@/components/global-search'
-import { ProfileButton } from '@/components/profile-switcher'
-import { ThemeToggle } from '@/components/theme-toggle'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,7 +38,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { ButtonGroup } from '@/components/ui/button-group'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -71,15 +66,14 @@ import {
   setConversationPinned,
 } from '@/server/chat.functions'
 import { ASSISTANT_NAME } from '@/lib/assistant'
+import { Spinner } from '@/components/ui/spinner'
 import {
   focusChatComposer,
   isNewChatKey,
   isShortcut,
   shortcutKey,
-  useShortcutLabels,
 } from '@/lib/shortcuts'
 import { ShortcutKey } from '@/components/shortcut-key'
-import { Hint } from '@/components/hint'
 
 // The Chat app: talk to the assistant about anything stored in the other
 // apps. `?c=<id>` is the open conversation (none = a new one). Coming back
@@ -122,7 +116,6 @@ function isTyping(target: EventTarget | null) {
 }
 
 function ChatPage() {
-  const keyLabel = useShortcutLabels()
   const queryClient = useQueryClient()
   const navigate = useNavigate({ from: '/chat' })
   const { c: conversationId } = Route.useSearch()
@@ -214,11 +207,15 @@ function ChatPage() {
   const remove = useMutation({
     mutationFn: (id: number) => deleteConversation({ data: { id } }),
     onSuccess: async (_, id) => {
+      const title = conversations.find((c) => c.id === id)?.title
       await queryClient.invalidateQueries(chatConversationsQueryOptions)
       queryClient.removeQueries(chatMessagesQueryOptions(id))
       if (id === conversationId) openConversation()
       setToDelete(null)
-      toast.add({ title: 'Conversation deleted', type: 'success' })
+      toast.add({
+        title: title ? `Deleted “${title}”` : 'Deleted',
+        type: 'success',
+      })
     },
     onError: (error) =>
       toast.add({
@@ -359,53 +356,27 @@ function ChatPage() {
   const empty = !shown.length && !pending
 
   return (
-    <main className="mx-auto flex h-dvh w-full max-w-5xl flex-col gap-4 px-4 pt-8 pb-4 sm:pb-8">
-      <header className="flex items-center justify-between gap-4 max-lg:flex-col max-lg:items-stretch">
-        <AppNav />
-        <div className="flex justify-between gap-2">
-          <Button
-            aria-label="New chat"
-            // Just the icon on phones, like the other apps' New buttons.
-            className="max-lg:w-8 max-lg:p-0!"
+    <main className="mx-auto flex h-dvh w-full max-w-5xl flex-col gap-4 px-4 pt-8 pb-4 lg:pb-8">
+      <AppHeader
+        actions={
+          <HeaderButton
+            variant="default"
+            icon={<MessageSquarePlusIcon data-icon="inline-start" />}
+            label="New chat"
+            shortcut="chat.new"
             onClick={() => openConversation()}
             disabled={!enabled || conversationId === undefined}
-          >
-            <MessageSquarePlusIcon data-icon="inline-start" />
-            <span className="max-lg:hidden">New chat</span>
-            <ShortcutKey id="chat.new" className="max-lg:hidden" />
-          </Button>
-          <ButtonGroup aria-label="Settings">
-            <Hint
-              label={`Search everything (${keyLabel('global.globalSearch')})`}
-            >
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Search everything"
-                onClick={() => setSearchOpen(true)}
-              >
-                <SearchIcon />
-              </Button>
-            </Hint>
-            <ChatMenu
-              settingsOpen={settingsOpen}
-              onSettingsOpenChange={setSettingsOpen}
-            />
-            <Hint label={`Keyboard shortcuts (${keyLabel('global.help')})`}>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Keyboard shortcuts"
-                onClick={() => setHelpOpen(true)}
-              >
-                <KeyboardIcon />
-              </Button>
-            </Hint>
-            <ThemeToggle />
-            <ProfileButton />
-          </ButtonGroup>
-        </div>
-      </header>
+          />
+        }
+        menu={
+          <ChatMenu
+            settingsOpen={settingsOpen}
+            onSettingsOpenChange={setSettingsOpen}
+          />
+        }
+        onSearch={() => setSearchOpen(true)}
+        onHelp={() => setHelpOpen(true)}
+      />
 
       {!enabled ? (
         <Empty>
@@ -415,7 +386,7 @@ function ChatPage() {
             </EmptyMedia>
             <EmptyTitle>Add an API key to chat</EmptyTitle>
             <EmptyDescription>
-              The chat answers from your bookmarks, notes and tasks using an
+              {ASSISTANT_NAME} answers from everything you keep here using an
               LLM: an OpenRouter or Anthropic key, set in Settings.
             </EmptyDescription>
           </EmptyHeader>
@@ -431,7 +402,7 @@ function ChatPage() {
           {conversations.length > 0 && (
             <nav
               aria-label="Conversations"
-              className="hidden w-56 shrink-0 flex-col gap-0.5 overflow-y-auto md:flex"
+              className="hidden w-56 shrink-0 flex-col gap-0.5 overflow-y-auto lg:flex"
             >
               {conversations.map((conversation) => (
                 <ConversationRow
@@ -448,7 +419,7 @@ function ChatPage() {
 
           <section className="flex min-w-0 flex-1 flex-col gap-3">
             {conversations.length > 0 && (
-              <div className="flex gap-2 md:hidden">
+              <div className="flex gap-2 lg:hidden">
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={
@@ -516,8 +487,8 @@ function ChatPage() {
                     </EmptyTitle>
                     <EmptyDescription>
                       {ASSISTANT_NAME} looks through your bookmarks, notes,
-                      tasks and contacts, and can add, change and delete them
-                      too.
+                      tasks, contacts, calendar and finances, and can add,
+                      change and delete things too.
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
@@ -632,10 +603,10 @@ function DeleteConfirm({
   return (
     <>
       <AlertDialogHeader>
-        <AlertDialogTitle>Delete this conversation?</AlertDialogTitle>
+        <AlertDialogTitle>Delete “{conversation.title}”?</AlertDialogTitle>
         <AlertDialogDescription>
-          “{conversation.title}” and its messages are deleted. Tasks and notes
-          it created stay.
+          The conversation and its messages are deleted. What it created or
+          changed stays. This can’t be undone.
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
@@ -645,8 +616,9 @@ function DeleteConfirm({
           disabled={pending}
           onClick={onDelete}
         >
+          {pending && <Spinner data-icon="inline-start" />}
           Delete
-          <ShortcutKey id="global.confirm" />
+          <ShortcutKey id="global.confirm" className="max-lg:hidden" />
         </AlertDialogAction>
       </AlertDialogFooter>
     </>

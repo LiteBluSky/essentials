@@ -4,19 +4,13 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  KeyboardIcon,
-  PlusIcon,
-  SearchIcon,
-  SparklesIcon,
-} from 'lucide-react'
+import { SparklesIcon } from 'lucide-react'
 import { endOfMonth, format } from 'date-fns'
 import { useEffect, useMemo, useState } from 'react'
 
 import { AppFooter } from '@/components/app-footer'
-import { AppNav } from '@/components/app-nav'
+import { AppHeader, HeaderButton, NewItemButton } from '@/components/app-header'
+import { MonthSwitcher } from '@/components/month-switcher'
 import { AssistantBox } from '@/components/assistant-box'
 import { AdviceDialog } from '@/components/finances/advice-dialog'
 import { AmountDialog } from '@/components/finances/amount-dialog'
@@ -32,9 +26,6 @@ import { ShortcutsDialog } from '@/components/finances/shortcuts-dialog'
 import { RecurringPanel } from '@/components/finances/recurring-panel'
 import { SavingsPanel } from '@/components/finances/savings-panel'
 import { GlobalSearch } from '@/components/global-search'
-import { ThemeToggle } from '@/components/theme-toggle'
-import { Button } from '@/components/ui/button'
-import { ButtonGroup } from '@/components/ui/button-group'
 import {
   Empty,
   EmptyDescription,
@@ -54,9 +45,8 @@ import {
   categorizeFinanceEntries,
   financesQueryOptions,
 } from '@/server/finances.functions'
-import { isShortcut, shortcutKey, useShortcutLabels } from '@/lib/shortcuts'
+import { isShortcut, shortcutKey } from '@/lib/shortcuts'
 import { ShortcutKey } from '@/components/shortcut-key'
-import { Hint } from '@/components/hint'
 
 // The Finances app (four tabs: the month, Recurring, Budgets, Savings): type what you spent or got ("12.50 coffee", "+1800
 // payroll") and see the month at a glance: in, out, left, and a circle of
@@ -83,7 +73,6 @@ function isTyping(target: EventTarget | null) {
 }
 
 function FinancesPage() {
-  const keyLabel = useShortcutLabels()
   const queryClient = useQueryClient()
   const { data } = useSuspenseQuery(financesQueryOptions)
   const { data: aiAvailable } = useSuspenseQuery(assistantEnabledQueryOptions)
@@ -198,63 +187,38 @@ function FinancesPage() {
   })
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-6 px-4 py-8">
-      <header className="flex items-center justify-between gap-4 max-lg:flex-col max-lg:items-stretch">
-        <AppNav />
-        <div className="flex justify-between gap-2">
-          <Hint
-            label={`Add an expense or income (${keyLabel('finances.add')})`}
-          >
-            <Button
-              aria-label="Add an expense or income"
-              size="icon"
+    <main className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col gap-4 px-4 py-8">
+      <AppHeader
+        actions={
+          <>
+            <NewItemButton
+              label="Add an expense or income"
+              shortcut="finances.add"
               onClick={() => setAdding('expense')}
-            >
-              <PlusIcon />
-            </Button>
-          </Hint>
-          {aiAvailable && (
-            <Button variant="outline" onClick={() => setAdviceOpen(true)}>
-              <SparklesIcon data-icon="inline-start" />
-              Advice
-              <ShortcutKey id="finances.advice" className="max-lg:hidden" />
-            </Button>
-          )}
-          <ButtonGroup aria-label="Settings">
-            <Hint
-              label={`Search everything (${keyLabel('global.globalSearch')})`}
-            >
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Search everything"
-                onClick={() => setSearchOpen(true)}
-              >
-                <SearchIcon />
-              </Button>
-            </Hint>
-            <FinancesMenu
-              settingsOpen={settingsOpen}
-              onSettingsOpenChange={setSettingsOpen}
-              uncategorized={aiAvailable ? uncategorized.length : 0}
-              onCategorize={() =>
-                categorize.mutate(uncategorized.map((e) => e.id))
-              }
             />
-            <Hint label={`Keyboard shortcuts (${keyLabel('global.help')})`}>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Keyboard shortcuts"
-                onClick={() => setHelpOpen(true)}
-              >
-                <KeyboardIcon />
-              </Button>
-            </Hint>
-            <ThemeToggle />
-          </ButtonGroup>
-        </div>
-      </header>
+            {aiAvailable && (
+              <HeaderButton
+                icon={<SparklesIcon data-icon="inline-start" />}
+                label="Advice"
+                shortcut="finances.advice"
+                onClick={() => setAdviceOpen(true)}
+              />
+            )}
+          </>
+        }
+        menu={
+          <FinancesMenu
+            settingsOpen={settingsOpen}
+            onSettingsOpenChange={setSettingsOpen}
+            uncategorized={aiAvailable ? uncategorized.length : 0}
+            onCategorize={() =>
+              categorize.mutate(uncategorized.map((e) => e.id))
+            }
+          />
+        }
+        onSearch={() => setSearchOpen(true)}
+        onHelp={() => setHelpOpen(true)}
+      />
 
       {data.openMonth && (
         <CloseMonth
@@ -275,7 +239,7 @@ function FinancesPage() {
       <Tabs
         value={tab}
         onValueChange={(value: FinancesTab) => setTab(value)}
-        className="gap-6"
+        className="gap-4"
       >
         <TabsList className="w-full">
           <TabsTrigger value="month">Month</TabsTrigger>
@@ -292,40 +256,21 @@ function FinancesPage() {
             <ShortcutKey id="finances.savings" className="max-lg:hidden" />
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="month" className="flex flex-col gap-6">
+        <TabsContent value="month" className="flex flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="text-lg font-medium">{monthLabel(month)}</h1>
-            <ButtonGroup aria-label="Month">
-              <Hint
-                label={`Previous month (${keyLabel('finances.prevMonth')})`}
-              >
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="Previous month"
-                  onClick={() => setMonth((m) => addMonth(m, -1))}
-                >
-                  <ChevronLeftIcon />
-                </Button>
-              </Hint>
-              <Button
-                variant="outline"
-                disabled={month === data.month}
-                onClick={() => setMonth(data.month)}
-              >
-                This month
-              </Button>
-              <Hint label={`Next month (${keyLabel('finances.nextMonth')})`}>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="Next month"
-                  onClick={() => setMonth((m) => addMonth(m, 1))}
-                >
-                  <ChevronRightIcon />
-                </Button>
-              </Hint>
-            </ButtonGroup>
+            <MonthSwitcher
+              label={monthLabel(month)}
+              onPrev={() => setMonth((m) => addMonth(m, -1))}
+              onNext={() => setMonth((m) => addMonth(m, 1))}
+              onToday={() => setMonth(data.month)}
+              todayLabel="This month"
+              todayDisabled={month === data.month}
+              keys={{
+                prev: 'finances.prevMonth',
+                next: 'finances.nextMonth',
+                today: 'finances.thisMonth',
+              }}
+            />
           </div>
 
           {totals.length === 0 ? (
@@ -399,10 +344,10 @@ function FinancesPage() {
         onOpenChange={setAdviceOpen}
         month={month}
       />
-      <AppFooter />
       <AssistantBox enabled={!dialogOpen} phonesOnly />
       <GlobalSearch open={searchOpen} onOpenChange={setSearchOpen} />
       <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
+      <AppFooter />
     </main>
   )
 }
