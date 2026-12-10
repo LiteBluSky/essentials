@@ -12,6 +12,7 @@ import { ShortcutKey } from '@/components/shortcut-key'
 import { Hint } from '@/components/hint'
 import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
+import { findActive, firstMatch } from '@/lib/grid-find'
 import { useUi } from '@/stores/ui'
 import {
   Empty,
@@ -62,6 +63,20 @@ export function TreeSearch({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
+          // A find in the grid (lib/grid-find.ts): Enter / ↓ / Esc leave the
+          // box onto the first match, keeping the search (q clears it).
+          if (
+            (e.key === 'Escape' ||
+              e.key === 'Enter' ||
+              e.key === 'ArrowDown') &&
+            findActive(value)
+          ) {
+            e.preventDefault()
+            const first = firstMatch(value)
+            if (first) first.focus()
+            else e.currentTarget.blur()
+            return
+          }
           if (e.key === 'Escape') {
             onChange('')
             e.currentTarget.blur()

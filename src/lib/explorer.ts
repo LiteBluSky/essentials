@@ -42,6 +42,14 @@ export function useFolderGrid() {
       grid: grid ? '' : 'lg:hidden',
       outside: grid ? 'hidden' : 'max-lg:hidden',
     },
+    /** The tree's wrapper: searching shows it (filtered), except on
+     * desktop with the grid, where the search is a find in the grid. */
+    treeClass: (searching: boolean) =>
+      searching ? (grid ? 'lg:hidden' : '') : grid ? 'hidden' : 'max-lg:hidden',
+    /** Render the grid? Searching only on desktop with the grid. */
+    showGrid: (searching: boolean) => !searching || grid,
+    gridClass: (searching: boolean) =>
+      searching ? 'max-lg:hidden' : grid ? '' : 'lg:hidden',
   }
 }
 

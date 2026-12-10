@@ -870,3 +870,4 @@ big targets, sheets, no key hints. Every app built from the same parts.
 - [x] Month switcher: ‹ Today › evenly sized on phones
 - [ ] Verify in a real browser: hjkl in menus / selects / tabs (synthetic
       arrows), the grid on desktop, hiding apps in two profiles, recents
+- [x] Grid search as a yazi-style find: n / N through matches, kept until q

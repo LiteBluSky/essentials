@@ -311,6 +311,10 @@ function Home() {
       : !visible.folders.length && !visible.tasks.length
   // Phones: the folders view as a grid, one folder at a time.
   const grid = view.layout === 'folders' && !filtering
+  // Desktop grid: a search (no day filter) finds in the grid instead
+  // (lib/grid-find.ts); phones still filter into the tree.
+  const finding =
+    folderGrid.grid && view.layout === 'folders' && searching && day === null
   const pathOf = (folderId: number | null) =>
     folderPath(tree, folderId).join(' / ')
 
@@ -444,7 +448,7 @@ function Home() {
           onNew={() => newTask()}
           onNewFolder={() => openEditor({ kind: 'folder', parentId: null })}
         />
-      ) : filtering && noneShown ? (
+      ) : filtering && noneShown && !finding ? (
         <NoMatches
           onClear={() => {
             setQuery('')
@@ -486,7 +490,10 @@ function Home() {
           <div
             ref={treeRef}
             data-view={view.status}
-            className={cn(grid && folderGrid.classes.tree)}
+            className={cn(
+              grid && folderGrid.classes.tree,
+              finding && 'lg:hidden',
+            )}
           >
             <TreeDndProvider
               tree={tree}
@@ -520,8 +527,11 @@ function Home() {
               )}
             </TreeDndProvider>
           </div>
-          {grid && (
-            <div className={folderGrid.classes.grid} data-view={view.status}>
+          {(grid || finding) && (
+            <div
+              className={finding ? 'max-lg:hidden' : folderGrid.classes.grid}
+              data-view={view.status}
+            >
               <TreeDndProvider
                 tree={tree}
                 shown={shown}
