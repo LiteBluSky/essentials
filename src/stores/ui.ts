@@ -7,10 +7,14 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 // strips it shows. (Expanded folders,
 // the Tasks view, … have their own localStorage keys already.)
 //
-// Only `calendarScope` outlives a reload (localStorage); the rest is for
-// this visit.
+// Only `calendarScope` and `folderLayout` outlive a reload (localStorage);
+// the rest is for this visit.
 
 export type CalendarScope = 'all' | 'this'
+
+/** The folder apps on desktop: one folder at a time as a grid of tiles
+ * (the default, like phones), or the whole tree. Phones always grid. */
+export type FolderLayout = 'grid' | 'tree'
 
 type SetStateAction<T> = T | ((prev: T) => T)
 
@@ -24,10 +28,12 @@ type UiState = {
   calendarMonth: string | null
   /** The Calendar: every profile's strips and tasks, or this profile's. */
   calendarScope: CalendarScope
+  folderLayout: FolderLayout
   setQuery: (app: string, query: string) => void
   setExplorerFolder: (app: string, folder: number | null) => void
   setCalendarMonth: (month: string) => void
   setCalendarScope: (scope: CalendarScope) => void
+  setFolderLayout: (layout: FolderLayout) => void
 }
 
 export const useUi = create<UiState>()(
@@ -37,6 +43,7 @@ export const useUi = create<UiState>()(
       explorerFolders: {},
       calendarMonth: null,
       calendarScope: 'all',
+      folderLayout: 'grid',
       setQuery: (app, query) =>
         set((s) => ({ queries: { ...s.queries, [app]: query } })),
       setExplorerFolder: (app, folder) =>
@@ -47,13 +54,17 @@ export const useUi = create<UiState>()(
         ),
       setCalendarMonth: (calendarMonth) => set({ calendarMonth }),
       setCalendarScope: (calendarScope) => set({ calendarScope }),
+      setFolderLayout: (folderLayout) => set({ folderLayout }),
     }),
     {
       name: 'ui',
       storage: createJSONStorage(() => localStorage),
       // Read once hydrated (AppShell in __root.tsx).
       skipHydration: true,
-      partialize: (s) => ({ calendarScope: s.calendarScope }),
+      partialize: (s) => ({
+        calendarScope: s.calendarScope,
+        folderLayout: s.folderLayout,
+      }),
     },
   ),
 )

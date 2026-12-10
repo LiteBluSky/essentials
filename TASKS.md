@@ -827,3 +827,46 @@ big targets, sheets, no key hints. Every app built from the same parts.
       `update_folder` sets / removes one, `create_folder` takes one when
       asked (with Undo); the prompt says so
 - [ ] Verify with a real provider: "make my Work folder blue", then Undo
+- [x] Due dates no longer made up: the prompts list the next 14 days
+      (`dayTable` / `datePrompt` in `llm.server.ts`) instead of leaving
+      the weekday maths to the model, and `create_task` / `update_item`
+      return the stored due (in words) for the model to check and quote
+- [ ] Verify with a real provider: "remind me Friday at 3", "on the
+      20th", "next Tuesday", and a request with no day (stays undated)
+
+## 39. Tasks ↔ Calendar, and a nicer Tasks (Dec 2026)
+
+- [x] Calendar: drag an open task's strip to another day (keeps its time,
+      re-arms the reminder; `setTaskDue`, `useSetDue`, toast with Undo)
+- [x] Calendar: tick a task off from its strip's ○; task strips wear
+      Tasks' colours (due today / overdue); right click / hold: Open,
+      Complete, Due ›
+- [x] "Due ›" submenu on every task (Today, Tomorrow, This weekend, Next
+      week, No due date; `duePresets`, `DueSubmenu`)
+- [x] "Show in Calendar" from a dated task's details and Tasks' calendar
+      dialog (`/calendar?day=&task=` focuses it)
+- [x] Ticking off: the box pops, the row stays struck through a moment and
+      fades out (`LEAVING`, `LEAVE_MS`); toasts name the task
+- [x] Quick due chips in the task form
+- [x] Up next: today's progress ("2 of 5 done" + bar), done ones listed
+      after
+- [x] List view grouped by day (No due date, Overdue, Today, Tomorrow,
+      weekdays, Later; done: by day completed), cards kept; hjkl
+      cross between the groups
+- [ ] Verify in a real browser and on a phone: dragging task strips,
+      the ○ tick, the fade-out, the groups' keys
+
+## 40. Coherence, vim keys, per-profile apps (Dec 2026)
+
+- [x] Every delete button red (`variant="destructive"`)
+- [x] hjkl / gg / G everywhere (`components/vim-keys.tsx`, `nav.*`):
+      menus, selects, tabs, toggles, button rows, the folder grid, quick
+      lists, Finances' lists, the bin, dialogs scroll; `-` up a folder;
+      hjkl in Finances' day picker
+- [x] Hide apps per profile (Settings → Apps, `profile_settings`)
+- [x] The folder grid is the default on desktop too (Grid / Tree toggle)
+- [x] Global search lists recently opened things first
+- [x] The footer (profile + version) stays put when switching apps
+- [x] Month switcher: ‹ Today › evenly sized on phones
+- [ ] Verify in a real browser: hjkl in menus / selects / tabs (synthetic
+      arrows), the grid on desktop, hiding apps in two profiles, recents

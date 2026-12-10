@@ -56,11 +56,11 @@ export function PendingList({
       <h2 className="text-sm font-medium text-muted-foreground">
         To accept ({pending.length})
       </h2>
-      <ItemGroup className="gap-2">
+      <ItemGroup data-nav="list" className="gap-2">
         {pending.map((p) => {
           const busy = act.isPending && act.variables.id === p.id
           return (
-            <Item key={p.id} variant="outline" size="sm">
+            <Item key={p.id} data-nav-row variant="outline" size="sm">
               <ItemContent className="min-w-0">
                 <ItemTitle className="max-w-full truncate">
                   {p.title || category(p.category).label}
@@ -93,6 +93,7 @@ export function PendingList({
                   Skip
                 </Button>
                 <Button
+                  data-nav-item
                   size="sm"
                   disabled={busy}
                   onClick={() => act.mutate({ id: p.id, accept: true })}

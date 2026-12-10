@@ -270,7 +270,7 @@ function EntryForm({
         <DialogFooter className="flex-row items-center justify-between sm:justify-between">
           <Button
             type="button"
-            variant="outline"
+            variant="destructive"
             onClick={() => setConfirmDelete(true)}
           >
             <Trash2Icon data-icon="inline-start" />

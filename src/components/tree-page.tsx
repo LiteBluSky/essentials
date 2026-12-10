@@ -1,8 +1,18 @@
-import { FolderPlusIcon, PlusIcon, SearchIcon, SearchXIcon } from 'lucide-react'
+import {
+  FolderPlusIcon,
+  FolderTreeIcon,
+  LayoutGridIcon,
+  PlusIcon,
+  SearchIcon,
+  SearchXIcon,
+} from 'lucide-react'
 import type { ReactNode, RefObject } from 'react'
 
 import { ShortcutKey } from '@/components/shortcut-key'
+import { Hint } from '@/components/hint'
 import { Button } from '@/components/ui/button'
+import { ButtonGroup } from '@/components/ui/button-group'
+import { useUi } from '@/stores/ui'
 import {
   Empty,
   EmptyContent,
@@ -149,5 +159,38 @@ export function NoMatches({
         </EmptyContent>
       )}
     </Empty>
+  )
+}
+
+/** Desktop: one folder at a time as a grid of tiles (the default) or the
+ * whole tree. Not on phones (always the grid). Kept in this browser. */
+export function FolderLayoutToggle() {
+  const layout = useUi((s) => s.folderLayout)
+  const setLayout = useUi((s) => s.setFolderLayout)
+  return (
+    <ButtonGroup aria-label="Folder view" className="max-lg:hidden">
+      <Hint label="Grid: one folder at a time">
+        <Button
+          variant={layout === 'grid' ? 'secondary' : 'outline'}
+          size="icon"
+          aria-label="Grid"
+          aria-pressed={layout === 'grid'}
+          onClick={() => setLayout('grid')}
+        >
+          <LayoutGridIcon />
+        </Button>
+      </Hint>
+      <Hint label="Tree: every folder">
+        <Button
+          variant={layout === 'tree' ? 'secondary' : 'outline'}
+          size="icon"
+          aria-label="Tree"
+          aria-pressed={layout === 'tree'}
+          onClick={() => setLayout('tree')}
+        >
+          <FolderTreeIcon />
+        </Button>
+      </Hint>
+    </ButtonGroup>
   )
 }

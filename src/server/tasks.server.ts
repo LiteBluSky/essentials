@@ -4,6 +4,7 @@ import { db } from '@/db'
 import { taskFolders as folders, tasks } from '@/db/schema'
 import type {
   CompleteInput,
+  DueInput,
   ExportFolder,
   ExportTask,
   FolderInput,
@@ -200,6 +201,14 @@ export async function editTask(id: number, input: TaskInput) {
 
 export async function removeTask(id: number) {
   await db.delete(tasks).where(eq(tasks.id, id))
+}
+
+/** A new due date (null = none): the reminder fires again for it. */
+export async function setDue({ id, dueAt }: DueInput) {
+  await db
+    .update(tasks)
+    .set({ dueAt, remindedAt: null })
+    .where(eq(tasks.id, id))
 }
 
 export async function setCompleted({ id, done }: CompleteInput) {

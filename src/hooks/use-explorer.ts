@@ -1,7 +1,7 @@
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useEffect, useMemo } from 'react'
 
-import { folderPath, isPhone } from '@/lib/explorer'
+import { folderPath, usesGrid } from '@/lib/explorer'
 import type { ExplorerHistoryState } from '@/lib/explorer'
 import { useUi } from '@/stores/ui'
 
@@ -67,8 +67,8 @@ export function useExplorer<T extends FolderRow>(
     open,
     up,
     reveal: (id: number) => {
-      if (isPhone()) open(id)
+      if (usesGrid()) open(id)
     },
-    newIn: () => (isPhone() ? current : null),
+    newIn: () => (usesGrid() ? current : null),
   }
 }

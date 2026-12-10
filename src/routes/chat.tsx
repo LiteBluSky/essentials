@@ -464,7 +464,7 @@ function ChatPage() {
                 )}
                 {current && (
                   <Button
-                    variant="outline"
+                    variant="destructive"
                     size="icon"
                     aria-label="Delete this conversation"
                     onClick={() => setToDelete(current)}
@@ -576,7 +576,7 @@ function ConversationRow({
         {pinned ? <PinOffIcon /> : <PinIcon />}
       </Button>
       <Button
-        variant="ghost"
+        variant="destructive"
         size="icon-sm"
         aria-label={`Delete “${conversation.title}”`}
         className="opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"

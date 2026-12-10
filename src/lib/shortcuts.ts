@@ -18,6 +18,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 
 export type ShortcutScope =
   | 'global'
+  | 'nav'
   | 'tree'
   | 'bookmarks'
   | 'tasks'
@@ -54,14 +55,24 @@ export const SHORTCUT_DEFS = {
   'global.appSwitcher': def('global', 'f', 'Switch app'),
   'global.profile': def('global', 'p', 'Switch profile'),
   'global.theme': def('global', 'T', 'Next theme'),
-  'global.assistant': def('global', 's', 'Ask the assistant'),
-  'global.hideAssistant': def('global', 'S', 'Hide the assistant panel'),
+  'global.assistant': def('global', 'Ctrl+`', 'Open / close the assistant'),
   'global.newChat': def('global', 'Ctrl+O', 'New chat'),
   'global.prevApp': def('global', 'Alt+h', 'Previous app'),
   'global.nextApp': def('global', 'Alt+l', 'Next app'),
   'global.help': def('global', '?', 'Keyboard shortcuts'),
   'global.confirm': def('global', 'd', 'Confirm a delete'),
   'global.undo': def('global', 'u', 'Undo from a notification'),
+
+  // Everywhere else: menus, select lists, tabs, toggles, button rows, the
+  // folder grid, the quick lists, Finances' lists and dialogs
+  // (components/vim-keys.tsx: sent on as the arrows / Home / End).
+  'nav.down': def('nav', 'j', 'Down / next'),
+  'nav.up': def('nav', 'k', 'Up / previous'),
+  'nav.left': def('nav', 'h', 'Left / previous'),
+  'nav.right': def('nav', 'l', 'Right / next'),
+  'nav.first': def('nav', 'g', 'First / top', true),
+  'nav.last': def('nav', 'G', 'Last / bottom'),
+  'nav.parent': def('nav', '-', 'Up to the parent folder (the grid)'),
 
   // The folder trees (Bookmarks, Notes, Tasks, Contacts).
   'tree.down': def('tree', 'j', 'Next row'),
@@ -294,6 +305,8 @@ export function comboOf(e: KeyLike): string | null {
   if (NOT_KEYS.has(e.key)) return null
   const mod = e.ctrlKey || e.metaKey
   let key = e.key
+  // The key left of 1 (` on US layouts; º, ^ or a dead key on others).
+  if (mod && e.code === 'Backquote') key = '`'
   if (mod || e.altKey) {
     // Alt changes the character on some layouts: go by the physical key.
     const code = /^(?:Key|Digit)([A-Z0-9])$/.exec(e.code)

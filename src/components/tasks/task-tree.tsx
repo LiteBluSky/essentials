@@ -1,6 +1,8 @@
+import { format } from 'date-fns'
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  CalendarClockIcon,
   CalendarOffIcon,
   ChevronDownIcon,
   ChevronRightIcon,
@@ -39,13 +41,25 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useState } from 'react'
 import type { Task } from '@/db/schema'
 import { useHydrated } from '@/hooks/use-hydrated'
+import { useSetDue } from '@/hooks/tasks/use-set-due'
 import { plainReferences } from '@/lib/references'
-import { ageLabel, dueLabel, taskTone } from '@/lib/tasks/tree'
-import type { FolderNode, TaskTone, Tree } from '@/lib/tasks/tree'
+import {
+  ageLabel,
+  dueLabel,
+  duePresets,
+  dueOn,
+  groupTasks,
+  taskTone,
+} from '@/lib/tasks/tree'
+import type { FolderNode, TaskStatus, TaskTone, Tree } from '@/lib/tasks/tree'
 import { folderIconClass } from '@/lib/folder-colors'
 import { cn } from '@/lib/utils'
 import type { OpenEditor } from './editor'
@@ -63,6 +77,16 @@ const DROP_ROW = cn(
   'data-[drop=before]:before:-top-px data-[drop=before]:before:opacity-100',
   'data-[drop=after]:before:-bottom-px data-[drop=after]:before:opacity-100',
   'data-[drop=inside]:bg-accent data-dragging:opacity-50',
+)
+
+// A task ticked off in the open view (or reopened in the done view) stays a
+// moment, struck through, then fades out before it leaves the list (
+// page keeps it that long: its `leaving` set). The list's wrapper says which
+// view it is (`data-view`).
+export const LEAVING = cn(
+  'transition-opacity duration-500',
+  'in-data-[view=open]:data-done:opacity-0 in-data-[view=open]:data-done:delay-700',
+  'in-data-[view=done]:not-data-done:opacity-0 in-data-[view=done]:not-data-done:delay-700',
 )
 
 // Red after 3 days, yellow after 1, green once done.
@@ -106,41 +130,80 @@ export function TaskTree({ tree, ...props }: TreeProps & { tree: Tree }) {
   )
 }
 
-/** Every task without folders (the `v` toggle's "List"): a grid of cards
- * of one size, each with its folder path, title and description (both cut
- * short with an ellipsis when too long). */
+/** Every task without folders (the `v` toggle's "List"): grids of cards
+ * of one size under a heading per day (`groupTasks`: No due date, Overdue,
+ * Today…; done: the day completed), each card with its folder path,
+ * title and description (both cut short with an ellipsis when too long).
+ * Days are the browser's, so one ungrouped grid until hydrated. */
 export function TaskList({
   tasks,
+  status,
   pathOf,
   cutId,
   ...actions
 }: TaskActions & {
   tasks: Array<Task>
+  /** Group by day for this view; none = one grid as given (a folder's
+   * tasks on a phone). */
+  status?: TaskStatus
   pathOf: (folderId: number | null) => string
   cutId: number | null
 }) {
+  const hydrated = useHydrated()
+  const groups =
+    hydrated && status
+      ? groupTasks(tasks, status)
+      : [{ key: 'all', label: '', tasks }]
   return (
-    <ul
-      role="tree"
-      data-grid
-      className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3"
-    >
-      {tasks.map((task) => (
-        <TaskCard
-          key={task.id}
-          task={task}
-          path={pathOf(task.folderId)}
-          isCut={cutId === task.id}
-          {...actions}
-        />
+    <div role="tree" className="flex flex-col gap-6">
+      {groups.map((group) => (
+        <section
+          key={group.key}
+          aria-labelledby={group.label ? `tasks-${group.key}` : undefined}
+          className="flex flex-col gap-2"
+        >
+          {group.label && (
+            <h2
+              id={`tasks-${group.key}`}
+              className={cn(
+                'flex items-baseline gap-2 px-1 text-sm font-medium',
+                group.key === 'overdue'
+                  ? 'text-destructive'
+                  : group.key === 'today'
+                    ? 'text-foreground'
+                    : 'text-muted-foreground',
+              )}
+            >
+              {group.label}
+              <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                {group.tasks.length}
+              </span>
+            </h2>
+          )}
+          <ul
+            role="group"
+            data-grid
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3"
+          >
+            {group.tasks.map((task) => (
+              <TaskCard
+                key={task.id}
+                task={task}
+                path={pathOf(task.folderId)}
+                isCut={cutId === task.id}
+                {...actions}
+              />
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   )
 }
 
 /** A task in the list's grid. Every card is the same size: the title (2
  * lines) and the description (3 lines) end in an ellipsis when longer. The
- * title is the card's focusable item (the tree keys) and stretches over the
+ * title is the card's focusable item (the tree keys) and stretches over 
  * whole card, so a click anywhere opens it; the box and the menu sit above. */
 function TaskCard({
   task,
@@ -163,7 +226,8 @@ function TaskCard({
           role="treeitem"
           data-tree-row
           data-cut={isCut || undefined}
-          className="group/row data-cut:opacity-50"
+          data-done={done || undefined}
+          className={cn('group/row data-cut:opacity-50', LEAVING)}
         />
       }
     >
@@ -483,9 +547,11 @@ function TaskRow({
           data-drop={dropZone}
           data-dragging={isDragging || undefined}
           data-cut={isCut || undefined}
+          data-done={task.completedAt !== null || undefined}
           className={cn(
             'group/row flex items-center gap-1 data-cut:opacity-50',
             DROP_ROW,
+            LEAVING,
           )}
           style={
             {
@@ -531,16 +597,26 @@ export function TaskCheck({
 }) {
   const done = task.completedAt !== null
   const tone = useTone(task)
+  // Ticking it off pops the box (not on load: only after a click).
+  const [pop, setPop] = useState(false)
   return (
     // Same footprint as a folder row's chevron, so rows line up.
     <span className="flex w-8 shrink-0 justify-center">
       <Checkbox
         checked={done}
-        onCheckedChange={() => onComplete(task.id)}
+        data-pop={pop || undefined}
+        onAnimationEnd={() => setPop(false)}
+        onCheckedChange={(checked) => {
+          setPop(checked)
+          onComplete(task.id)
+        }}
         aria-label={
           done ? `Reopen “${task.title}”` : `Complete “${task.title}”`
         }
-        className={CHECK_TONE[tone]}
+        className={cn(
+          'transition-colors motion-safe:data-pop:animate-[task-pop_320ms_ease-out]',
+          CHECK_TONE[tone],
+        )}
       />
     </span>
   )
@@ -654,6 +730,7 @@ export function TaskMenuItems({
           {done ? 'Reopen' : 'Complete'}
           <MenuShortcut id="tasks.complete" />
         </DropdownMenuItem>
+        {!done && <DueSubmenu task={task} />}
       </DropdownMenuGroup>
       {canShift && <ShiftItems shift={shift} />}
       <DropdownMenuSeparator />
@@ -668,6 +745,51 @@ export function TaskMenuItems({
         </DropdownMenuItem>
       </DropdownMenuGroup>
     </>
+  )
+}
+
+/** "Due ›": move an open task to a quick day (`duePresets`, keeping its
+ * time) or take its due date away. In every task menu, and the Calendar's
+ * task strips. */
+export function DueSubmenu({
+  task,
+}: {
+  task: Pick<Task, 'id' | 'title' | 'dueAt'>
+}) {
+  const setDue = useSetDue()
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <CalendarClockIcon />
+        Due
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        <DropdownMenuGroup>
+          {duePresets().map((preset) => (
+            <DropdownMenuItem
+              key={preset.key}
+              onClick={() => setDue(task, dueOn(preset.day, task.dueAt))}
+            >
+              {preset.label}
+              <span className="ml-auto pl-4 text-xs text-muted-foreground">
+                {format(preset.day, 'EEE d')}
+              </span>
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
+        {task.dueAt && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuItem onClick={() => setDue(task, null)}>
+                <CalendarOffIcon />
+                No due date
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </>
+        )}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   )
 }
 

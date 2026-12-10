@@ -138,3 +138,13 @@ export function folderIconClass(key: string | null | undefined) {
 export function folderTileClass(key: string | null | undefined) {
   return find(key)?.tile ?? ''
 }
+
+/** Just the tile's border colour (its `border-…` class), for what sits on
+ * the tile, like the item count badge. '' = no colour. */
+export function folderBorderClass(key: string | null | undefined) {
+  return (
+    find(key)
+      ?.tile.split(' ')
+      .find((c) => c.startsWith('border-')) ?? ''
+  )
+}

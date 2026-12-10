@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, format } from 'date-fns'
+import { addDays, differenceInCalendarDays, format } from 'date-fns'
 
 import type { Folder, Task } from '@/db/schema'
 import { EXPORT_FORMAT } from '@/lib/tasks/schemas'
@@ -53,8 +53,15 @@ export type TaskStatus = 'open' | 'done'
  * don't pile up) but a folder that never had any stays; in the done view
  * only folders with completed tasks remain.
  */
-export function filterStatus(tree: Tree, status: TaskStatus): Tree {
-  const keep = (t: Task) => (t.completedAt !== null) === (status === 'done')
+export function filterStatus(
+  tree: Tree,
+  status: TaskStatus,
+  /** Tasks just ticked off / reopened: still shown a moment while they
+   * fade out (the Tasks page's `leaving`). */
+  lingering: ReadonlySet<number> = new Set(),
+): Tree {
+  const keep = (t: Task) =>
+    lingering.has(t.id) || (t.completedAt !== null) === (status === 'done')
   const filterNode = (node: FolderNode): FolderNode | null => {
     const folders = node.folders
       .map(filterNode)
@@ -173,6 +180,9 @@ export type UpNext = {
   /** The local day listed (`YYYY-MM-DD`): today, or the next day with any. */
   day: string
   tasks: Array<Task>
+  /** Today only: the day's tasks already ticked off today (for the
+   * progress, listed after the open ones). */
+  done: Array<Task>
 }
 
 /**
@@ -187,11 +197,116 @@ export function upNext(tasks: Array<Task>, now = new Date()): UpNext | null {
     .filter((t) => t.completedAt === null)
     .sort((a, b) => taskDay(a).getTime() - taskDay(b).getTime() || a.id - b.id)
   const due = open.filter((t) => todayName(taskDay(t)) <= today)
-  if (due.length) return { day: today, tasks: due }
+  if (due.length) {
+    const done = tasks
+      .filter(
+        (t) =>
+          t.completedAt !== null &&
+          todayName(t.completedAt) === today &&
+          todayName(taskDay(t)) <= today,
+      )
+      .sort((a, b) => a.completedAt!.getTime() - b.completedAt!.getTime())
+    return { day: today, tasks: due, done }
+  }
   const first = open.at(0)
   if (!first) return null
   const day = todayName(taskDay(first))
-  return { day, tasks: open.filter((t) => todayName(taskDay(t)) === day) }
+  return {
+    day,
+    tasks: open.filter((t) => todayName(taskDay(t)) === day),
+    done: [],
+  }
+}
+
+/** A run of the flat list's cards under one heading. */
+export type TaskGroup = { key: string; label: string; tasks: Array<Task> }
+
+/**
+ * The flat list in sections. Open tasks by when they're due: No due date
+ * (just things to do) first, then Overdue (a day before today), Today,
+ * Tomorrow, the next days by weekday, Later. Completed ones by the day they were completed: Today,
+ * Yesterday, weekdays, Earlier. Keeps the order given within each.
+ * Browser only (timezone).
+ */
+export function groupTasks(
+  tasks: Array<Task>,
+  status: TaskStatus,
+  now = new Date(),
+): Array<TaskGroup> {
+  const groups = new Map<string, TaskGroup & { rank: number }>()
+  for (const task of tasks) {
+    const { key, label, rank } =
+      status === 'done' ? doneGroup(task, now) : dueGroup(task, now)
+    let group = groups.get(key)
+    if (!group) {
+      group = { key, label, rank, tasks: [] }
+      groups.set(key, group)
+    }
+    group.tasks.push(task)
+  }
+  return [...groups.values()]
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ rank: _rank, ...group }) => group)
+}
+
+function dueGroup(task: Task, now: Date) {
+  if (!task.dueAt) return { key: 'none', label: 'No due date', rank: -2 }
+  const days = differenceInCalendarDays(task.dueAt, now)
+  if (days < 0) return { key: 'overdue', label: 'Overdue', rank: -1 }
+  if (days === 0) return { key: 'today', label: 'Today', rank: 0 }
+  if (days === 1) return { key: 'tomorrow', label: 'Tomorrow', rank: 1 }
+  if (days < 7) {
+    return { key: `d${days}`, label: format(task.dueAt, 'EEEE'), rank: days }
+  }
+  return { key: 'later', label: 'Later', rank: 50 }
+}
+
+function doneGroup(task: Task, now: Date) {
+  const at = task.completedAt ?? now
+  const days = differenceInCalendarDays(now, at)
+  if (days <= 0) return { key: 'today', label: 'Today', rank: 0 }
+  if (days === 1) return { key: 'yesterday', label: 'Yesterday', rank: 1 }
+  if (days < 7) {
+    return { key: `d${days}`, label: format(at, 'EEEE'), rank: days }
+  }
+  return { key: 'earlier', label: 'Earlier', rank: 50 }
+}
+
+/** The quick due days: the form's chips and every "Due" menu. */
+export type DuePreset = { key: string; label: string; day: Date }
+
+/** Today, Tomorrow, This weekend (Saturday; today on a weekend) and Next
+ * week (next Monday), without repeating a day. Browser only. */
+export function duePresets(now = new Date()): Array<DuePreset> {
+  const today = startOfDay(now)
+  const weekday = today.getDay()
+  const saturday =
+    weekday === 6 || weekday === 0 ? today : addDays(today, 6 - weekday)
+  const monday = addDays(today, (8 - weekday) % 7 || 7)
+  const all: Array<DuePreset> = [
+    { key: 'today', label: 'Today', day: today },
+    { key: 'tomorrow', label: 'Tomorrow', day: addDays(today, 1) },
+    { key: 'weekend', label: 'This weekend', day: saturday },
+    { key: 'next-week', label: 'Next week', day: monday },
+  ]
+  const seen = new Set<number>()
+  return all.filter((p) => {
+    const t = p.day.getTime()
+    if (seen.has(t)) return false
+    seen.add(t)
+    return true
+  })
+}
+
+/** Due on `day`, keeping the time `from` had (else DEFAULT_DUE_HOUR). */
+export function dueOn(day: Date, from: Date | null) {
+  return new Date(
+    day.getFullYear(),
+    day.getMonth(),
+    day.getDate(),
+    from ? from.getHours() : DEFAULT_DUE_HOUR,
+    from ? from.getMinutes() : 0,
+  )
 }
 
 /** "today", "tomorrow", "Fri 14 Nov": the day "Up next" lists. */

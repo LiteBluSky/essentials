@@ -1,12 +1,12 @@
 import { BookmarkIcon, GlobeIcon, PlusIcon } from 'lucide-react'
 
+import { useRecordLink } from '@/hooks/bookmarks/use-record-link'
 import {
   ExplorerEmpty,
   ExplorerGrid,
   ExplorerPath,
   FolderTile,
   ItemTile,
-  countLabel,
 } from '@/components/folder-explorer'
 import { Button } from '@/components/ui/button'
 import type { Folder } from '@/db/schema'
@@ -36,6 +36,7 @@ export function BookmarkExplorer({
   cutId: number | null
   onToggleFavorite: (linkId: number) => void
 }) {
+  const recordLink = useRecordLink()
   const id = path.at(-1)?.id ?? null
   const node = id === null ? undefined : findFolder(tree, id)
   const folders = id === null ? tree.folders : (node?.folders ?? [])
@@ -62,12 +63,7 @@ export function BookmarkExplorer({
             <FolderTile
               key={child.folder.id}
               folder={child.folder}
-              detail={countLabel(
-                child.linkCount,
-                'link',
-                'links',
-                child.folders.length,
-              )}
+              count={child.linkCount}
               menu={
                 <FolderMenuItems node={child} onEdit={onEdit} onExpand={noop} />
               }
@@ -81,6 +77,7 @@ export function BookmarkExplorer({
               label={link.title}
               detail={hostname(link.url)}
               href={link.url}
+              onClick={() => recordLink(link)}
               menu={
                 <LinkMenuItems
                   link={link}

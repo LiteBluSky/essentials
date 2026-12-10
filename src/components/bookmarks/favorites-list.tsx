@@ -1,5 +1,6 @@
 import { GlobeIcon } from 'lucide-react'
 
+import { useRecordLink } from '@/hooks/bookmarks/use-record-link'
 import { RowContextMenu } from '@/components/row-context-menu'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
@@ -19,6 +20,7 @@ export function FavoritesList({
   onEdit: OpenEditor
   onToggleFavorite: (linkId: number) => void
 }) {
+  const recordLink = useRecordLink()
   if (!favorites.length) return null
   return (
     <section aria-labelledby="favorites-heading" className="flex flex-col">
@@ -28,7 +30,7 @@ export function FavoritesList({
       >
         Favourites
       </h2>
-      <ul className="flex flex-col">
+      <ul data-nav="list" className="flex flex-col">
         {favorites.map((link, i) => (
           <RowContextMenu
             key={link.id}
@@ -39,13 +41,17 @@ export function FavoritesList({
                 onToggleFavorite={onToggleFavorite}
               />
             }
-            render={<li className="group/row flex items-center gap-1" />}
+            render={
+              <li data-nav-row className="group/row flex items-center gap-1" />
+            }
           >
             <Button
+              data-nav-item
               variant="ghost"
               className="min-w-0 flex-1 justify-start"
               nativeButton={false}
               render={<a href={link.url} target="_blank" rel="noreferrer" />}
+              onClick={() => recordLink(link)}
             >
               <Kbd className="max-lg:hidden">{i + 1}</Kbd>
               <GlobeIcon />

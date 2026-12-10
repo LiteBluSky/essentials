@@ -73,7 +73,7 @@ import { Hint } from '@/components/hint'
  * The "Tell me…" field at the top of every app: type (or dictate: the mic
  * button, or the phone keyboard's) a task, reminder or note, Enter, and the assistant
  * files it in a fitting folder (else "Unsorted") in Tasks / Notes. Only shown when the server has
- * an LLM key. Not focused on its own: `s` (while `enabled`: no dialog
+ * an LLM key. Not focused on its own: Ctrl+` (while `enabled`: no dialog
  * open) or a tap goes in, Esc hands the keys back to the tree.
  */
 export function AssistantBox({
@@ -104,7 +104,7 @@ export function AssistantBox({
  * for the whole app (__root.tsx), not per page, so it stays put while
  * switching apps (no flicker, no jump): the Ask Jarvis field (with an API
  * key; not on Chat, which has its own box above the dock), then the apps
- * (`PhoneNav`, in `MobileDock`). `s` is off while a dialog or menu is open.
+ * (`PhoneNav`, in `MobileDock`). Ctrl+` is off while a dialog or menu is open.
  */
 export function PhoneAssistant() {
   const { data: available = false } = useQuery(assistantEnabledQueryOptions)
@@ -166,10 +166,12 @@ function AssistantField({ enabled }: { enabled: boolean }) {
   useEffect(() => {
     if (!enabled) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
-      if (!isShortcut(e, 'global.assistant') || overlayOpen()) return
+      // Ctrl+`: into the field, or out of it again (even while typing).
+      if (e.defaultPrevented || !isShortcut(e, 'global.assistant')) return
+      if (overlayOpen() || !ref.current?.offsetParent) return
       e.preventDefault()
-      ref.current?.focus()
+      if (document.activeElement === ref.current) ref.current.blur()
+      else ref.current.focus()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

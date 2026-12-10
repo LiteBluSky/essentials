@@ -2,6 +2,7 @@ import { useLocation, useNavigate, useRouter } from '@tanstack/react-router'
 import { useCallback, useEffect } from 'react'
 
 import { APPS } from '@/lib/apps'
+import { useVisibleApps } from '@/hooks/use-visible-apps'
 
 // Steps to the previous / next app in the navbar (wrapping around), for the
 // Alt+H / Alt+L shortcuts (and the phone swipe). The new app's page slides
@@ -11,11 +12,21 @@ export function useAppSwitch() {
   const navigate = useNavigate()
   const router = useRouter()
   const pathname = useLocation({ select: (l) => l.pathname })
+  // Only the apps this profile shows (a hidden one's page, opened by its
+  // URL, steps to its neighbour in `APPS`).
+  const apps = useVisibleApps()
 
   return useCallback(
     (step: -1 | 1) => {
-      const current = APPS.findIndex((app) => pathname.startsWith(app.path))
-      const next = APPS[(current + step + APPS.length) % APPS.length]
+      let current = apps.findIndex((app) => pathname.startsWith(app.path))
+      if (current === -1) {
+        const at = APPS.findIndex((app) => pathname.startsWith(app.path))
+        const after = apps.findIndex(
+          (app) => APPS.findIndex((a) => a.path === app.path) > at,
+        )
+        current = (after === -1 ? apps.length : after) - (step === 1 ? 1 : 0)
+      }
+      const next = apps[(current + step + apps.length) % apps.length]
       // Once its page has rendered (not if the navigation went elsewhere).
       const unsubscribe = router.subscribe('onRendered', (e) => {
         unsubscribe()
@@ -23,7 +34,7 @@ export function useAppSwitch() {
       })
       void navigate({ to: next.path })
     },
-    [navigate, router, pathname],
+    [navigate, router, pathname, apps],
   )
 }
 
@@ -35,7 +46,7 @@ const EASING = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
 
 /** Slides the new page in from the side it came from: everything in its
  * `<main>` but the header (the navbar and the app's buttons stay put, so
- * only the content moves). Each part is moved with `left` (made
+ * only the content moves; the footer stays too). Each part is moved with `left` (made
  * `relative`), not a transform, which would carry the fixed Jarvis field /
  * panel inside it along; parts that are already positioned out of the flow
  * are left alone. `<main>` clips the sideways overflow meanwhile: content
@@ -49,7 +60,10 @@ function slideIn(step: -1 | 1) {
   const parts = [...main.children].filter(
     (el): el is HTMLElement =>
       el instanceof HTMLElement &&
+      // The header and the footer (profile + version) stay put: only the
+      // page's content moves.
       el.tagName !== 'HEADER' &&
+      el.tagName !== 'FOOTER' &&
       ['static', 'relative'].includes(getComputedStyle(el).position),
   )
   if (!parts.length) return

@@ -17,6 +17,7 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 
+import { useRecordLink } from '@/hooks/bookmarks/use-record-link'
 import { MenuShortcut } from '@/components/menu-shortcut'
 import { RowContextMenu } from '@/components/row-context-menu'
 import { Badge } from '@/components/ui/badge'
@@ -305,6 +306,7 @@ function LinkRow({
   onToggleFavorite: (linkId: number) => void
 }) {
   const isFavorite = link.favoritePosition !== null
+  const recordLink = useRecordLink()
   const item = { kind: 'link', id: link.id } as const
   const { rowProps, dropZone, isDragging } = useTreeRowDnd(
     item,
@@ -352,6 +354,7 @@ function LinkRow({
         className="min-w-0 flex-1 justify-start"
         nativeButton={false}
         render={<a href={link.url} target="_blank" rel="noreferrer" />}
+        onClick={() => recordLink(link)}
       >
         <GlobeIcon data-icon="inline-start" />
         <span className="truncate">{link.title}</span>
@@ -406,6 +409,7 @@ export function LinkMenuItems({
   onEdit: OpenEditor
   onToggleFavorite: (linkId: number) => void
 }) {
+  const recordLink = useRecordLink()
   const isFavorite = link.favoritePosition !== null
   const shift = useShiftItem({ kind: 'link', id: link.id }, link.folderId)
 
@@ -422,7 +426,10 @@ export function LinkMenuItems({
     <>
       <DropdownMenuGroup>
         <DropdownMenuItem
-          onClick={() => window.open(link.url, '_blank', 'noreferrer')}
+          onClick={() => {
+            recordLink(link)
+            window.open(link.url, '_blank', 'noreferrer')
+          }}
         >
           <ExternalLinkIcon />
           Open link

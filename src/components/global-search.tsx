@@ -22,7 +22,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Spinner } from '@/components/ui/spinner'
-import { APPS } from '@/lib/apps'
+import { useVisibleApps } from '@/hooks/use-visible-apps'
+import { useProfileRecents, useRecordOpen } from '@/stores/recents'
 import { ASSISTANT_NAME } from '@/lib/assistant'
 import { rememberConversation } from '@/lib/chat'
 import { requestOpen } from '@/lib/global-search'
@@ -46,6 +47,8 @@ function mentionOf(entry: Entry) {
 }
 
 const DEBOUNCE_MS = 150
+/** How many recently opened things lead the list while the box is empty. */
+const RECENT_LIMIT = 8
 
 /** `value`, once it has stopped changing for `ms`. */
 function useDebounced<T>(value: T, ms: number) {
@@ -74,11 +77,26 @@ export function GlobalSearch({
   onOpenChange: (open: boolean) => void
 }) {
   const navigate = useNavigate()
+  // A hidden app's results aren't listed (Settings → Apps).
+  const apps = useVisibleApps()
   const { data: jarvis = false } = useQuery(assistantEnabledQueryOptions)
   const [query, setQuery] = useState('')
   // The highlighted row (cmdk's value), for Ctrl+Enter.
   const [active, setActive] = useState('')
   const search = useDebounced(query.trim(), DEBOUNCE_MS)
+  // What was opened lately (this profile, shown apps), first while the box
+  // is empty.
+  const recordOpen = useRecordOpen()
+  const allRecents = useProfileRecents()
+  const recents = useMemo(
+    () =>
+      query.trim()
+        ? []
+        : allRecents
+            .filter((r) => apps.some((app) => app.path === `/${r.app}`))
+            .slice(0, RECENT_LIMIT),
+    [query, allRecents, apps],
+  )
   const results = useQuery({
     queryKey: ['search', search],
     queryFn: () => globalSearch({ data: { query: search } }),
@@ -118,6 +136,14 @@ export function GlobalSearch({
     onOpenChange(false)
   }
   const pick = (entry: Entry) => {
+    recordOpen({
+      app: entry.app,
+      kind: entry.kind,
+      id: entry.id,
+      label: entry.label,
+      path: entry.path,
+      url: entry.url,
+    })
     if (entry.url) {
       // Right away: popup blockers only allow it during the click / key.
       window.open(entry.url, '_blank', 'noreferrer')
@@ -175,9 +201,11 @@ export function GlobalSearch({
           onValueChange={setActive}
           onKeyDown={(e) => {
             if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return
-            const entry = Object.values(groups)
-              .flat()
-              .find((x) => entryValue(x) === active)
+            const entry =
+              recents.find((x) => `recent:${entryValue(x)}` === active) ??
+              Object.values(groups)
+                .flat()
+                .find((x) => entryValue(x) === active)
             if (!entry || !mentionOf(entry)) return
             e.preventDefault()
             mentionEntry(entry)
@@ -199,7 +227,30 @@ export function GlobalSearch({
                 'Nothing found.'
               )}
             </CommandEmpty>
-            {APPS.map((app) => {
+            {recents.length > 0 && (
+              <CommandGroup heading="Recent">
+                {recents.map((entry) => (
+                  <SearchItem
+                    key={`${entry.app}:${entry.kind}:${entry.id}`}
+                    value={`recent:${entryValue(entry)}`}
+                    entry={entry}
+                    icon={
+                      entry.kind === 'folder'
+                        ? FolderIcon
+                        : (apps.find((app) => app.path === `/${entry.app}`)
+                            ?.icon ?? FolderIcon)
+                    }
+                    onSelect={() => pick(entry)}
+                    onMention={
+                      jarvis && mentionOf(entry)
+                        ? () => mentionEntry(entry)
+                        : undefined
+                    }
+                  />
+                ))}
+              </CommandGroup>
+            )}
+            {apps.map((app) => {
               const key = app.path.slice(1) as SearchApp
               // Apps with nothing to search (Chat) have no group.
               const entries = Object.hasOwn(groups, key) ? groups[key] : []
@@ -240,18 +291,21 @@ const entryValue = (entry: Entry) => `${entry.app}:${entry.kind}:${entry.id}`
 
 function SearchItem({
   entry,
+  value,
   icon: Icon,
   onSelect,
   onMention,
 }: {
   entry: Entry
+  /** cmdk's value, when not `entryValue` (the Recent group's copies). */
+  value?: string
   icon: LucideIcon
   onSelect: () => void
   /** Put its reference in Jarvis's prompt (items only, with Jarvis on). */
   onMention?: () => void
 }) {
   return (
-    <CommandItem value={entryValue(entry)} onSelect={onSelect}>
+    <CommandItem value={value ?? entryValue(entry)} onSelect={onSelect}>
       <Icon />
       {/* One full-width row, so the path sits at the right edge (the item's
           hidden check icon would otherwise split the space with it). */}

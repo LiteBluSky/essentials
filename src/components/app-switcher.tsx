@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dialog'
 import { useAppSwitch } from '@/hooks/use-app-switch'
 import { APPS } from '@/lib/apps'
+import { useVisibleApps } from '@/hooks/use-visible-apps'
 import type { AppPath } from '@/lib/apps'
 import { appSwitchStep, isShortcut } from '@/lib/shortcuts'
 import { foldFilter } from '@/lib/fold-filter'
@@ -53,6 +54,8 @@ export function AppSwitcher() {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const current = APPS.find((app) => pathname.startsWith(app.path))
+  // The apps this profile shows (Settings → Apps).
+  const apps = useVisibleApps()
   // Highlighted row: starts on the next app, the likeliest pick.
   const [value, setValue] = useState('')
 
@@ -61,13 +64,13 @@ export function AppSwitcher() {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
       if (!isShortcut(e, 'global.appSwitcher') || overlayOpen()) return
       e.preventDefault()
-      const index = APPS.findIndex((app) => app === current)
-      setValue(APPS[(index + 1) % APPS.length].name)
+      const index = apps.findIndex((app) => app === current)
+      setValue(apps[(index + 1) % apps.length].name)
       setOpen(true)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [current])
+  }, [current, apps])
 
   // Alt+H / Alt+L: previous / next app (wrapping), from anywhere, even
   // while typing (it's a modifier combo), but not with a dialog / menu open.
@@ -120,14 +123,14 @@ export function AppSwitcher() {
             onKeyDown={(e) => {
               // 1-9: that app straight away (app names have no digits).
               const n = Number(e.key)
-              if (!Number.isInteger(n) || n < 1 || n > APPS.length) return
+              if (!Number.isInteger(n) || n < 1 || n > apps.length) return
               e.preventDefault()
-              pick(APPS[n - 1].path)
+              pick(apps[n - 1].path)
             }}
           />
           <CommandList>
             <CommandEmpty>No app by that name.</CommandEmpty>
-            {APPS.map((app, i) => (
+            {apps.map((app, i) => (
               <CommandItem
                 key={app.path}
                 value={app.name}

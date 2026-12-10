@@ -77,10 +77,14 @@ export function BinDialog({
             </EmptyHeader>
           </Empty>
         ) : (
-          <ul className="-mx-1 flex max-h-[60vh] flex-col overflow-y-auto">
+          <ul
+            data-nav="list"
+            className="-mx-1 flex max-h-[60vh] flex-col overflow-y-auto"
+          >
             {entries.map((entry) => (
               <li
                 key={entry.id}
+                data-nav-row
                 className="flex items-center gap-2 rounded-lg px-1 py-1.5 hover:bg-muted/50"
               >
                 <div className="flex min-w-0 flex-1 flex-col">
@@ -91,6 +95,7 @@ export function BinDialog({
                   </span>
                 </div>
                 <Button
+                  data-nav-item
                   variant="outline"
                   size="sm"
                   disabled={busy}
@@ -101,7 +106,7 @@ export function BinDialog({
                 </Button>
                 <Hint label={'Delete forever'}>
                   <Button
-                    variant="ghost"
+                    variant="destructive"
                     size="icon-sm"
                     aria-label="Delete forever"
                     disabled={busy}

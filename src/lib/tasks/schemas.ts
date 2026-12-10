@@ -45,6 +45,11 @@ export const updateTaskInput = taskInput.extend({ id })
 export const completeInput = z.object({ id, done: z.boolean() })
 export type CompleteInput = z.infer<typeof completeInput>
 
+// Reschedule: a new due date and time (null = no due date). Nothing else
+// changes; the reminder is re-armed.
+export const dueInput = z.object({ id, dueAt: z.coerce.date().nullable() })
+export type DueInput = z.infer<typeof dueInput>
+
 // Place a folder/task under `parentId` (null = top level) at `index` among
 // its new siblings (counted without the moved item itself).
 export const moveInput = z.object({

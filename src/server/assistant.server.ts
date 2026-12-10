@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { MAX_REMIND_MINUTES } from '@/lib/tasks/schemas'
 import { APP_PROMPT } from './prompts.server'
-import { localTime } from './llm.server'
+import { datePrompt } from './llm.server'
 import type { ToolCall, ToolDef } from './llm.server'
 
 // Server-only: the Tell me field's prompt and the tools that create and
@@ -31,7 +31,7 @@ export const ACTION_TOOLS: Array<ToolDef> = [
         due: {
           type: 'string',
           description:
-            "When it's due, in the user's local time: YYYY-MM-DDTHH:mm, or YYYY-MM-DD for a day without a time. Omit if no day or time was mentioned.",
+            "When it's due, in the user's local time: YYYY-MM-DDTHH:mm, or YYYY-MM-DD for a day without a time, the day taken from the list of next days in the prompt. Omit if no day or time was mentioned: never guess one.",
         },
         remind_minutes_before: {
           type: 'integer',
@@ -223,7 +223,7 @@ export function tellPrompt(now: string, timeZone: string) {
     APP_PROMPT,
     'Creating: a task is one thing to do; a note is information to keep. "Remind me…" is always a task. Separate unrelated actions ("call the dentist and pay the bill") are separate tasks.',
     'When they ask to open, show, find or go to something ("open…", "show me…", "where is…"), call open_item (it shows it to them).',
-    `The user's local time is ${localTime(new Date(now), timeZone)} (day/month/year, ${timeZone}). Resolve relative dates ("tomorrow", "Friday", "in 2 hours", "tonight") against it and give due times in that local time. A weekday means the next one to come.`,
+    datePrompt(now, timeZone),
     "For a task, the description comes first: put what the user said about it there in full, then give it a short, fitting title made from that description. Keep titles short and in the user's language. Never invent details.",
   ].join('\n')
 }

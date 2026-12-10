@@ -288,7 +288,7 @@ function EventForm({
           {event ? (
             <Button
               type="button"
-              variant="outline"
+              variant="destructive"
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2Icon data-icon="inline-start" />

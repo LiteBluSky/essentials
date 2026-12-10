@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/tooltip'
 import { toast } from '@/components/ui/toast'
 import { APPS } from '@/lib/apps'
+import { useVisibleApps } from '@/hooks/use-visible-apps'
 import { MicLockHint } from '@/components/dictate-button'
 import { pressMic, tapMic, useMicAvailable, useMicPress } from '@/lib/mic'
 
@@ -26,11 +27,12 @@ export function useCurrentApp() {
 // header has none: the apps are `PhoneNav`, at the bottom of the screen.
 export function AppNav() {
   const current = useCurrentApp()?.path ?? null
+  const apps = useVisibleApps()
 
   return (
     <TooltipProvider>
       <nav aria-label="Apps" className="flex gap-1 max-lg:hidden">
-        {APPS.map(({ path, name, icon: Icon }) => {
+        {apps.map(({ path, name, icon: Icon }) => {
           const active = path === current
           return (
             <Tooltip key={path}>
@@ -57,11 +59,6 @@ export function AppNav() {
   )
 }
 
-// Phones: the apps in `APPS` order (the order Alt+H / Alt+L and the swipe
-// go through), half either side of the mic.
-const LEFT = APPS.slice(0, Math.ceil(APPS.length / 2))
-const RIGHT = APPS.slice(LEFT.length)
-
 /**
  * Phones (below `lg`): the apps as a row of icons at the bottom of the
  * screen, under the Ask Jarvis field (in `MobileDock`), in `APPS` order,
@@ -73,6 +70,11 @@ const RIGHT = APPS.slice(LEFT.length)
  */
 export function PhoneNav() {
   const current = useCurrentApp()?.path ?? null
+  // The shown apps in `APPS` order (the order Alt+H / Alt+L and the swipe
+  // go through), half either side of the mic.
+  const apps = useVisibleApps()
+  const left = apps.slice(0, Math.ceil(apps.length / 2))
+  const right = apps.slice(left.length)
   const mic = useMicAvailable()
   const hold = useMicPress()
   const noMic = () => toast.add({ title: 'No microphone here', type: 'error' })
@@ -82,7 +84,7 @@ export function PhoneNav() {
       aria-label="Apps"
       className="grid grid-cols-[1fr_auto_1fr] items-center gap-1 not-first:pt-2 lg:hidden"
     >
-      <PhoneNavSide apps={LEFT} current={current} />
+      <PhoneNavSide apps={left} current={current} />
       {mic ? (
         <Hint label="Talk to Jarvis" side="top">
           <Button
@@ -113,7 +115,7 @@ export function PhoneNav() {
       ) : (
         <span />
       )}
-      <PhoneNavSide apps={RIGHT} current={current} />
+      <PhoneNavSide apps={right} current={current} />
       {/* A portal: over the mic while it's held. */}
       <MicLockHint hold={hold.held} />
     </nav>

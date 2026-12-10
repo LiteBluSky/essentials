@@ -56,14 +56,17 @@ function QuickList({
       >
         {title}
       </h2>
-      <ul className="flex flex-col">
+      <ul data-nav="list" className="flex flex-col">
         {notes.map((note, i) => (
           <RowContextMenu
             key={note.id}
             menu={<NoteMenuItems note={note} onEdit={onEdit} />}
-            render={<li className="group/row flex items-center gap-1" />}
+            render={
+              <li data-nav-row className="group/row flex items-center gap-1" />
+            }
           >
             <Button
+              data-nav-item
               variant="ghost"
               className="min-w-0 flex-1 justify-start"
               onClick={() =>

@@ -6,6 +6,7 @@ import {
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { addMonths, format, startOfMonth } from 'date-fns'
 import { LayersIcon } from 'lucide-react'
+import { z } from 'zod'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
 import { AppHeader } from '@/components/app-header'
@@ -22,7 +23,7 @@ import { DayMenu } from '@/components/calendar/day-menu'
 import type { DayMenuAt } from '@/components/calendar/day-menu'
 import { MonthGrid } from '@/components/calendar/month-grid'
 import { ShortcutsDialog } from '@/components/calendar/shortcuts-dialog'
-import { StripMenu } from '@/components/calendar/strip-menu'
+import { StripMenu, TaskStripMenu } from '@/components/calendar/strip-menu'
 import { StripsDialog } from '@/components/calendar/strips-dialog'
 import { CalendarTaskDialog } from '@/components/calendar/task-dialog'
 import type { EditorState as TaskEditorState } from '@/components/tasks/editor'
@@ -30,6 +31,9 @@ import { GlobalSearch } from '@/components/global-search'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useStripEdit } from '@/hooks/calendar/use-strip-edit'
+import { useCompleteTask } from '@/hooks/tasks/use-complete-task'
+import { useSetDue } from '@/hooks/tasks/use-set-due'
+import { dueOn, taskTone } from '@/lib/tasks/tree'
 import { useHydrated } from '@/hooks/use-hydrated'
 import { byStart, isoDay, orderedRange, parseDay } from '@/lib/calendar/layout'
 import type { CalendarProfile, Strip } from '@/lib/calendar/layout'
@@ -55,6 +59,17 @@ import { Hint } from '@/components/hint'
 // right click / a long hold opens its menu (use-strip-edit.ts). A task
 // opens in Tasks. Fills the whole page.
 export const Route = createFileRoute('/calendar')({
+  // `?day=YYYY-MM-DD` (+ `&task=<id>`), from Tasks' "Show in Calendar":
+  // open on that day's month, the day (or the task's strip) focused. Then
+  // dropped from the URL.
+  validateSearch: z.object({
+    day: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .catch(undefined),
+    task: z.number().int().positive().optional().catch(undefined),
+  }),
   loader: ({ context }) =>
     Promise.all([
       context.queryClient.ensureQueryData(calendarQueryOptions),
@@ -162,8 +177,22 @@ function CalendarPage() {
     setEditor({ mode: 'edit', event })
     setEditorOpen(true)
   }
-  // Moving / resizing / selecting strips, and their menu.
-  const stripEdit = useStripEdit({ events: data.events, onEdit: editEvent })
+  // Tasks' own: ticking one off, and moving it to another day.
+  const completeTask = useCompleteTask()
+  const setDue = useSetDue()
+  const tasksById = useMemo(
+    () => new Map(data.tasks.map((t) => [t.id, t])),
+    [data.tasks],
+  )
+  // Moving / resizing / selecting strips, and their menu. A task's strip
+  // is dragged to another day (its time kept).
+  const stripEdit = useStripEdit({
+    events: data.events,
+    onEdit: editEvent,
+    tasks: data.tasks,
+    onOpenTask: (task) => openTask(task.id),
+    onMoveTask: (task, day) => setDue(task, dueOn(parseDay(day), task.dueAt)),
+  })
   const eventsById = useMemo(
     () => new Map(data.events.map((e) => [e.id, e])),
     [data.events],
@@ -177,7 +206,8 @@ function CalendarPage() {
   const strips = useMemo<Array<Strip>>(() => {
     const events: Array<Strip> = data.events.map((event) => {
       // A strip being dragged is laid out where it would land.
-      const moved = preview?.id === event.id ? preview : null
+      const moved =
+        preview?.kind === 'event' && preview.id === event.id ? preview : null
       return {
         key: `event-${event.id}`,
         kind: 'event',
@@ -189,8 +219,11 @@ function CalendarPage() {
       }
     })
     if (!hydrated) return events
+    const now = new Date()
     const tasks: Array<Strip> = data.tasks.map((task) => {
-      const day = isoDay(task.dueAt)
+      const moved = preview?.kind === 'task' && preview.id === task.id
+      const day = moved ? preview.start : isoDay(task.dueAt)
+      const tone = taskTone({ ...task, createdAt: task.dueAt }, now)
       return {
         key: `task-${task.id}`,
         kind: 'task',
@@ -199,6 +232,7 @@ function CalendarPage() {
         start: day,
         end: day,
         done: task.completedAt !== null,
+        tone: tone === 'due' || tone === 'overdue' ? tone : undefined,
       }
     })
     // Other profiles': drawn alike, marked with the profile (month-grid).
@@ -303,11 +337,37 @@ function CalendarPage() {
       return
     }
     if (strip.kind !== 'task') return
+    openTask(strip.id)
+  }
+
+  /** This profile's task, in Tasks' details dialog, here. */
+  const openTask = (id: number) => {
     void queryClient.ensureQueryData(tasksTreeQueryOptions).then(() => {
-      setTaskEditor({ kind: 'task', mode: 'view', taskId: strip.id })
+      setTaskEditor({ kind: 'task', mode: 'view', taskId: id })
       setTaskOpen(true)
     })
   }
+
+  // From Tasks' "Show in Calendar": that day's month, the task's strip (or
+  // the day) focused, once the grid is there.
+  const search = Route.useSearch()
+  const navigateHere = useNavigate({ from: '/calendar' })
+  useEffect(() => {
+    if (!hydrated || !search.day) return
+    const { day, task } = search
+    setMonth(startOfMonth(parseDay(day)))
+    requestAnimationFrame(() => {
+      const strip = task
+        ? document.querySelector<HTMLElement>(`[data-strip-key="task-${task}"]`)
+        : null
+      if (strip) strip.focus()
+      else focusDayButton(day)
+    })
+    void navigateHere({
+      search: { day: undefined, task: undefined },
+      replace: true,
+    })
+  }, [hydrated, search.day, search.task])
 
   /** `n` / `N`: focus the next / previous strip or task, in date order
    * (from the focused one, else the focused day or today), wrapping and
@@ -829,6 +889,8 @@ function CalendarPage() {
                 onDayContextMenu={onDayContextMenu}
                 onOpenStrip={openStrip}
                 events={eventsById}
+                tasks={tasksById}
+                onCompleteTask={(task) => completeTask(task.id)}
                 edit={stripEdit}
               />
             )}
@@ -845,10 +907,23 @@ function CalendarPage() {
         onNewTask={newTask}
         onShowTasks={(day) => void navigate({ to: '/tasks', search: { day } })}
       />
+      <TaskStripMenu
+        at={stripEdit.menu?.kind === 'task' ? stripEdit.menu : null}
+        task={
+          stripEdit.menu?.kind === 'task'
+            ? (tasksById.get(stripEdit.menu.id) ?? null)
+            : null
+        }
+        onClose={stripEdit.closeMenu}
+        onOpen={(task) => openTask(task.id)}
+        onComplete={(task) => completeTask(task.id)}
+      />
       <StripMenu
-        at={stripEdit.menu}
+        at={stripEdit.menu?.kind === 'event' ? stripEdit.menu : null}
         event={
-          stripEdit.menu ? (eventsById.get(stripEdit.menu.id) ?? null) : null
+          stripEdit.menu?.kind === 'event'
+            ? (eventsById.get(stripEdit.menu.id) ?? null)
+            : null
         }
         onClose={stripEdit.closeMenu}
         onEdit={editEvent}

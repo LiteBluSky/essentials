@@ -22,7 +22,6 @@ const GROUPS: Array<ShortcutGroup> = [
       COMMON.stopJarvis,
       COMMON.reference,
       COMMON.assistant,
-      COMMON.hideAssistant,
       COMMON.newChat,
       { id: 'global.newFolder', action: 'New folder' },
       { keys: [['1'], ['…'], ['4']], action: 'Open recent note 1–4' },

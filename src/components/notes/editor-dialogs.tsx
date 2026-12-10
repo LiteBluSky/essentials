@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useRecordView } from '@/stores/recents'
 import {
   ChevronDownIcon,
   CopyIcon,
@@ -99,6 +100,18 @@ export function EditorDialogs({
     state?.kind === 'note' && state.mode === 'view'
       ? notes.find((n) => n.id === state.noteId)
       : undefined
+  // Shown: one of the global search's recents.
+  useRecordView(
+    open && viewed
+      ? {
+          app: 'notes',
+          kind: 'item',
+          id: viewed.id,
+          label: noteLabel(viewed),
+          path: folderPath(tree, viewed.folderId).join(' / '),
+        }
+      : null,
+  )
 
   return (
     <>
@@ -335,7 +348,7 @@ function NoteView({
 
       <DialogFooter className="flex-row flex-wrap items-center justify-end shrink-0">
         <Button
-          variant="ghost"
+          variant="destructive"
           aria-label="Delete"
           className="mr-auto max-lg:w-8 max-lg:p-0!"
           onClick={() => onDelete(note)}

@@ -6,7 +6,6 @@ import {
   ExplorerPath,
   FolderTile,
   ItemTile,
-  countLabel,
 } from '@/components/folder-explorer'
 import { Button } from '@/components/ui/button'
 import type { Folder } from '@/db/schema'
@@ -57,12 +56,7 @@ export function NoteExplorer({
             <FolderTile
               key={child.folder.id}
               folder={child.folder}
-              detail={countLabel(
-                child.noteCount,
-                'note',
-                'notes',
-                child.folders.length,
-              )}
+              count={child.noteCount}
               menu={
                 <FolderMenuItems node={child} onEdit={onEdit} onExpand={noop} />
               }

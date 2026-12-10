@@ -114,7 +114,6 @@ const GROUPS: Array<ShortcutGroup> = [
       COMMON.globalSearch,
       COMMON.appSwitcher,
       COMMON.assistantPanel,
-      COMMON.hideAssistant,
       COMMON.newChat,
       COMMON.theme,
       COMMON.profile,

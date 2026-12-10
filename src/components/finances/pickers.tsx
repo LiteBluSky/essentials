@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
+import { useCalendarKeys } from '@/hooks/tasks/use-calendar-keys'
 import { pickableCategories } from '@/lib/finances/categories'
 import type { CategoryKey, EntryKind } from '@/lib/finances/categories'
 import { CURRENCIES } from '@/lib/finances/money'
@@ -48,8 +49,16 @@ export function DayPicker({
 }) {
   const [open, setOpen] = useState(false)
   const date = parseDay(value)
+  // h/l day, j/k week, m/M month, y/Y year, like the task date picker.
+  const keys = useCalendarKeys(date, (picked) => onChange(isoDay(picked)))
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) keys.setMonth(date)
+      }}
+    >
       <PopoverTrigger
         id={id}
         render={
@@ -68,14 +77,20 @@ export function DayPicker({
           : format(date, 'EEE d MMM yyyy')}
       </PopoverTrigger>
 
-      <PopoverContent align="start" className="w-auto p-0">
+      <PopoverContent
+        ref={keys.ref}
+        align="start"
+        className="w-auto p-0"
+        onKeyDownCapture={keys.onKeyDownCapture}
+      >
         <Calendar
           mode="single"
           required
           autoFocus
           weekStartsOn={1}
           selected={date}
-          defaultMonth={date}
+          month={keys.month}
+          onMonthChange={keys.setMonth}
           onSelect={(picked) => {
             onChange(isoDay(picked))
             setOpen(false)

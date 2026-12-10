@@ -194,7 +194,7 @@ export function AssistantHistoryDialog({
               <AlertDialog>
                 <AlertDialogTrigger
                   render={
-                    <Button variant="outline" disabled={clear.isPending} />
+                    <Button variant="destructive" disabled={clear.isPending} />
                   }
                 >
                   <Trash2Icon data-icon="inline-start" />

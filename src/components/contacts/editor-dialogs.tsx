@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useRecordView } from '@/stores/recents'
 import {
   CopyIcon,
   MailIcon,
@@ -93,6 +94,18 @@ export function EditorDialogs({
     state?.kind === 'contact' && state.mode === 'view'
       ? contacts.find((c) => c.id === state.contactId)
       : undefined
+  // Shown: one of the global search's recents.
+  useRecordView(
+    open && viewed
+      ? {
+          app: 'contacts',
+          kind: 'item',
+          id: viewed.id,
+          label: viewed.name,
+          path: folderPath(tree, viewed.folderId).join(' / '),
+        }
+      : null,
+  )
 
   return (
     <>
@@ -334,7 +347,7 @@ function ContactView({
 
       <DialogFooter className="flex-row flex-wrap items-center justify-end">
         <Button
-          variant="ghost"
+          variant="destructive"
           aria-label="Delete"
           className="mr-auto max-lg:w-8 max-lg:p-0!"
           onClick={() => onDelete(contact)}

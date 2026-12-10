@@ -22,14 +22,19 @@ import {
   NewFolderButton,
   NewItemButton,
 } from '@/components/app-header'
-import { EmptyTree, NoMatches, TreeSearch } from '@/components/tree-page'
+import {
+  EmptyTree,
+  NoMatches,
+  FolderLayoutToggle,
+  TreeSearch,
+} from '@/components/tree-page'
 import { AssistantBox } from '@/components/assistant-box'
 import { GlobalSearch } from '@/components/global-search'
 import { Separator } from '@/components/ui/separator'
 import { useCutPassword } from '@/hooks/passwords/use-cut-password'
 import { useExpandedFolders } from '@/hooks/use-expanded-folders'
 import { useExplorer } from '@/hooks/use-explorer'
-import { folderSearch, restoreFolder } from '@/lib/explorer'
+import { folderSearch, restoreFolder, useFolderGrid } from '@/lib/explorer'
 import { PasswordExplorer } from '@/components/passwords/password-explorer'
 import { cn } from '@/lib/utils'
 import { useGlobalSearch } from '@/hooks/use-global-search'
@@ -86,6 +91,8 @@ function Home() {
     Route.useSearch().folder,
     data.folders,
   )
+  // Desktop: the grid (default) or the tree (the toggle by the search).
+  const folderGrid = useFolderGrid()
 
   const [editor, setEditor] = useState<EditorState | null>(null)
   const [editorOpen, setEditorOpen] = useState(false)
@@ -195,7 +202,9 @@ function Home() {
         if (password) openEditor({ kind: 'delete-password', password })
       }
     },
-    onNew: (folderId) => {
+    onNew: (pointed) => {
+      // Nothing pointed at: the folder the grid shows (else top level).
+      const folderId = pointed ?? explorer.newIn()
       if (folderId !== null) setOpen(folderId, true)
       openEditor({ kind: 'password', mode: 'edit', folderId })
     },
@@ -265,13 +274,17 @@ function Home() {
         <LockScreen vault={vault} />
       ) : (
         <>
-          <TreeSearch
-            inputRef={searchRef}
-            treeRef={treeRef}
-            placeholder="Search passwords…"
-            value={query}
-            onChange={setQuery}
-          />
+          <div className="flex gap-2">
+            <TreeSearch
+              className="min-w-0 flex-1"
+              inputRef={searchRef}
+              treeRef={treeRef}
+              placeholder="Search passwords…"
+              value={query}
+              onChange={setQuery}
+            />
+            <FolderLayoutToggle />
+          </div>
 
           <Separator />
 
@@ -293,7 +306,10 @@ function Home() {
           ) : (
             <>
               {/* Phones show the grid instead, but search results as a tree. */}
-              <div ref={treeRef} className={cn(!searching && 'max-lg:hidden')}>
+              <div
+                ref={treeRef}
+                className={cn(!searching && folderGrid.classes.tree)}
+              >
                 <TreeDndProvider
                   tree={tree}
                   enabled={!searching}
@@ -310,7 +326,7 @@ function Home() {
                 </TreeDndProvider>
               </div>
               {!searching && (
-                <div className="lg:hidden">
+                <div className={folderGrid.classes.grid}>
                   <TreeDndProvider tree={tree} enabled={false} onExpand={noop}>
                     <PasswordExplorer
                       tree={tree}

@@ -5,7 +5,6 @@ import {
   ExplorerGrid,
   ExplorerPath,
   FolderTile,
-  countLabel,
 } from '@/components/folder-explorer'
 import { Button } from '@/components/ui/button'
 import type { Folder } from '@/db/schema'
@@ -63,12 +62,7 @@ export function TaskExplorer({
                 <FolderTile
                   key={child.folder.id}
                   folder={child.folder}
-                  detail={countLabel(
-                    child.taskCount,
-                    'task',
-                    'tasks',
-                    child.folders.length,
-                  )}
+                  count={child.taskCount}
                   menu={
                     <FolderMenuItems
                       node={child}

@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useRecordView } from '@/stores/recents'
 import {
+  CalendarDaysIcon,
   CircleCheckIcon,
   PencilIcon,
   RotateCcwIcon,
@@ -49,6 +51,7 @@ import { TaskAge, TaskCheck } from './task-tree'
 import { TaskForm } from './task-form'
 import { shortcutKey } from '@/lib/shortcuts'
 import { EditPrompt, ShortcutKey } from '@/components/shortcut-key'
+import { Hint } from '@/components/hint'
 
 // `state` is kept around after closing (only `open` flips) so the dialog
 // content doesn't blank out during its exit animation.
@@ -61,6 +64,7 @@ export function EditorDialogs({
   onChange,
   onComplete,
   onSaved,
+  onShowInCalendar,
 }: {
   tree: Tree
   tasks: Array<Task>
@@ -72,6 +76,8 @@ export function EditorDialogs({
   onComplete: (taskId: number) => void
   /** A task was created or saved (e.g. to reveal it in the tree). */
   onSaved: (taskId: number) => void
+  /** A dated task's "Show in Calendar" (not offered in the Calendar). */
+  onShowInCalendar?: (task: Task) => void
 }) {
   const close = () => onOpenChange(false)
   const isForm = state?.kind === 'task' || state?.kind === 'folder'
@@ -81,6 +87,18 @@ export function EditorDialogs({
     state?.kind === 'task' && state.mode === 'view'
       ? tasks.find((t) => t.id === state.taskId)
       : undefined
+  // Shown: one of the global search's recents.
+  useRecordView(
+    open && viewed
+      ? {
+          app: 'tasks',
+          kind: 'item',
+          id: viewed.id,
+          label: viewed.title,
+          path: folderPath(tree, viewed.folderId).join(' / '),
+        }
+      : null,
+  )
 
   return (
     <>
@@ -100,6 +118,7 @@ export function EditorDialogs({
                 })
               }
               onDelete={(task) => onChange({ kind: 'delete-task', task })}
+              onShowInCalendar={onShowInCalendar}
             />
           )}
           {state?.kind === 'task' && state.mode === 'edit' && (
@@ -167,12 +186,14 @@ function TaskView({
   onComplete,
   onEdit,
   onDelete,
+  onShowInCalendar,
 }: {
   task: Task | undefined
   path: Array<string>
   onComplete: (taskId: number) => void
   onEdit: (task: Task) => void
   onDelete: (task: Task) => void
+  onShowInCalendar?: (task: Task) => void
 }) {
   if (!task) {
     return (
@@ -256,7 +277,7 @@ function TaskView({
 
       <DialogFooter className="flex-row flex-wrap items-center justify-end">
         <Button
-          variant="ghost"
+          variant="destructive"
           aria-label="Delete"
           className="mr-auto max-lg:w-8 max-lg:p-0!"
           onClick={() => onDelete(task)}
@@ -265,6 +286,18 @@ function TaskView({
           <span className="max-lg:hidden">Delete</span>
           <ShortcutKey id="viewer.delete" className="max-lg:hidden" />
         </Button>
+        {task.dueAt && onShowInCalendar && (
+          <Hint label="Show in Calendar">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Show in Calendar"
+              onClick={() => onShowInCalendar(task)}
+            >
+              <CalendarDaysIcon />
+            </Button>
+          </Hint>
+        )}
         <Button variant="outline" onClick={() => onEdit(task)}>
           <PencilIcon data-icon="inline-start" />
           Edit

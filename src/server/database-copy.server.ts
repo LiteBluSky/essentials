@@ -37,6 +37,7 @@ const TABLES = [
   schema.chatMessages,
   schema.assistantLog,
   schema.assistantChanges,
+  schema.profileSettings,
 ].map((table) => getTableName(table))
 
 /** Rows per INSERT statement. */

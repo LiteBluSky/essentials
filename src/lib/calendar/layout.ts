@@ -23,6 +23,8 @@ export type Strip = {
   end: string
   color?: string
   done?: boolean
+  /** A task's urgency, as Tasks colours it: due today / past due. */
+  tone?: 'due' | 'overdue'
   /** From another profile: not moved on the grid; editing goes there. */
   profile?: CalendarProfile
 }

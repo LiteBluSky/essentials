@@ -108,7 +108,7 @@ export function SavingsPanel({ savings }: { savings: Array<FinanceSaving> }) {
               it back.
             </p>
           </div>
-          <ul className="flex flex-col gap-6">
+          <ul data-nav="list" className="flex flex-col gap-6">
             {savings.map((saving) => (
               <SavingRow key={saving.id} saving={saving} />
             ))}
@@ -194,11 +194,12 @@ function SavingRow({ saving }: { saving: FinanceSaving }) {
 
   return (
     <li className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
+      <div data-nav-row className="flex items-center gap-2">
         <span className="flex-1 truncate font-medium">{saving.name}</span>
         {reached && <Badge>Goal reached</Badge>}
         <Hint label={'Edit'}>
           <Button
+            data-nav-item
             variant="ghost"
             size="icon-sm"
             aria-label={`Edit ${saving.name}`}
@@ -209,7 +210,7 @@ function SavingRow({ saving }: { saving: FinanceSaving }) {
         </Hint>
         <Hint label={reached ? 'Bought it' : 'Delete'}>
           <Button
-            variant="ghost"
+            variant={reached ? 'ghost' : 'destructive'}
             size="icon-sm"
             aria-label={
               reached ? `Bought ${saving.name}` : `Delete ${saving.name}`

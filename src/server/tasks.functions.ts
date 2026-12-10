@@ -4,6 +4,7 @@ import { createServerFn } from '@tanstack/react-start'
 import {
   byId,
   completeInput,
+  dueInput,
   folderInput,
   moveInput,
   taskInput,
@@ -22,6 +23,7 @@ import {
   removeFolder,
   removeTask,
   setCompleted,
+  setDue,
 } from './tasks.server'
 
 // No auth by design: the server is only meant for the owner's LAN (see
@@ -74,6 +76,12 @@ export const completeTask = createServerFn({ method: 'POST' })
   .validator(completeInput)
   .handler(async ({ data }) => {
     await setCompleted(data)
+  })
+
+export const setTaskDue = createServerFn({ method: 'POST' })
+  .validator(dueInput)
+  .handler(async ({ data }) => {
+    await setDue(data)
   })
 
 export const moveTreeItem = createServerFn({ method: 'POST' })

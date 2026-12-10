@@ -5,7 +5,11 @@ import type { DayButtonProps, DayProps } from 'react-day-picker'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import type { CalendarEvent } from '@/db/schema'
-import type { StripEdge, StripEdit } from '@/hooks/calendar/use-strip-edit'
+import type {
+  StripEdge,
+  StripEdit,
+  StripTask,
+} from '@/hooks/calendar/use-strip-edit'
 import { cn } from '@/lib/utils'
 import { colorClass } from '@/lib/calendar/colors'
 import { WEEK_STARTS_ON, layoutWeeks, monthWeeks } from '@/lib/calendar/layout'
@@ -29,6 +33,10 @@ type GridContextValue = {
   onOpenStrip: (strip: Strip) => void
   /** The strips' events by id, and moving / resizing / selecting them. */
   events: Map<number, CalendarEvent>
+  /** This profile's dated tasks by id (their strips move to another day). */
+  tasks: Map<number, StripTask>
+  /** A task strip's ○ clicked: complete / reopen it. */
+  onCompleteTask: (task: StripTask) => void
   edit: StripEdit
 }
 
@@ -49,6 +57,8 @@ export function MonthGrid({
   onDayContextMenu,
   onOpenStrip,
   events,
+  tasks,
+  onCompleteTask,
   edit,
 }: {
   month: Date
@@ -68,6 +78,8 @@ export function MonthGrid({
         onDayContextMenu,
         onOpenStrip,
         events,
+        tasks,
+        onCompleteTask,
         edit,
       }}
     >
@@ -180,7 +192,7 @@ function DayNumber({ day, modifiers, className, ...props }: DayButtonProps) {
 }
 
 function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
-  const { onOpenStrip, events, edit } = useGrid()
+  const { onOpenStrip, events, tasks, onCompleteTask, edit } = useGrid()
   const { strip, span, continued, continues } = slot
   const left = continued ? 0 : 3
   const right = continues ? 0 : 3
@@ -189,10 +201,15 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
   // resized and has a menu. Another profile's opens its dialog instead.
   const event =
     strip.kind === 'event' && !strip.profile ? events.get(strip.id) : undefined
+  // A task of the profile in use: a click opens it, its ○ ticks it off,
+  // and an open one is dragged to another day.
+  const task =
+    strip.kind === 'task' && !strip.profile ? tasks.get(strip.id) : undefined
+  const movable = event !== undefined || (task !== undefined && !strip.done)
   const other = strip.profile
   const selected = event !== undefined && edit.selectedId === event.id
-  const grabbed = event !== undefined && edit.grabbedId === event.id
-  const dragging = event !== undefined && edit.preview?.id === event.id
+  const grabbed = movable && edit.grabbedKey === strip.key
+  const dragging = movable && edit.preview?.key === strip.key
   return (
     <Hint
       label={
@@ -206,7 +223,7 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
         data-strip={strip.kind}
         data-strip-key={strip.key}
         // A finger on a strip grabs it: not a swipe to the next app.
-        data-no-swipe={event ? '' : undefined}
+        data-no-swipe={movable ? '' : undefined}
         aria-pressed={event ? selected : undefined}
         // Drawn over the next days of the week (they keep an empty lane).
         style={{
@@ -220,11 +237,17 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
           continues && 'rounded-r-none',
           strip.kind === 'event'
             ? colorClass(strip.color ?? '')
-            : 'bg-muted text-foreground ring-1 ring-border ring-inset',
+            : // Tasks wear Tasks' colours, filled like a strip: yellow on
+              // the day, red once past; outlined grey otherwise.
+              strip.tone === 'due'
+              ? 'bg-warning text-amber-950'
+              : strip.tone === 'overdue'
+                ? 'bg-destructive text-white'
+                : 'bg-muted text-foreground ring-1 ring-border ring-inset',
           strip.done && 'text-muted-foreground line-through',
           // Another profile's: a touch quieter, dashed.
           other && 'opacity-75 outline-1 outline-current/40 outline-dashed',
-          event && 'cursor-grab transition-[box-shadow,scale,opacity]',
+          movable && 'cursor-grab transition-[box-shadow,scale,opacity]',
           selected &&
             'z-20 ring-2 ring-ring ring-offset-1 ring-offset-background',
           (grabbed || dragging) &&
@@ -232,26 +255,50 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
         )}
         onPointerDown={(e) => {
           if (event) edit.onStripPointerDown(event, e)
+          else if (task && movable) edit.onTaskPointerDown(task, strip.start, e)
           // A task is opened, not the start of a new range.
           else e.stopPropagation()
         }}
         onContextMenu={
           event
-            ? (e) => edit.onStripContextMenu(event, e)
-            : (e) => {
-                // Not the day's menu: this strip's own dialog.
-                e.preventDefault()
-                e.stopPropagation()
-                onOpenStrip(strip)
-              }
+            ? (e) => edit.onStripContextMenu('event', event.id, e)
+            : task
+              ? (e) => edit.onStripContextMenu('task', task.id, e)
+              : (e) => {
+                  // Not the day's menu: this strip's own dialog.
+                  e.preventDefault()
+                  e.stopPropagation()
+                  onOpenStrip(strip)
+                }
         }
         onClick={(e) => {
-          if (!event) onOpenStrip(strip)
+          // A movable task opens on pointer up (use-strip-edit.ts); the
+          // keyboard's Enter / Space opens it here.
+          if (task && movable) {
+            if (e.detail === 0) onOpenStrip(strip)
+          } else if (!event) onOpenStrip(strip)
           // From the keyboard (Enter / Space): the pointer selects on its own.
           else if (e.detail === 0) edit.select(event.id)
         }}
       >
-        {strip.kind === 'task' && <Icon className="size-3 shrink-0" />}
+        {strip.kind === 'task' &&
+          (task ? (
+            // Ticks it off right here (not a drag, not opening it).
+            <span
+              aria-hidden
+              data-task-check
+              className="-m-1 flex shrink-0 cursor-pointer rounded-full p-1 hover:text-success"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+                onCompleteTask(task)
+              }}
+            >
+              <Icon className="size-3" />
+            </span>
+          ) : (
+            <Icon className="size-3 shrink-0" />
+          ))}
         {other && (
           // The profile it's from, by its initial (its name in the hint).
           <span

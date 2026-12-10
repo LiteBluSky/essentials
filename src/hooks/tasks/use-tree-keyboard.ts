@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { RefObject } from 'react'
 import { isShortcut, shortcutKey } from '@/lib/shortcuts'
+import { gridColumns, gridStep } from '@/lib/grid-nav'
 
 import type { TaskInput } from '@/lib/tasks/schemas'
 
@@ -42,39 +43,6 @@ const ITEM = '[data-tree-item]'
 const GRID = '[data-grid]'
 const HOVERED_ROW = '[data-tree-row]:hover'
 const GG_TIMEOUT_MS = 500
-
-/** How many cards a row of the grid holds (its CSS columns). */
-function gridColumns(grid: Element) {
-  return Math.max(
-    1,
-    getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean)
-      .length,
-  )
-}
-
-/** In the grid, where hjkl / the arrows go from card `index` (of `count`):
- * a row down / up in the same column (down onto the last card when the
- * row below is shorter), or the card before / after. Null: stay. */
-function gridStep(key: string, index: number, count: number, columns: number) {
-  const row = (i: number) => Math.floor(i / columns)
-  switch (key) {
-    case 'j':
-    case 'ArrowDown':
-      if (index + columns < count) return index + columns
-      return row(count - 1) > row(index) ? count - 1 : null
-    case 'k':
-    case 'ArrowUp':
-      return index - columns >= 0 ? index - columns : null
-    case 'h':
-    case 'ArrowLeft':
-      return index > 0 ? index - 1 : null
-    case 'l':
-    case 'ArrowRight':
-      return index < count - 1 ? index + 1 : null
-    default:
-      return null
-  }
-}
 
 function isTyping(target: EventTarget | null) {
   return (
@@ -201,13 +169,34 @@ export function useTreeKeyboard({
       if (grid && /^(?:[hjkl]|Arrow(?:Left|Right|Up|Down))$/.test(key)) {
         handled()
         const cards = list.filter((el) => grid.contains(el))
-        const to = gridStep(
-          key,
-          cards.indexOf(current!),
-          cards.length,
-          gridColumns(grid),
-        )
-        if (to !== null) focus(cards[to])
+        const at = cards.indexOf(current!)
+        const columns = gridColumns(grid)
+        const to = gridStep(key, at, cards.length, columns)
+        if (to !== null) {
+          focus(cards[to])
+          return
+        }
+        // Past its edge: on into the next / previous day's grid (the list
+        // is grouped by day), in the same column where it can.
+        const grids = [...(containerRef.current?.querySelectorAll(GRID) ?? [])]
+        const forward = /^(?:[jl]|Arrow(?:Down|Right))$/.test(key)
+        const other = grids.at(grids.indexOf(grid) + (forward ? 1 : -1))
+        if (!other || (!forward && grids.indexOf(grid) === 0)) return
+        const next = list.filter((el) => other.contains(el))
+        if (!next.length) return
+        const vertical = /^(?:[jk]|Arrow(?:Down|Up))$/.test(key)
+        const column = at % columns
+        const target = !vertical
+          ? forward
+            ? 0
+            : next.length - 1
+          : forward
+            ? Math.min(column, next.length - 1)
+            : Math.min(
+                Math.floor((next.length - 1) / columns) * columns + column,
+                next.length - 1,
+              )
+        focus(next[target])
         return
       }
 

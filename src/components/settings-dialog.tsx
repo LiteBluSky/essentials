@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellRingIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
 
+import { AppsSettings } from '@/components/apps-settings'
 import { DatabaseSettings } from '@/components/database-settings'
 import { Button } from '@/components/ui/button'
 import {
@@ -109,6 +110,7 @@ export function SettingsDialog({
           </DialogDescription>
         </DialogHeader>
         <DatabaseSettings />
+        <AppsSettings />
         {settings.data ? (
           <SettingsForm
             // Fresh form state each time it opens with new data.

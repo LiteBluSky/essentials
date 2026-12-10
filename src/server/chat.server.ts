@@ -20,7 +20,7 @@ import { describe } from './assistant-actions.server'
 import { ensureTopFolder as ensureNoteFolder, insertNote } from './notes.server'
 import { logRequest } from './assistant-log.server'
 import { undoableRuns } from './changes.server'
-import { currentModel, localTime } from './llm.server'
+import { currentModel, datePrompt } from './llm.server'
 import type { Turn } from './llm.server'
 
 // Server-only: the Chat app. Each message runs the assistant's tool loop
@@ -37,7 +37,7 @@ function systemPrompt(now: string, timeZone: string) {
     "You are the assistant inside the user's personal app, in a chat.",
     APP_PROMPT,
     'Read an item before quoting or summarising it.',
-    `The user's local time is ${localTime(new Date(now), timeZone)} (day/month/year, ${timeZone}). Use it for "today", "this week", "overdue" and for due dates.`,
+    datePrompt(now, timeZone),
     "Answer briefly, in the user's language, in markdown. When you mention a stored item, give its title (and folder if it helps). After changing things, say what you changed.",
   ].join('\n')
 }

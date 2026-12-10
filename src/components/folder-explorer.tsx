@@ -1,6 +1,6 @@
 import { ArrowLeftIcon, FolderIcon, FolderOpenIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { Fragment } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 
 import { Hint } from '@/components/hint'
 import { RowContextMenu } from '@/components/row-context-menu'
@@ -13,6 +13,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Empty,
@@ -23,8 +24,14 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import type { Folder } from '@/db/schema'
-import { folderIconClass, folderTileClass } from '@/lib/folder-colors'
+import {
+  folderBorderClass,
+  folderIconClass,
+  folderTileClass,
+} from '@/lib/folder-colors'
 import { cn } from '@/lib/utils'
+import { overlayOpen } from '@/components/app-switcher'
+import { isShortcut } from '@/lib/shortcuts'
 
 // The phone grid (below `lg`, see `lib/explorer.ts`): one folder at a time,
 // its subfolders as coloured tiles, then its items, like a phone's file
@@ -47,6 +54,25 @@ export function ExplorerPath({
   onUp: () => void
 }) {
   const current = path.at(-1)
+  useTileFocus(path)
+  // `-` (nav.parent) or Shift+H (the tree's "collapse all"): up a folder,
+  // like vim's file browser. Only while this grid is the one on screen;
+  // not while typing or with a dialog open.
+  const ref = useRef<HTMLDivElement>(null)
+  const latestUp = useRef(onUp)
+  latestUp.current = onUp
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return
+      if (!isShortcut(e, 'nav.parent') && !isShortcut(e, 'tree.collapseAll'))
+        return
+      if (overlayOpen() || ref.current?.offsetParent == null) return
+      e.preventDefault()
+      latestUp.current()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
   if (!current) return null
   const parent = path.at(-2)
   // Root › … › parent › current once deeper than two levels.
@@ -63,7 +89,7 @@ export function ExplorerPath({
   )
 
   return (
-    <div className="flex items-center gap-1">
+    <div ref={ref} className="flex items-center gap-1">
       <Hint label={`Back to ${parent?.name ?? rootLabel}`}>
         <Button
           variant="ghost"
@@ -110,9 +136,52 @@ export function ExplorerPath({
 }
 
 /** The tiles: three across on a phone, more as it widens. */
+/**
+ * Keeps the keyboard in the grid as folders change: going into a folder
+ * focuses its first tile; going back up focuses the folder just left (or,
+ * a few levels up at once, the one that leads back to it). Not on the
+ * first render, nor over a field being typed in or an open dialog.
+ */
+function useTileFocus(path: Array<Folder>) {
+  const ids = path.map((f) => f.id)
+  const key = ids.join('/')
+  const before = useRef<Array<number> | null>(null)
+  useEffect(() => {
+    const prev = before.current
+    before.current = ids
+    if (prev === null) return
+    const active = document.activeElement
+    if (
+      active instanceof HTMLElement &&
+      (active.isContentEditable ||
+        active.closest('input, textarea, select, [role="dialog"]'))
+    )
+      return
+    if (overlayOpen()) return
+    const grid = [
+      ...document.querySelectorAll<HTMLElement>('[data-nav="grid"]'),
+    ].find((g) => g.offsetParent !== null)
+    if (!grid) return
+    // Went up: the tile of the folder it came out of.
+    const cameFrom =
+      prev.length > ids.length && ids.every((id, i) => prev[i] === id)
+        ? prev[ids.length]
+        : undefined
+    const tile =
+      (cameFrom !== undefined &&
+        grid.querySelector<HTMLElement>(`[data-folder-tile="${cameFrom}"]`)) ||
+      grid.querySelector<HTMLElement>('[data-nav-item]')
+    tile?.focus()
+    // Only when the folder changes (its key).
+  }, [key])
+}
+
 export function ExplorerGrid({ children }: { children: React.ReactNode }) {
   return (
-    <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+    <ul
+      data-nav="grid"
+      className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5"
+    >
       {children}
     </ul>
   )
@@ -128,13 +197,13 @@ const TILE =
  * much is in it; a tap opens it, a long press / right click its menu. */
 export function FolderTile({
   folder,
-  detail,
+  count,
   menu,
   onOpen,
 }: {
   folder: Folder
-  /** Under the name, e.g. "3 notes". */
-  detail?: string
+  /** How many items are in it: a badge under the name. */
+  count: number
   menu: React.ReactNode
   onOpen: (id: number) => void
 }) {
@@ -144,6 +213,8 @@ export function FolderTile({
         menu={menu}
         render={
           <Button
+            data-nav-item
+            data-folder-tile={folder.id}
             variant="outline"
             className={cn(TILE, folderTileClass(folder.color))}
             onClick={() => onOpen(folder.id)}
@@ -156,7 +227,18 @@ export function FolderTile({
             folderIconClass(folder.color) || 'fill-muted text-muted-foreground',
           )}
         />
-        <TileText label={folder.name} detail={detail} />
+        <TileText label={folder.name} />
+        <Badge
+          variant={count > 0 ? 'secondary' : 'outline'}
+          className={cn(
+            'tabular-nums',
+            // The folder's colour as its border, like the tile's.
+            folder.color && cn('border', folderBorderClass(folder.color)),
+          )}
+          aria-label={`${count} ${count === 1 ? 'item' : 'items'}`}
+        >
+          {count}
+        </Badge>
       </RowContextMenu>
     </li>
   )
@@ -192,13 +274,20 @@ export function ItemTile({
         render={
           href ? (
             <Button
+              data-nav-item
               variant="ghost"
               nativeButton={false}
               className={TILE}
               render={<a href={href} target="_blank" rel="noreferrer" />}
+              onClick={onClick}
             />
           ) : (
-            <Button variant="ghost" className={TILE} onClick={onClick} />
+            <Button
+              data-nav-item
+              variant="ghost"
+              className={TILE}
+              onClick={onClick}
+            />
           )
         }
       >
@@ -244,16 +333,4 @@ export function ExplorerEmpty({
       {children && <EmptyContent>{children}</EmptyContent>}
     </Empty>
   )
-}
-
-/** "3 notes", "1 note"; with no items "2 folders", else "Empty". */
-export function countLabel(
-  count: number,
-  one: string,
-  many: string,
-  folders = 0,
-) {
-  if (count > 0) return `${count} ${count === 1 ? one : many}`
-  if (folders > 0) return `${folders} ${folders === 1 ? 'folder' : 'folders'}`
-  return 'Empty'
 }

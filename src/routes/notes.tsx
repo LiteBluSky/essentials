@@ -18,7 +18,12 @@ import {
   NewFolderButton,
   NewItemButton,
 } from '@/components/app-header'
-import { EmptyTree, NoMatches, TreeSearch } from '@/components/tree-page'
+import {
+  EmptyTree,
+  NoMatches,
+  FolderLayoutToggle,
+  TreeSearch,
+} from '@/components/tree-page'
 import { AssistantBox } from '@/components/assistant-box'
 import { GlobalSearch } from '@/components/global-search'
 import { Separator } from '@/components/ui/separator'
@@ -28,7 +33,7 @@ import { useGlobalSearch } from '@/hooks/use-global-search'
 import { useTreeKeyboard } from '@/hooks/notes/use-tree-keyboard'
 import { useViewNote } from '@/hooks/notes/use-view-note'
 import { useExplorer } from '@/hooks/use-explorer'
-import { folderSearch, restoreFolder } from '@/lib/explorer'
+import { folderSearch, restoreFolder, useFolderGrid } from '@/lib/explorer'
 import { cn } from '@/lib/utils'
 import { APP_NAME } from '@/lib/config'
 import { useTreeQuery } from '@/stores/ui'
@@ -72,6 +77,8 @@ function Home() {
   const { expanded, setOpen, collapseAll } = useExpandedFolders('notes')
   // Phones: one folder at a time, as a grid (`?folder=`).
   const explorer = useExplorer('notes', Route.useSearch().folder, data.folders)
+  // Desktop: the grid (default) or the tree (the toggle by the search).
+  const folderGrid = useFolderGrid()
   const inFolder = explorer.current !== null
 
   const [editor, setEditor] = useState<EditorState | null>(null)
@@ -154,7 +161,9 @@ function Home() {
         if (note) openEditor({ kind: 'delete-note', note })
       }
     },
-    onNew: (folderId) => {
+    onNew: (pointed) => {
+      // Nothing pointed at: the folder the grid shows (else top level).
+      const folderId = pointed ?? explorer.newIn()
       if (folderId !== null) setOpen(folderId, true)
       newNote(folderId)
     },
@@ -209,7 +218,7 @@ function Home() {
 
       {/* Own provider so the menu's move up/down works outside the tree.
           On a phone a folder's page shows just the folder. */}
-      <div className={cn('contents', inFolder && 'max-lg:hidden')}>
+      <div className={cn('contents', inFolder && folderGrid.classes.outside)}>
         <TreeDndProvider
           tree={tree}
           enabled={false}
@@ -223,13 +232,18 @@ function Home() {
         </TreeDndProvider>
       </div>
 
-      <TreeSearch
-        inputRef={searchRef}
-        treeRef={treeRef}
-        placeholder="Search notes…"
-        value={query}
-        onChange={setQuery}
-      />
+      <div className="flex gap-2">
+        <TreeSearch
+          className="min-w-0 flex-1"
+          inputRef={searchRef}
+          treeRef={treeRef}
+          placeholder="Search notes…"
+          value={query}
+          onChange={setQuery}
+        />
+
+        <FolderLayoutToggle />
+      </div>
 
       <Separator />
 
@@ -249,7 +263,10 @@ function Home() {
       ) : (
         <>
           {/* Phones show the grid instead, but search results as a tree. */}
-          <div ref={treeRef} className={cn(!searching && 'max-lg:hidden')}>
+          <div
+            ref={treeRef}
+            className={cn(!searching && folderGrid.classes.tree)}
+          >
             <TreeDndProvider
               tree={tree}
               enabled={!searching}
@@ -266,7 +283,7 @@ function Home() {
             </TreeDndProvider>
           </div>
           {!searching && (
-            <div className="lg:hidden">
+            <div className={folderGrid.classes.grid}>
               <TreeDndProvider tree={tree} enabled={false} onExpand={noop}>
                 <NoteExplorer
                   tree={tree}

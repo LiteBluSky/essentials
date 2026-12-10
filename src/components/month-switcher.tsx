@@ -29,6 +29,9 @@ export function MonthSwitcher({
   keys: { prev: ShortcutId; next: ShortcutId; today: ShortcutId }
 }) {
   const keyLabel = useShortcutLabels()
+  // One height for all three, on phones finger-sized (h-9) with the arrows
+  // a little wider than tall, so ‹ Today › reads as one even control.
+  const arrow = 'h-8 w-9 max-lg:h-9! max-lg:w-11!'
   return (
     <>
       <h1 className="min-w-0 truncate text-lg font-medium">{label}</h1>
@@ -38,12 +41,18 @@ export function MonthSwitcher({
             variant="outline"
             size="icon"
             aria-label="Previous month"
+            className={arrow}
             onClick={onPrev}
           >
             <ChevronLeftIcon />
           </Button>
         </Hint>
-        <Button variant="outline" disabled={todayDisabled} onClick={onToday}>
+        <Button
+          variant="outline"
+          disabled={todayDisabled}
+          className="h-8 max-lg:h-9! max-lg:px-3"
+          onClick={onToday}
+        >
           {todayLabel}
         </Button>
         <Hint label={`Next month (${keyLabel(keys.next)})`}>
@@ -51,6 +60,7 @@ export function MonthSwitcher({
             variant="outline"
             size="icon"
             aria-label="Next month"
+            className={arrow}
             onClick={onNext}
           >
             <ChevronRightIcon />

@@ -81,11 +81,7 @@ export const COMMON = {
   },
   assistantPanel: {
     id: 'global.assistant',
-    action: `Open the ${ASSISTANT_NAME} panel and type (wide screens)`,
-  },
-  hideAssistant: {
-    id: 'global.hideAssistant',
-    action: `Hide the ${ASSISTANT_NAME} panel (wide screens)`,
+    action: `Open / close the ${ASSISTANT_NAME} panel (wide screens)`,
   },
   newChat: { id: 'global.newChat', action: `New chat with ${ASSISTANT_NAME}` },
   prevApp: { id: 'global.prevApp', action: 'Previous app' },
@@ -96,6 +92,27 @@ export const COMMON = {
     action: 'In a “Delete?” question: yes, delete',
   },
 } satisfies Record<string, ShortcutRow>
+
+/** hjkl beyond the trees (components/vim-keys.tsx): listed in every app's
+ * help, after its own groups. */
+const NAV: ShortcutGroup = {
+  title: 'Menus, lists, tabs and dialogs',
+  shortcuts: [
+    { id: 'nav.down', action: 'Down / next (a dialog: scroll down)' },
+    { id: 'nav.up', action: 'Up / previous (a dialog: scroll up)' },
+    {
+      id: 'nav.left',
+      action: 'Left / previous button (a menu: close a submenu)',
+    },
+    { id: 'nav.right', action: 'Right / next button (a menu: open a submenu)' },
+    { id: 'nav.first', action: 'First / top' },
+    { id: 'nav.last', action: 'Last / bottom' },
+    {
+      id: 'nav.parent',
+      action: 'Folder grid: up to the parent folder (Shift+H too)',
+    },
+  ],
+}
 
 /** Keys that can't be a shortcut: they move around the dialog itself. */
 const RESERVED = new Set(['Tab', 'Shift+Tab', 'Enter', 'Escape'])
@@ -149,7 +166,7 @@ export function ShortcutsHelp({
             in this browser).
           </DialogDescription>
         </DialogHeader>
-        {groups.map((group) => (
+        {[...groups, NAV].map((group) => (
           <Table key={group.title}>
             <TableHeader>
               <TableRow>

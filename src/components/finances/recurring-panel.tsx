@@ -107,12 +107,13 @@ export function RecurringPanel({
           </EmptyHeader>
         </Empty>
       ) : (
-        <ul className="flex flex-col">
+        <ul data-nav="list" className="flex flex-col">
           {sorted.map((s) => {
             const next = upcoming(s, today, s.chargedDay)[0]
             return (
               <li key={s.id}>
                 <Button
+                  data-nav-item
                   variant={editing?.id === s.id ? 'secondary' : 'ghost'}
                   className="h-auto w-full justify-start gap-3 py-2 font-normal"
                   onClick={() => setEditing(s)}
@@ -757,7 +758,7 @@ function SubscriptionForm({
         {s ? (
           <Button
             type="button"
-            variant="outline"
+            variant="destructive"
             disabled={remove.isPending}
             onClick={() => remove.mutate(s.id)}
           >

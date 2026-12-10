@@ -1,6 +1,6 @@
 import { useForm, useStore } from '@tanstack/react-form'
 import { useQueryClient } from '@tanstack/react-query'
-import { format } from 'date-fns'
+import { format, isSameDay } from 'date-fns'
 import { XIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 
@@ -27,7 +27,7 @@ import type { Task } from '@/db/schema'
 import { useAutosave } from '@/hooks/use-autosave'
 import { taskInput } from '@/lib/tasks/schemas'
 import type { TaskInput } from '@/lib/tasks/schemas'
-import { DEFAULT_DUE_HOUR, REMIND_OPTIONS } from '@/lib/tasks/tree'
+import { DEFAULT_DUE_HOUR, REMIND_OPTIONS, duePresets } from '@/lib/tasks/tree'
 import type { FolderOption } from '@/lib/tasks/tree'
 import {
   createTask,
@@ -199,6 +199,32 @@ export function TaskForm({
                 </Hint>
               </>
             )}
+          </div>
+          {/* One tap instead of the picker. */}
+          <div
+            role="group"
+            aria-label="Quick due days"
+            className="flex flex-wrap gap-1.5"
+          >
+            {duePresets().map((preset) => {
+              const on = dueDay !== null && isSameDay(dueDay, preset.day)
+              return (
+                <Button
+                  key={preset.key}
+                  type="button"
+                  size="sm"
+                  variant={on ? 'secondary' : 'outline'}
+                  aria-pressed={on}
+                  className="rounded-full max-lg:h-9"
+                  onClick={() => setDueDay(preset.day)}
+                >
+                  {preset.label}
+                  <span className="text-muted-foreground">
+                    {format(preset.day, 'EEE')}
+                  </span>
+                </Button>
+              )
+            })}
           </div>
         </Field>
         {dueDay && (

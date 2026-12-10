@@ -37,7 +37,7 @@ import {
   recordCreate,
   recordUpdate,
 } from './changes.server'
-import { zonedTime } from './llm.server'
+import { localTime, zonedTime } from './llm.server'
 import type { ToolDef } from './llm.server'
 import * as notesDb from './notes.server'
 import { search } from './search.server'
@@ -664,7 +664,13 @@ async function updateItem(
     })
     if (args.description !== undefined) details.push('description changed')
     if (args.due !== undefined) {
-      details.push(args.due === null ? 'due date removed' : 'due date changed')
+      // The stored day in words, so the model (and the toast) can see
+      // it's the one meant.
+      details.push(
+        dueAt === null
+          ? 'due date removed'
+          : `due ${localTime(dueAt, ctx.timeZone)}`,
+      )
     }
     if (args.remind_minutes_before !== undefined)
       details.push('reminder changed')
@@ -1064,6 +1070,10 @@ export async function runTool(
   })
   return {
     created: { app: done.app, id: done.id, title: done.title },
+    // The due date as stored, in the user's time: checked against what
+    // they asked (the prompt says so).
+    ...(done.app === 'tasks' &&
+      done.dueAt && { due: localTime(done.dueAt, ctx.timeZone) }),
     ref: refFor(done.app, done.title.split('\n')[0].slice(0, 80), done.id),
   }
 }

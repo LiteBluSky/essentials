@@ -30,7 +30,12 @@ import {
   NewFolderButton,
   NewItemButton,
 } from '@/components/app-header'
-import { EmptyTree, NoMatches, TreeSearch } from '@/components/tree-page'
+import {
+  EmptyTree,
+  FolderLayoutToggle,
+  NoMatches,
+  TreeSearch,
+} from '@/components/tree-page'
 import { AssistantBox } from '@/components/assistant-box'
 import { GlobalSearch } from '@/components/global-search'
 import { Button } from '@/components/ui/button'
@@ -50,7 +55,7 @@ import { useTaskView } from '@/hooks/tasks/use-task-view'
 import { useTreeKeyboard } from '@/hooks/tasks/use-tree-keyboard'
 import { useExpandedFolders } from '@/hooks/use-expanded-folders'
 import { useExplorer } from '@/hooks/use-explorer'
-import { folderSearch, restoreFolder } from '@/lib/explorer'
+import { folderSearch, restoreFolder, useFolderGrid } from '@/lib/explorer'
 import { cn } from '@/lib/utils'
 import { useGlobalSearch } from '@/hooks/use-global-search'
 import { APP_NAME } from '@/lib/config'
@@ -106,9 +111,28 @@ function Home() {
   // `t`: open / completed tasks; `v`: in folders / one flat list.
   const { view, setStatus, setLayout, toggleStatus, toggleLayout } =
     useTaskView()
+  // Ticked off (or reopened) just now: kept in the view a moment while it
+  // fades out (task-tree.tsx, `LEAVING`).
+  const completeTask = useCompleteTask()
+  const [leaving, setLeaving] = useState<ReadonlySet<number>>(new Set())
+  const complete = (id: number) => {
+    if (completeTask(id) === null) return
+    setLeaving((ids) => new Set(ids).add(id))
+    setTimeout(
+      () =>
+        setLeaving((ids) => {
+          const next = new Set(ids)
+          next.delete(id)
+          return next
+        }),
+      LEAVE_MS,
+    )
+  }
+  // A view switch drops them at once.
+  useEffect(() => setLeaving(new Set()), [view.status])
   const shown = useMemo(
-    () => filterStatus(tree, view.status),
-    [tree, view.status],
+    () => filterStatus(tree, view.status, leaving),
+    [tree, view.status, leaving],
   )
 
   // A day picked in the calendar (`YYYY-MM-DD`): only tasks dated that day.
@@ -145,11 +169,12 @@ function Home() {
     () => (hydrated ? upNext(data.tasks) : null),
     [hydrated, data.tasks],
   )
-  const complete = useCompleteTask()
 
   const { expanded, setOpen, collapseAll } = useExpandedFolders('tasks')
   // Phones, in the folders view: one folder at a time, as a grid.
   const explorer = useExplorer('tasks', search.folder, data.folders)
+  // Desktop: the grid (default) or the tree (the toggle by the search).
+  const folderGrid = useFolderGrid()
   const inFolder = explorer.current !== null
 
   const [editor, setEditor] = useState<EditorState | null>(null)
@@ -166,6 +191,11 @@ function Home() {
     if (typeof folderId === 'number') setOpen(folderId, true)
     openEditor({ kind: 'task', mode: 'edit', folderId, date })
   }
+  // A dated task (or a day) in the Calendar app, there.
+  const navigate = useNavigate()
+  const showInCalendar = (on: string, taskId?: number) =>
+    void navigate({ to: '/calendar', search: { day: on, task: taskId } })
+
   // After saving, open the folders leading to the task so it's on screen.
   const revealTask = (id: number) => {
     const latest = queryClient.getQueryData(tasksTreeQueryOptions.queryKey)
@@ -250,7 +280,8 @@ function Home() {
         if (task) openEditor({ kind: 'delete-task', task })
       }
     },
-    onNew: newTask,
+    // Nothing pointed at: the folder the grid shows (else top level).
+    onNew: (pointed) => newTask(pointed ?? explorer.newIn()),
     onComplete: complete,
     onToggleDone: toggleStatus,
     onToggleLayout: toggleLayout,
@@ -324,7 +355,7 @@ function Home() {
       <div
         className={cn(
           'contents',
-          inFolder && view.layout === 'folders' && 'max-lg:hidden',
+          inFolder && view.layout === 'folders' && folderGrid.classes.outside,
         )}
       >
         <TreeDndProvider
@@ -376,6 +407,7 @@ function Home() {
               Done
             </ViewButton>
           </ButtonGroup>
+          {view.layout === 'folders' && <FolderLayoutToggle />}
           <ButtonGroup aria-label="Layout">
             <Hint label={`Group in folders (${keyLabel('tasks.layout')})`}>
               <ViewButton
@@ -451,7 +483,11 @@ function Home() {
         <>
           {/* Phones show the folders view as a grid, but filtered (search,
               day) as a tree. */}
-          <div ref={treeRef} className={cn(grid && 'max-lg:hidden')}>
+          <div
+            ref={treeRef}
+            data-view={view.status}
+            className={cn(grid && folderGrid.classes.tree)}
+          >
             <TreeDndProvider
               tree={tree}
               shown={shown}
@@ -475,6 +511,7 @@ function Home() {
               ) : (
                 <TaskList
                   tasks={flat}
+                  status={view.status}
                   pathOf={pathOf}
                   onEdit={openEditor}
                   onComplete={complete}
@@ -484,7 +521,7 @@ function Home() {
             </TreeDndProvider>
           </div>
           {grid && (
-            <div className="lg:hidden">
+            <div className={folderGrid.classes.grid} data-view={view.status}>
               <TreeDndProvider
                 tree={tree}
                 shown={shown}
@@ -515,6 +552,9 @@ function Home() {
         onChange={openEditor}
         onComplete={complete}
         onSaved={revealTask}
+        onShowInCalendar={(task) =>
+          task.dueAt && showInCalendar(todayName(task.dueAt), task.id)
+        }
       />
       <GlobalSearch
         open={globalSearch.open}
@@ -527,6 +567,7 @@ function Home() {
         selected={day ? parseISO(day) : undefined}
         onNewTask={(date) => newTask(null, date)}
         onShowDay={(date) => setDay(todayName(date))}
+        onOpenCalendar={(date) => showInCalendar(todayName(date))}
       />
       <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
       <AppFooter />
@@ -548,3 +589,6 @@ function ViewButton({
 }
 
 const noop = () => {}
+
+/** How long a ticked-off task stays before it's gone (its fade included). */
+const LEAVE_MS = 1300

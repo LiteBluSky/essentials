@@ -644,6 +644,54 @@ export function localTime(now: Date, timeZone: string) {
   }).format(now)
 }
 
+/**
+ * The next two weeks as the model should read dates: "Today: Thursday
+ * 2026-12-10 · Tomorrow: Friday 2026-12-11 · Saturday 2026-12-12 …", in
+ * `timeZone`. Models are bad at calendar arithmetic ("Friday", "the 20th"):
+ * they look the day up here instead of working it out.
+ */
+export function dayTable(now: Date, timeZone: string, days = 14) {
+  // Today's date there, then whole calendar days on from it (in UTC, so no
+  // DST change can skip or repeat one).
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now)
+  const part = (type: string) =>
+    Number(today.find((p) => p.type === type)?.value)
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'UTC',
+    weekday: 'long',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  })
+  const out: Array<string> = []
+  for (let i = 0; i < days; i++) {
+    const date = new Date(
+      Date.UTC(part('year'), part('month') - 1, part('day') + i, 12),
+    )
+    const parts = fmt.formatToParts(date)
+    const get = (type: string) => parts.find((p) => p.type === type)?.value
+    const day = `${get('weekday')} ${get('year')}-${get('month')}-${get('day')}`
+    out.push(i === 0 ? `Today: ${day}` : i === 1 ? `Tomorrow: ${day}` : day)
+  }
+  return out.join(' · ')
+}
+
+/** How to read dates, for every prompt that can set one. */
+export function datePrompt(now: string, timeZone: string) {
+  const at = new Date(now)
+  return [
+    `The user's local time is ${localTime(at, timeZone)} (day/month/year, ${timeZone}).`,
+    `The next days (YYYY-MM-DD): ${dayTable(at, timeZone)}.`,
+    'Take every date from that list (a weekday means the next one to come; "next week" is the Monday after this week); never work out a weekday or date yourself. For a date further away, count on from the list. Give due times in the user\'s local time.',
+    "If the user gave no day or time, leave `due` out: never guess one. After setting a due date, check the `due` the tool returns against what the user asked and fix it with update_item if it's wrong; say the day in your reply.",
+  ].join(' ')
+}
+
 /** The instant of a local wall-clock time (`YYYY-MM-DD[THH:mm]`) in
  * `timeZone`. A day alone lands at `defaultHour`. */
 export function zonedTime(

@@ -4,10 +4,11 @@ import { z } from 'zod'
 
 import { useUi } from '@/stores/ui'
 
-// The phone grid (`components/folder-explorer.tsx`): below `lg` the folder
-// apps (Bookmarks, Notes, Tasks, Contacts, Passwords) show one folder at a
-// time as a grid of tiles, like a phone's file manager, instead of the
-// tree. The folder open is in the URL (`?folder=<id>`, none = top level),
+// The folder grid (`components/folder-explorer.tsx`): the folder apps
+// (Bookmarks, Notes, Tasks, Contacts, Passwords) show one folder at a time
+// as a grid of tiles, like a phone's file manager, instead of the tree:
+// always on phones (below `lg`), and on desktop too unless the tree is
+// picked (`folderLayout` in stores/ui.ts, the toggle by the search box). The folder open is in the URL (`?folder=<id>`, none = top level),
 // so the phone's back button goes back up, and remembered per app
 // (`useUi().explorerFolders`) so switching apps and back finds it again.
 
@@ -21,6 +22,27 @@ export const PHONE_QUERY = '(width < 64rem)'
 
 export function isPhone() {
   return typeof window !== 'undefined' && window.matchMedia(PHONE_QUERY).matches
+}
+
+/** Is the grid on screen (a phone, or the grid picked on desktop)?
+ * Browser only. */
+export function usesGrid() {
+  return isPhone() || useUi.getState().folderLayout === 'grid'
+}
+
+/** The grid picked for desktop (live), and the classes that show the tree
+ * or the grid to match: `tree` / `grid` on their wrappers, `outside` on
+ * what a folder's page hides (the quick lists). */
+export function useFolderGrid() {
+  const grid = useUi((s) => s.folderLayout === 'grid')
+  return {
+    grid,
+    classes: {
+      tree: grid ? 'hidden' : 'max-lg:hidden',
+      grid: grid ? '' : 'lg:hidden',
+      outside: grid ? 'hidden' : 'max-lg:hidden',
+    },
+  }
 }
 
 /** The `?folder=` search param, on each folder app's route. */
@@ -70,7 +92,7 @@ export function restoreFolder(
     location: ParsedLocation
   },
 ) {
-  if (cause !== 'enter' || search.folder !== undefined || !isPhone()) return
+  if (cause !== 'enter' || search.folder !== undefined || !usesGrid()) return
   const folder = useUi.getState().explorerFolders[app]
   if (folder == null) return
   const params = new URLSearchParams(location.searchStr)

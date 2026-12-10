@@ -309,7 +309,7 @@ function DatabaseRow({
             <Button
               type="button"
               size="icon-sm"
-              variant="ghost"
+              variant="destructive"
               aria-label={`Remove ${name}`}
               onClick={onRemove}
             >

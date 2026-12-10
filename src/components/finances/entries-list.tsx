@@ -17,12 +17,13 @@ export function EntriesList({
   onOpen: (entry: FinanceEntry) => void
 }) {
   return (
-    <ul className="flex flex-col">
+    <ul data-nav="list" className="flex flex-col">
       {entries.map((e) => {
         const c = category(e.category)
         return (
           <li key={e.id}>
             <Button
+              data-nav-item
               variant="ghost"
               className="h-auto w-full justify-start gap-3 py-2 font-normal"
               onClick={() => onOpen(e)}

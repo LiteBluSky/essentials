@@ -6,7 +6,6 @@ import {
   ExplorerPath,
   FolderTile,
   ItemTile,
-  countLabel,
 } from '@/components/folder-explorer'
 import { Button } from '@/components/ui/button'
 import type { Folder } from '@/db/schema'
@@ -64,12 +63,7 @@ export function PasswordExplorer({
             <FolderTile
               key={child.folder.id}
               folder={child.folder}
-              detail={countLabel(
-                child.passwordCount,
-                'password',
-                'passwords',
-                child.folders.length,
-              )}
+              count={child.passwordCount}
               menu={
                 <FolderMenuItems node={child} onEdit={onEdit} onExpand={noop} />
               }

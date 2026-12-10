@@ -21,7 +21,6 @@ const GROUPS: Array<ShortcutGroup> = [
       COMMON.stopJarvis,
       COMMON.reference,
       COMMON.assistant,
-      COMMON.hideAssistant,
       COMMON.newChat,
       { id: 'global.newFolder', action: 'New folder' },
       COMMON.prevApp,

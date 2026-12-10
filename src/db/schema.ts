@@ -503,6 +503,18 @@ export const chatMessages = sqliteTable(
 // LLM key and the ntfy reminder target. One row per key (see SETTINGS in
 // src/lib/settings.ts); a missing row falls back to the env var of the same
 // name.
+// Per profile (it lives in the data's database, unlike `settings`, which
+// is only ever the local file): what one profile shows, e.g. the apps it
+// hides (`HIDDEN_APPS`, a JSON array of app paths). Copied with the data.
+export const profileSettings = sqliteTable('profile_settings', {
+  key: text().primaryKey(),
+  value: text().notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date())
+    .$onUpdate(() => new Date()),
+})
+
 export const settings = sqliteTable('settings', {
   key: text().primaryKey(),
   value: text().notNull(),

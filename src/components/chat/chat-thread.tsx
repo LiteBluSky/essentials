@@ -494,7 +494,7 @@ function FoundMarker({
 
 /**
  * The message box under the conversation: Enter sends, Shift+Enter is a
- * new line, Esc leaves it (so Alt+H / Alt+L and `z` work). `s` (or a
+ * new line, Esc leaves it (so Alt+H / Alt+L and `z` work). Ctrl+` (or a
  * tap) comes back. Not focused on its own.
  */
 export function ChatComposer({
@@ -517,7 +517,7 @@ export function ChatComposer({
   /** Stop (the button while busy, or Esc in the box): calls the message
    * off; its text comes back. */
   onCancel: () => void
-  /** `s` focuses it (no dialog open). */
+  /** Ctrl+` focuses it (no dialog open). */
   enabled: boolean
   /** It takes items mentioned from the global search (default: enabled). */
   mentions?: boolean
@@ -563,10 +563,12 @@ export function ChatComposer({
   useEffect(() => {
     if (!enabled) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
-      if (!isShortcut(e, 'global.assistant')) return
+      // Ctrl+`: into the box, or out of it again (even while typing).
+      if (e.defaultPrevented || !isShortcut(e, 'global.assistant')) return
+      if (!ref.current?.offsetParent) return
       e.preventDefault()
-      ref.current?.focus()
+      if (document.activeElement === ref.current) ref.current.blur()
+      else ref.current.focus()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

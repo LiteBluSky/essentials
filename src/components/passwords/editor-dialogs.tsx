@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useRecordView } from '@/stores/recents'
 import {
   BookmarkIcon,
   CopyIcon,
@@ -93,6 +94,18 @@ export function EditorDialogs({
     state?.kind === 'password' && state.mode === 'view'
       ? passwords.find((p) => p.id === state.passwordId)
       : undefined
+  // Shown: one of the global search's recents.
+  useRecordView(
+    open && viewed
+      ? {
+          app: 'passwords',
+          kind: 'item',
+          id: viewed.id,
+          label: viewed.name,
+          path: folderPath(tree, viewed.folderId).join(' / '),
+        }
+      : null,
+  )
 
   return (
     <>
@@ -305,7 +318,7 @@ function PasswordView({
 
       <DialogFooter className="flex-row flex-wrap items-center justify-end">
         <Button
-          variant="ghost"
+          variant="destructive"
           aria-label="Delete"
           className="mr-auto max-lg:w-8 max-lg:p-0!"
           onClick={() => onDelete(password)}

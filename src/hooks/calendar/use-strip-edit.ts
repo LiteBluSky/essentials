@@ -9,7 +9,10 @@ import type { CalendarColor } from '@/lib/calendar/colors'
 import { isoDay, parseDay } from '@/lib/calendar/layout'
 import { calendarQueryOptions, updateEvent } from '@/server/calendar.functions'
 
-// Moving and resizing the Calendar's strips with the pointer.
+// Moving and resizing the Calendar's strips with the pointer. A task's
+// strip (open, this profile's) moves the same way, to another due day
+// (`onMoveTask`; one day, no handles), and a click opens it instead of
+// selecting it.
 //
 // Mouse / pen: press a strip and drag to move it; a click selects it (its
 // ends then show handles: drag one to make it longer or shorter; a click on
@@ -29,7 +32,16 @@ const SLOP = 8
 
 export type StripEdge = 'start' | 'end'
 
+/** A task as the Calendar has it (its strip). */
+export type StripTask = {
+  id: number
+  title: string
+  dueAt: Date
+  completedAt: Date | null
+}
+
 type Press = {
+  kind: 'event' | 'task'
   id: number
   mode: 'move' | StripEdge
   touch: boolean
@@ -63,16 +75,27 @@ function buzz(ms: number) {
 export function useStripEdit({
   events,
   onEdit,
+  tasks,
+  onOpenTask,
+  onMoveTask,
 }: {
   events: Array<CalendarEvent>
   onEdit: (event: CalendarEvent) => void
+  tasks: Array<StripTask>
+  /** A task strip clicked / tapped. */
+  onOpenTask: (task: StripTask) => void
+  /** A task strip dropped on another day (`YYYY-MM-DD`). */
+  onMoveTask: (task: StripTask, day: string) => void
 }) {
   const queryClient = useQueryClient()
   const [selectedId, setSelectedId] = useState<number | null>(null)
-  /** Touch: the strip held long enough to be grabbed (drawn lifted). */
-  const [grabbedId, setGrabbedId] = useState<number | null>(null)
+  /** Touch: the strip held long enough to be grabbed (drawn lifted), by
+   * its strip key (`event-1`, `task-2`). */
+  const [grabbedKey, setGrabbedKey] = useState<string | null>(null)
   /** The days a strip being dragged would get. */
   const [preview, setPreview] = useState<{
+    key: string
+    kind: 'event' | 'task'
     id: number
     start: string
     end: string
@@ -88,7 +111,7 @@ export function useStripEdit({
   const busy = useRef(false)
   const lastPointer = useRef('mouse')
 
-  const latest = { events, onEdit }
+  const latest = { events, onEdit, tasks, onOpenTask, onMoveTask }
   const latestRef = useRef(latest)
   latestRef.current = latest
 
@@ -101,7 +124,7 @@ export function useStripEdit({
     clearTimers()
     press.current = null
     busy.current = false
-    setGrabbedId(null)
+    setGrabbedKey(null)
     setPreview(null)
   }
 
@@ -168,15 +191,30 @@ export function useStripEdit({
       }
       const now = previewRef.current
       if (now?.start !== start || now.end !== finish) {
-        setPreview({ id: p.id, start, end: finish })
+        setPreview({
+          key: `${p.kind}-${p.id}`,
+          kind: p.kind,
+          id: p.id,
+          start,
+          end: finish,
+        })
       }
     }
     const onUp = () => {
       const p = press.current
       if (!p) return
       const to = previewRef.current
-      const event = latestRef.current.events.find((e) => e.id === p.id)
       end()
+      if (p.kind === 'task') {
+        const task = latestRef.current.tasks.find((t) => t.id === p.id)
+        if (!task) return
+        if (!p.moved) latestRef.current.onOpenTask(task)
+        else if (to && to.start !== p.start) {
+          latestRef.current.onMoveTask(task, to.start)
+        }
+        return
+      }
+      const event = latestRef.current.events.find((e) => e.id === p.id)
       if (!event) return
       if (p.moved) {
         if (to && (to.start !== event.startDay || to.end !== event.endDay)) {
@@ -208,33 +246,63 @@ export function useStripEdit({
   }, [])
 
   const begin = (
-    event: CalendarEvent,
+    target: { kind: 'event' | 'task'; id: number; start: string; end: string },
     mode: Press['mode'],
     e: React.PointerEvent,
   ) => {
     clearTimers()
     const touch = e.pointerType === 'touch'
     press.current = {
-      id: event.id,
+      kind: target.kind,
+      id: target.id,
       mode,
       touch,
       // A handle drags at once (it's `touch-none`); a strip under a finger
       // only once held.
       active: !touch || mode !== 'move',
       moved: false,
-      wasSelected: selectedId === event.id,
+      wasSelected: target.kind === 'event' && selectedId === target.id,
       x: e.clientX,
       y: e.clientY,
-      grabDay: dayAtPoint(e.clientX, e.clientY) ?? event.startDay,
-      start: event.startDay,
-      end: event.endDay,
+      grabDay: dayAtPoint(e.clientX, e.clientY) ?? target.start,
+      start: target.start,
+      end: target.end,
     }
     busy.current = press.current.active && touch
   }
 
+  /** Touch: holding grabs the strip, holding longer (still) opens its
+   * menu. */
+  const holdTimers = (
+    e: React.PointerEvent,
+    kind: 'event' | 'task',
+    id: number,
+  ) => {
+    if (e.pointerType !== 'touch') return
+    const { clientX: x, clientY: y } = e
+    timers.current = [
+      setTimeout(() => {
+        const p = press.current
+        if (!p) return
+        p.active = true
+        busy.current = true
+        setGrabbedKey(`${kind}-${id}`)
+        buzz(10)
+      }, HOLD_MS),
+      setTimeout(() => {
+        const p = press.current
+        if (!p || p.moved) return
+        end()
+        if (kind === 'event') setSelectedId(id)
+        setMenu({ kind, id, x, y })
+        buzz(15)
+      }, MENU_MS),
+    ]
+  }
+
   return {
     selectedId,
-    grabbedId,
+    grabbedKey,
     preview,
     menu,
     busy,
@@ -248,27 +316,26 @@ export function useStripEdit({
       // A strip is grabbed, not the start of a new range on its day.
       e.stopPropagation()
       if (e.button !== 0) return
-      begin(event, 'move', e)
-      if (e.pointerType !== 'touch') return
-      const { clientX: x, clientY: y } = e
-      timers.current = [
-        setTimeout(() => {
-          const p = press.current
-          if (!p) return
-          p.active = true
-          busy.current = true
-          setGrabbedId(p.id)
-          buzz(10)
-        }, HOLD_MS),
-        setTimeout(() => {
-          const p = press.current
-          if (!p || p.moved) return
-          end()
-          setSelectedId(event.id)
-          setMenu({ id: event.id, x, y })
-          buzz(15)
-        }, MENU_MS),
-      ]
+      begin(
+        {
+          kind: 'event',
+          id: event.id,
+          start: event.startDay,
+          end: event.endDay,
+        },
+        'move',
+        e,
+      )
+      holdTimers(e, 'event', event.id)
+    },
+
+    /** A task's strip: dragged to another day; a click opens it. */
+    onTaskPointerDown(task: StripTask, day: string, e: React.PointerEvent) {
+      lastPointer.current = e.pointerType
+      e.stopPropagation()
+      if (e.button !== 0) return
+      begin({ kind: 'task', id: task.id, start: day, end: day }, 'move', e)
+      holdTimers(e, 'task', task.id)
     },
 
     onHandlePointerDown(
@@ -280,17 +347,31 @@ export function useStripEdit({
       e.stopPropagation()
       if (e.button !== 0) return
       e.preventDefault()
-      begin(event, edge, e)
+      begin(
+        {
+          kind: 'event',
+          id: event.id,
+          start: event.startDay,
+          end: event.endDay,
+        },
+        edge,
+        e,
+      )
     },
 
     /** Right click. (A finger's long press is timed above; the browser's
      * own menu for it is only kept from opening.) */
-    onStripContextMenu(event: CalendarEvent, e: React.MouseEvent) {
+    onStripContextMenu(
+      kind: 'event' | 'task',
+      id: number,
+      e: React.MouseEvent,
+    ) {
       e.preventDefault()
+      e.stopPropagation()
       if (lastPointer.current === 'touch') return
       end()
-      setSelectedId(event.id)
-      setMenu({ id: event.id, x: e.clientX, y: e.clientY })
+      if (kind === 'event') setSelectedId(id)
+      setMenu({ kind, id, x: e.clientX, y: e.clientY })
     },
   }
 }

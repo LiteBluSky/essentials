@@ -1,5 +1,6 @@
 import { format, isToday } from 'date-fns'
-import { ListFilterIcon, PlusIcon } from 'lucide-react'
+import { CalendarDaysIcon, ListFilterIcon, PlusIcon } from 'lucide-react'
+import { Hint } from '@/components/hint'
 import { createContext, use, useMemo, useRef, useState } from 'react'
 import type { ComponentProps } from 'react'
 
@@ -93,6 +94,7 @@ export function CalendarDialog({
   selected,
   onNewTask,
   onShowDay,
+  onOpenCalendar,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -103,6 +105,8 @@ export function CalendarDialog({
   onNewTask: (date: Date) => void
   /** Filter the list to this day's tasks. */
   onShowDay: (date: Date) => void
+  /** This day in the Calendar app (strips and all). */
+  onOpenCalendar: (date: Date) => void
 }) {
   const byDay = useMemo(() => {
     const map = new Map<string, Array<Task>>()
@@ -152,6 +156,10 @@ export function CalendarDialog({
               onShowDay(date)
               onOpenChange(false)
             }}
+            onOpenCalendar={(date) => {
+              onOpenChange(false)
+              onOpenCalendar(date)
+            }}
           />
         </TasksByDay>
       </DialogContent>
@@ -165,11 +173,13 @@ function CalendarBody({
   initial,
   onNewTask,
   onShowDay,
+  onOpenCalendar,
 }: {
   byDay: ReadonlyMap<string, Array<Task>>
   initial?: Date
   onNewTask: (date: Date) => void
   onShowDay: (date: Date) => void
+  onOpenCalendar: (date: Date) => void
 }) {
   const [date, setDate] = useState(() => initial ?? new Date())
   const keys = useCalendarKeys(date, setDate)
@@ -218,6 +228,17 @@ function CalendarBody({
       </div>
       <CalendarKeysHint action="show its tasks" actionKey="Enter" />
       <DialogFooter>
+        <Hint label="Open in Calendar">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Open in Calendar"
+            className="sm:mr-auto"
+            onClick={() => onOpenCalendar(date)}
+          >
+            <CalendarDaysIcon />
+          </Button>
+        </Hint>
         <Button variant="outline" onClick={() => onShowDay(date)}>
           <ListFilterIcon data-icon="inline-start" />
           Show {format(date, 'd MMM')}

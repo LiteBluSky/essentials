@@ -96,17 +96,15 @@ export function AssistantSidebar() {
       if (panel.current) fn(panel.current)
     })
 
-  // `s` focuses the message box (opening the panel first), Shift+S hides
-  // the panel; not while typing or with a dialog open.
+  // Ctrl+` opens the panel and focuses its message box, or closes it;
+  // even while typing, not with a dialog open.
   useEffect(() => {
     if (!enabled || !desktop) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.defaultPrevented || !isShortcut(e, 'global.assistant')) return
       if (overlayOpen()) return
-      const hide = isShortcut(e, 'global.hideAssistant')
-      if (!hide && !isShortcut(e, 'global.assistant')) return
       e.preventDefault()
-      if (hide) {
+      if (useJarvis.getState().panelOpen) {
         setOpen(false)
         return
       }
@@ -260,7 +258,7 @@ export function AssistantSidebar() {
               busy={!!run}
               onSend={onSend}
               onCancel={() => cancelChat('panel')}
-              // `s` is handled here (it opens the panel too).
+              // Ctrl+` is handled here (it opens the panel too).
               enabled={false}
               mentions={desktop}
             />

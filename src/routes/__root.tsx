@@ -25,6 +25,9 @@ import { useUi } from '@/stores/ui'
 import TanStackQueryDevtools from '../integrations/tanstack-query/devtools'
 
 import appCss from '../styles.css?url'
+import { VimKeys } from '@/components/vim-keys'
+import { useRecents } from '@/stores/recents'
+import { hiddenAppsQueryOptions } from '@/server/apps.functions'
 
 import type { QueryClient } from '@tanstack/react-query'
 
@@ -33,6 +36,9 @@ interface MyRouterContext {
 }
 
 export const Route = createRootRouteWithContext<MyRouterContext>()({
+  // The apps this profile hides: the navbar renders right on the server.
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(hiddenAppsQueryOptions),
   head: () => ({
     meta: [
       {
@@ -88,6 +94,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             <ProfileSwitcher />
             <ToastEscape />
             <ToastUndo />
+            <VimKeys />
             <SwipeApps />
             <JarvisActivity />
             {/* One Jarvis panel for the whole app (desktop): it never
@@ -122,6 +129,7 @@ function AppShell() {
   useEffect(() => {
     void useJarvis.persist.rehydrate()
     void useUi.persist.rehydrate()
+    void useRecents.persist.rehydrate()
     // The theme-color tag is the head script's, outside React: put it back
     // if React ever re-rendered the head.
     applyThemeColor(document.documentElement.classList.contains('dark'))

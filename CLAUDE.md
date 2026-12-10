@@ -93,6 +93,12 @@ it. Add new tasks there rather than doing unplanned work.
   items that open a dialog end with "…"; delete confirms `Delete “X”?`
   with "This can’t be undone." where there's no bin; done toasts name the
   item (`Deleted “X”`, `Moved “X” to the bin`); errors "Couldn't …".
+- **Anything that deletes is red**: every button that deletes stored data
+  or starts a delete (Delete in a details view, a row's trash, Clear
+  history, Stop it, Delete forever, removing a database) is
+  `variant="destructive"`, like the confirm's action and the menus'
+  `variant="destructive"` Delete items. A ✕ that only clears a field or
+  drops an attachment / a form row isn't.
 
 ## Apps
 
@@ -133,7 +139,9 @@ Each app is self-contained and namespaced; only the shell is shared.
   `server/databases.*.ts`, `server/database-copy.server.ts`,
   `components/profile-switcher.tsx`), `ui/`.
 - Apps don't import from each other (one exception: Calendar opens a
-  task in Tasks' own dialogs, `components/calendar/task-dialog.tsx`). The tree code (keyboard hook, DnD,
+  task in Tasks' own dialogs, `components/calendar/task-dialog.tsx`, and
+  uses Tasks' `useCompleteTask`, `useSetDue`, `DueSubmenu` and
+  `dueOn` / `taskTone` for its task strips). The tree code (keyboard hook, DnD,
   folder form/select) is duplicated per app on purpose for now (see
   TASKS.md); keep the copies behaving alike.
 - **Adding an app**: route + `APPS` entry + its namespaced files + tables
@@ -405,9 +413,13 @@ strip dialog work this way; Finances and Settings keep their buttons. Theme: Lig
 before first paint, and sets `theme-color` to match, so a phone's status
 bar follows the theme). Page titles are `<App> · ${APP_NAME}`.
 
-**Phone grid** (below `lg`; Bookmarks, Notes, Tasks' folders view,
-Contacts, Passwords): instead of the tree, one folder at a time as a grid
-of tiles, like a phone's file manager (`components/folder-explorer.tsx`:
+**Folder grid** (the default at every width; Bookmarks, Notes, Tasks'
+folders view, Contacts, Passwords): instead of the tree, one folder at a
+time as a grid of tiles. On desktop a Grid / Tree toggle by the search box
+(`FolderLayoutToggle`, `folderLayout` in `stores/ui.ts`, persisted) brings
+the tree back; phones always grid. `useFolderGrid()` gives the wrapper
+classes, `usesGrid()` replaces "is a phone" (`restoreFolder`, `newIn`,
+`reveal`); the trees' `a` creates in the folder shown, like a phone's file manager (`components/folder-explorer.tsx`:
 `ExplorerPath`, `FolderTile`, `ItemTile`; each app's
 `components/<app>/<x>-explorer.tsx` fills it with its own tiles and its
 tree's menus, `FolderMenuItems` / `<Item>MenuItems`, on a long press /
@@ -420,7 +432,7 @@ top level): a tap opens it as a new history entry, so the phone's back
 button goes up, and the path above the grid (back button + `Breadcrumb`)
 goes up too, back in history when that's where the page came from
 (`explorerFrom` in the history state), else in its place (`useExplorer`).
-It's remembered per app (`explorerFolders`, this visit) and reopened when
+Going into a folder focuses its first tile, going back up the folder just left (`useTileFocus`). It's remembered per app (`explorerFolders`, this visit) and reopened when
 the app is entered again on a phone (`restoreFolder` in `beforeLoad`, only
 for `cause: 'enter'`). The header's New folder / New <item> create in the
 folder shown (`newIn()`, phones only); the quick lists (Favourites,
@@ -435,7 +447,23 @@ its `<main>`): the database in use on the left (Local, or the remote's
 name; its URL / the local path as a tooltip; `databasesQueryOptions`,
 prefetched by each app's loader) and the running version on the right
 (`APP_VERSION` in `lib/config.ts`: package.json's version, injected by
-Vite's `define` as `__APP_VERSION__`). `mt-auto` keeps it at the bottom,
+Vite's `define` as `__APP_VERSION__`).
+
+**Apps per profile** (Settings → Apps, `components/apps-settings.tsx`):
+each profile can hide apps (`HIDDEN_APPS` in `profile_settings`, a
+key/value table in the profile's own database, unlike `settings`; in
+`TABLES`, so Copy carries it). `useVisibleApps()`
+(`hooks/use-visible-apps.ts`, `hiddenAppsQueryOptions` prefetched by the
+root route's loader) feeds the navbar, `PhoneNav`, the app switcher,
+Alt+H / Alt+L, the swipe and the global search's groups; `/` redirects
+to the first shown app. A hidden app's URL still opens. At least one app
+stays shown.
+
+**Recents** (`stores/recents.ts`, localStorage `recents`, per profile):
+an item's details opening (`useRecordView` in each `editor-dialogs.tsx`),
+a link opened (`useRecordLink`) or any global search pick is recorded with
+its name and path; the global search lists the latest `RECENT_LIMIT` (8)
+as "Recent" first while its box is empty. `mt-auto` keeps it at the bottom,
 so the page's `<main>` is `min-h-dvh` (Chat: `h-dvh`). On phones it's
 at the very bottom of the `MobileDock` instead (under the field and the apps)
 (`AppFooter inDock`; styles.css hides the page's own), so it's always in
@@ -604,9 +632,15 @@ createdAt`.
   to the search for touch screens. The open view hides folders whose tasks
   are all done (but keeps never-used empty ones); the done view shows only
   folders with completed tasks (`filterStatus`) — at most a week's worth,
-  since older completed tasks are purged. The flat list is in the
-  order to do them (`byDue`: open tasks with no due date first, oldest
-  first, then due ones soonest first; completed: latest first), shown as a grid of cards
+  since older completed tasks are purged. A task ticked off (or reopened)
+  stays in the view `LEAVE_MS` (1.3 s), struck through, then fades out
+  (the `leaving` set in `routes/tasks.tsx`, `LEAVING` classes keyed
+  on the wrapper's `data-view` and the row's `data-done`); its box pops
+  (`task-pop` in `styles.css`). The flat list is in the
+  order to do them (`byDue`; completed: latest first), **grouped by day**
+  after hydration (`groupTasks`: No due date first, then Overdue, Today,
+  Tomorrow, the weekdays, Later; done: by the day completed), each group a heading
+  and a grid of cards
   (`TaskCard` in `task-tree.tsx`; 1 / 2 / 3 columns), all the same size:
   box, folder path, due / age and menu on top (an open task with no due
   date, just something to do, also gets a dashed edge and a
@@ -614,8 +648,9 @@ createdAt`.
   and the description (3 lines, references as `@Name`), each cut short
   with an ellipsis (`line-clamp`). The title button stretches over the
   card (a click anywhere opens it) and is the tree keys' item; in the
-  grid (`data-grid`) `h`/`j`/`k`/`l` and the arrows move left / down /
-  up / right between the cards (`gridStep` in `use-tree-keyboard.ts`,
+  grid (`data-grid`, one per group) `h`/`j`/`k`/`l` and the arrows move left / down /
+  up / right between the cards, on into the next / previous group at
+  its edge (`gridStep` in `use-tree-keyboard.ts`,
   columns read from the grid's CSS). Drag and drop only in open + folders.
   Move up/down steps past hidden (completed) siblings (`shown` in
   `tree-dnd.tsx`).
@@ -656,12 +691,22 @@ createdAt`.
   new-task form due that day (`EditorState.date`). It opens on the filtered day, else today. Like the
   global search, it acts once fully closed and doesn't return focus then
   (`returnFocus`, reset when it next opens), so the form keeps focus.
+- **Rescheduling**: every task menu has **Due ›** (`DueSubmenu` in
+  `task-tree.tsx`: `duePresets` Today / Tomorrow / This weekend / Next
+  week, keeping the time via `dueOn`, or No due date), and the form has
+  the same days as chips under Due. Both go through `setTaskDue`
+  (`useSetDue`: optimistic in the tree and the Calendar, a toast naming
+  the day with Undo; re-arms the reminder). A dated task's details have
+  "Show in Calendar" (`/calendar?day=…&task=…`, which focuses its strip),
+  Tasks' calendar dialog "Open in Calendar".
 - **Up next** (`up-next.tsx`, `upNext`; the only list above the search):
   one day's open tasks, earliest first, titled with the day ("Up next ·
   today"). Today's, including anything still open from earlier days
   (overdue, or undated and left over); if none, the next day that has any
   (tomorrow, Friday…) — never several future days mixed. The first 9 have
-  keys `1`–`9`. After hydration only (the browser's day).
+  keys `1`–`9`. Today's shows its progress once something is done ("2 of
+  5 done" + a `Progress` bar) and lists what was ticked off today after
+  the open ones. After hydration only (the browser's day).
 - Clicking a task / `o` / Enter opens its details (`TaskView` in
   `editor-dialogs.tsx`): path, title, description, due/created/completed dates;
   `c` completes, `e` edits, `d` deletes. The form is Task (focused),
@@ -798,8 +843,9 @@ resets it. While the `@` list is open it keeps ↑/↓.
 panel floating on the right instead (`AssistantSidebar`,
 `components/assistant-sidebar.tsx`): rounded, translucent with a blur,
 `z-30`; header with New conversation, Open in Chat and Hide (collapsed: a
-round button in the corner; `s` opens it and focuses the box,
-`Shift+S` hides it — not while typing). It's a real
+round button in the corner; **Ctrl+`** (the key left of 1, matched on
+`e.code`) toggles it: opens it and focuses the box, or closes it, even
+while typing; not with a dialog open). It's a real
 Chat conversation (`streamChatMessage`; Chat's `ChatThread` and
 `ChatComposer`, so markers with Open / Undo), carried on across requests
 and pages until New; the id is in `assistant:conversation`, open/closed in
@@ -807,12 +853,12 @@ and pages until New; the id is in `assistant:conversation`, open/closed in
 the page re-centres left of it (`body` padding-right in `styles.css`) and
 toasts move left of it. The panel and the phones' field live in
 `__root.tsx`; a page's `AssistantBox` is the field from `lg` to `xl` only
-(CSS shows one Jarvis at a time, and only that one takes `s`). Finances
+(CSS shows one Jarvis at a time, and only that one takes Ctrl+`). Finances
 and Calendar render it with `phonesOnly`: nothing in the page (they keep
 their room); their loaders prefetch `assistantEnabledQueryOptions`.
 
 The field is laid out exactly like Chat's box (`ChatComposer`) at every
-width: the textarea (same placeholder), then a bottom row with the `s`
+width: the textarea (same placeholder), then a bottom row with the Ctrl+`
 hint (desktop), the mic (leftmost on phones), the paperclip and the web
 search globe, and the filled ↑ send button on the right. Keep the two
 alike.
@@ -836,7 +882,7 @@ long one scrolls clear of it, and
 to lift the toasts above it.
 
 `AssistantBox` (`src/components/assistant-box.tsx`) is a field right under
-each app's header (not focused on load: `s` or a tap goes in): type or
+each app's header (not focused on load: Ctrl+` or a tap goes in): type or
 dictate a sentence, Enter (Shift+Enter = newline).
 
 **Voice messages** (here and in Chat's box, so the panel too; the mic,
@@ -909,7 +955,13 @@ it report the cost) or **Anthropic** (the official `@anthropic-ai/sdk`,
 `client.beta.messages.create`, default model `claude-opus-5-5`, effort
 `low` on 5.x models, the server-side refusal fallback `fallbacks: "default"`
 on the models that take it; cost worked out from `ANTHROPIC_PRICES`, per
-model that ran). **`tool_choice` stays `auto`** (the newest Claude models
+model that ran). **Dates**: both prompts take `datePrompt(now, timeZone)`
+(`llm.server.ts`): the browser's local time plus `dayTable`, the next 14
+days with their weekdays, so the model looks a day up instead of working
+it out (models get weekday maths wrong), and never guesses a due date that
+wasn't said. `create_task` returns the stored `due` and `update_item`'s
+detail names it (`localTime`), so the model checks it and quotes the real
+day. **`tool_choice` stays `auto`** (the newest Claude models
 reject a forced call, so the prompt asks for one) and **no `temperature`**
 (Anthropic's current API version rejects it). The tools, in one neutral
 shape (`ACTION_TOOLS` in `assistant.server.ts`; carried out by
@@ -1137,7 +1189,7 @@ while typing / a dialog is open; help: `?` or the header keyboard button,
 `components/chat/shortcuts-dialog.tsx`, keep it in sync): `j`/`k` (`↓`/`↑`)
 step through the conversations (opening each; arrows scroll the thread
 instead when it has focus), `gg`/`G` latest/oldest, `a` new chat, `d` /
-`Delete` delete the open one (`d` again confirms), `s` focuses the message
+`Delete` delete the open one (`d` again confirms), Ctrl+` focuses the message
 box (Enter sends, Shift+Enter new line, Esc leaves it), `z` global search,
 `Alt+H` / `Alt+L` switch apps.
 
@@ -1211,9 +1263,13 @@ off on that side.
   local time (Docker: `TZ` in `compose.yaml`), once per start day
   (`sendStripReminders` in `reminders.server.ts`, run by the same
   `/api/reminders` tick). A missed day is skipped.
-- **Tasks** with a due date show as neutral outlined strips on their due
-  day (open: ○, done: ✓ struck through), only after hydration (the
-  browser's day); clicking one opens it here, in Tasks' own dialogs
+- **Tasks** with a due date show as outlined strips on their due
+  day (open: ○, done: ✓ struck through; filled yellow on its day,
+  red once overdue: `Strip.tone`), only after hydration (the
+  browser's day). An open one is **dragged to another day** like a strip
+  (`onTaskPointerDown` in `use-strip-edit.ts`; touch: hold, then drag; its
+  time kept, `useSetDue`); its ○ ticks it off; right click / a long hold
+  opens `TaskStripMenu` (Open, Complete, Due ›); a click opens it here, in Tasks' own dialogs
   (`CalendarTaskDialog`: details, complete, edit, delete; the tasks tree
   is loaded first, and any change refreshes the calendar query). Undated tasks aren't shown. The server reads them straight
   from the `tasks` table (`calendar.server.ts`), like the global search.
@@ -1436,7 +1492,21 @@ names its database).
 
 ### Keyboard
 
-**Every shortcut can be changed in the app.** `src/lib/shortcuts.ts` lists
+**Every shortcut can be changed in the app.**
+
+**hjkl everywhere** (`components/vim-keys.tsx`, mounted once in
+`__root.tsx`; the `nav.*` shortcuts, listed after every app's own groups
+in the help): in a menu, select list, tab strip or toggle group the keys
+are sent on as ←↓↑→ / Home / End (`l` opens a submenu, `h` closes it);
+in a list or grid marked `data-nav="list"` / `"grid"` (focusable items
+`data-nav-item`, a row with several buttons `data-nav-row`) j / k step
+(a grid: hjkl by column, `gridStep` in `lib/grid-nav.ts`), gg / G first /
+last, past a list's end the key goes on; in a button group, dialog footer
+or `data-nav-row` h / l move between buttons; with nothing focused the
+first key enters the folder grid; in a dialog, once nobody else took
+it, j / k scroll, gg / G top / bottom. `-` (`nav.parent`) or Shift+H
+(`tree.collapseAll`, which collapses the tree) goes up a folder in the
+grid. New lists: mark them, don't write another handler. `src/lib/shortcuts.ts` lists
 them all (`SHORTCUT_DEFS`: id → scope, default key, label; e.g.
 `tree.down`, `global.search`, `calendar.today`); the user's own keys are in
 localStorage (`shortcuts`: id → key, per browser, like the theme) and are
@@ -1470,7 +1540,7 @@ The keys below are the defaults.
   `lib/shortcuts.ts`, matched on `e.code` since Alt changes the
   character on some layouts; `useAppSwitch`). The new app's page slides
   in like a Calendar month, sideways (next from the right), all but its
-  `<header>`, so the navbar and buttons stay put (`slideIn` in
+  `<header>` and `<footer>`, so the navbar, buttons, profile and version stay put (`slideIn` in
   `use-app-switch.ts`, once the router's `onRendered` fires; each part of
   `<main>` moved with `left`, not a transform, so the fixed Jarvis field
   stays put; off with reduced motion). `Shift+H` in the four trees
@@ -1589,8 +1659,9 @@ The keys below are the defaults.
   typing or while a dialog / menu is open), `nextTheme` in `lib/theme.ts`.
 - `@` in a free-text field opens the reference suggestions (see
   References); listed in every app's shortcuts help.
-- `s` focuses the "Tell me…" field (when shown); `Esc` in it blurs it so the
-  tree keys work again.
+- Ctrl+` (`global.assistant`) toggles Jarvis: the panel opens / closes on
+  desktop; the field (or Chat's box) is focused / left. `Esc` in the field
+  blurs it too, so the tree keys work again.
 - **Ctrl+Shift+O** (⌘⇧O; `isNewChatKey` in `lib/shortcuts.ts`) starts a
   new chat with Jarvis from anywhere, even while typing (not with a dialog
   open): on Chat a new chat, on desktop a new conversation in the panel
