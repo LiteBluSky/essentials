@@ -13,7 +13,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@/components/responsive-dialog'
 import { Kbd } from '@/components/ui/kbd'
 import type { Task } from '@/db/schema'
 import { useCalendarKeys } from '@/hooks/tasks/use-calendar-keys'

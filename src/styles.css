@@ -51,12 +51,12 @@ body {
     padding-right: max(0.75rem, env(safe-area-inset-right));
   }
 
-  /* Dialogs and confirmations are sheets rising from the bottom, full
-     width, like a phone app's — not a box floating mid-screen. Command
-     palettes (search, app / profile switchers) stay at the top, where the
-     keyboard doesn't cover their results. Unlayered, so it wins over each
-     dialog's own width / position utilities. */
-  [data-slot='dialog-content']:not(:has([data-slot='command'])),
+  /* Dialogs are shadcn drawers on phones (components/responsive-dialog.tsx,
+     at most 75% of the screen high); confirmations are sheets rising from
+     the bottom like them, full width — not a box floating mid-screen.
+     Command palettes (search, app / profile switchers) stay at the top,
+     where the keyboard doesn't cover their results. Unlayered, so it wins
+     over each dialog's own width / position utilities. */
   [data-slot='alert-dialog-content'] {
     top: auto;
     bottom: 0;
@@ -64,7 +64,7 @@ body {
     translate: none;
     width: 100%;
     max-width: 100%;
-    max-height: calc(100dvh - max(1rem, env(safe-area-inset-top)));
+    max-height: 75dvh;
     overflow-y: auto;
     overscroll-behavior: contain;
     border-radius: 1rem 1rem 0 0;

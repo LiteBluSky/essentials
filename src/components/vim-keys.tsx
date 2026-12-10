@@ -36,7 +36,7 @@ const WIDGET =
 const ROW =
   '[data-nav-row], [data-slot="button-group"], [data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]'
 const DIALOG =
-  '[data-slot="dialog-content"], [data-slot="alert-dialog-content"]'
+  '[data-slot="dialog-content"], [data-slot="drawer-popup"], [data-slot="alert-dialog-content"]'
 const GG_TIMEOUT_MS = 500
 const SCROLL_STEP = 60
 

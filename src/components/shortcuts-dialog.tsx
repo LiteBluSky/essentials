@@ -9,7 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+} from '@/components/responsive-dialog'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import {
   Table,

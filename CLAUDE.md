@@ -85,9 +85,12 @@ it. Add new tasks there rather than doing unplanned work.
   Phones (below `lg`) are touch-first: no key hints anywhere (give each
   `ShortcutKey` / `Kbd` `className="max-lg:hidden"`), finger-sized
   targets (h-9 / size-9 and up), the app's name as a large title,
-  dialogs and confirmations as **bottom sheets** (`styles.css`, so every
-  `DialogContent` / `AlertDialogContent` gets it; command palettes stay at
-  the top), pressed states (`active:`) since there's no hover, and
+  dialogs as shadcn **drawers** at most 75% of the screen high, so a tap
+  above one closes it (import `Dialog` / `DialogContent` & co. from
+  `components/responsive-dialog.tsx`, never `ui/dialog`: a `Drawer`
+  below `lg`, the usual dialog above), confirmations as bottom sheets
+  capped the same (`styles.css`, every `AlertDialogContent`); command
+  palettes keep `ui/dialog`, at the top), pressed states (`active:`) since there's no hover, and
   hover-only controls shown on touch (`pointer-coarse:opacity-100`).
 - Wording, the same in every app: dialog titles "New X" / "Edit X";
   items that open a dialog end with "…"; delete confirms `Delete “X”?`
