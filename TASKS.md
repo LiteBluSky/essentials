@@ -873,3 +873,5 @@ big targets, sheets, no key hints. Every app built from the same parts.
 - [x] Grid search as a yazi-style find: n / N through matches, kept until q
 - [x] Phones: dialogs are shadcn drawers, at most 75% of the screen high
       (tap above to close); confirmations capped the same
+- [x] Calendar: the strip / task menus' submenus (Colour, Due) no longer
+      close the menu (hidden trigger for `PointMenu`)

@@ -144,7 +144,7 @@ export function TaskStripMenu({
   )
 }
 
-/** Base UI's menu, opened from code at a point. */
+/** Base UI's menu, opened from code at a point (its trigger is hidden). */
 function PointMenu({
   at,
   open,
@@ -170,6 +170,15 @@ function PointMenu({
         if (!next) onClose()
       }}
     >
+      {/* Never seen or reached: a top-level menu gets its place in the
+          floating tree from its trigger, and without one a submenu
+          (Colour, Due) counts as its sibling and closes it on opening. */}
+      <Menu.Trigger
+        aria-hidden
+        tabIndex={-1}
+        className="pointer-events-none fixed size-0 opacity-0"
+        style={at ? { left: at.x, top: at.y } : undefined}
+      />
       <Menu.Portal>
         <Menu.Positioner
           anchor={anchor}
@@ -178,7 +187,10 @@ function PointMenu({
           sideOffset={4}
           className="isolate z-50 outline-none"
         >
-          <Menu.Popup className="z-50 max-h-(--available-height) min-w-40 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95">
+          <Menu.Popup
+            finalFocus={false}
+            className="z-50 max-h-(--available-height) min-w-40 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95"
+          >
             {children}
           </Menu.Popup>
         </Menu.Positioner>
