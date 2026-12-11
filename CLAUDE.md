@@ -976,7 +976,9 @@ start from a gesture). Esc (while it talks), Stop, a new recording,
 dictation or message stops it (`stopSpeaking`). On by default, **per
 browser** (localStorage `jarvis:speak`): Settings → Voice messages →
 "Read answers aloud" (`SpeakAnswersField`, outside the saved settings,
-applies at once).
+applies at once), with a **Reading speed** `Slider` under it
+(`speechRate`, localStorage `jarvis:speak-rate`, `SPEECH_RATE` 0.5–2×,
+default 1; letting go plays a sample, `previewSpeech`).
 
 Without a transcriber the mic falls back to dictation:
 

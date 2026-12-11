@@ -8,6 +8,9 @@ import { plainReferences } from '@/lib/references'
 // or a new message cuts it off.
 
 const STORAGE_KEY = 'jarvis:speak'
+const RATE_KEY = 'jarvis:speak-rate'
+/** The reading speed: 1 = the voice's normal pace. */
+export const SPEECH_RATE = { min: 0.5, max: 2, step: 0.1, default: 1 }
 /** At most this much of an answer is read (a report isn't read out). */
 export const MAX_SPOKEN_CHARS = 1500
 
@@ -21,6 +24,30 @@ export function speechSupported() {
 export function speakAnswers() {
   if (!speechSupported()) return false
   return localStorage.getItem(STORAGE_KEY) !== 'off'
+}
+
+/** How fast answers are read (this browser), `SPEECH_RATE` bounds. */
+export function speechRate() {
+  if (typeof window === 'undefined') return SPEECH_RATE.default
+  const rate = Number(localStorage.getItem(RATE_KEY))
+  return rate >= SPEECH_RATE.min && rate <= SPEECH_RATE.max
+    ? rate
+    : SPEECH_RATE.default
+}
+
+export function setSpeechRate(rate: number) {
+  localStorage.setItem(RATE_KEY, String(rate))
+  for (const listener of listeners) listener()
+}
+
+/** A short sample at the current speed (Settings, after moving it). */
+export function previewSpeech() {
+  if (!speakAnswers()) return
+  speak(
+    browserLanguage() === 'es'
+      ? 'Así leeré mis respuestas.'
+      : 'This is how I will read my answers.',
+  )
 }
 
 export function setSpeakAnswers(on: boolean) {
@@ -182,6 +209,7 @@ export function createSpeaker(hint = ''): Speaker {
     const utterance = new SpeechSynthesisUtterance(text)
     // No voice for it here: the language alone lets the browser pick one.
     utterance.lang = voice?.lang ?? regionOf(lang)
+    utterance.rate = speechRate()
     if (voice) utterance.voice = voice
     speechSynthesis.speak(utterance)
     watchEscape()

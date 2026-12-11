@@ -911,3 +911,4 @@ big targets, sheets, no key hints. Every app built from the same parts.
       Settings → Voice messages
 - [ ] Verify on a phone: read aloud after a voice message (Android, iOS
       Safari unlock), Esc / Stop / mic cut it off
+- [x] Read aloud: a reading speed slider (0.5–2×, per device) in Settings

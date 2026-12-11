@@ -54,11 +54,16 @@ import { ASSISTANT_NAME } from '@/lib/assistant'
 import { submitOnModEnter } from '@/lib/submit-shortcut'
 import { Hint } from '@/components/hint'
 import {
+  SPEECH_RATE,
+  previewSpeech,
   setSpeakAnswers,
+  setSpeechRate,
   speakAnswers,
+  speechRate,
   speechSupported,
   subscribeSpeakAnswers,
 } from '@/lib/speech'
+import { Slider } from '@/components/ui/slider'
 
 /** The settings shown as a select. */
 const SELECTS = { LLM_PROVIDER: true, VOICE_MESSAGES: true } as const
@@ -428,34 +433,67 @@ function SpeakAnswersField() {
     speakAnswers,
     () => false,
   )
+  const rate = useSyncExternalStore(
+    subscribeSpeakAnswers,
+    speechRate,
+    () => SPEECH_RATE.default,
+  )
   if (!speechSupported()) return null
   return (
-    <Field>
-      <FieldLabel htmlFor="setting-speak-answers">
-        Read answers aloud
-      </FieldLabel>
-      <Select
-        items={SPEAK_OPTIONS}
-        value={on ? 'on' : 'off'}
-        onValueChange={(value) => setSpeakAnswers(value === 'on')}
-      >
-        <SelectTrigger id="setting-speak-answers" className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {SPEAK_OPTIONS.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      <FieldDescription>
-        Only when you asked by voice (a voice message or dictation), with this
-        browser&rsquo;s own voice. Set per device; Esc stops it.
-      </FieldDescription>
-    </Field>
+    <>
+      <Field>
+        <FieldLabel htmlFor="setting-speak-answers">
+          Read answers aloud
+        </FieldLabel>
+        <Select
+          items={SPEAK_OPTIONS}
+          value={on ? 'on' : 'off'}
+          onValueChange={(value) => setSpeakAnswers(value === 'on')}
+        >
+          <SelectTrigger id="setting-speak-answers" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {SPEAK_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <FieldDescription>
+          Only when you asked by voice (a voice message or dictation), with this
+          browser&rsquo;s own voice. Set per device; Esc stops it.
+        </FieldDescription>
+      </Field>
+      {on && (
+        <Field>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel id="setting-speech-rate">Reading speed</FieldLabel>
+            <span className="text-sm text-muted-foreground tabular-nums">
+              {rate.toFixed(1)}×
+            </span>
+          </div>
+          <Slider
+            aria-labelledby="setting-speech-rate"
+            min={SPEECH_RATE.min}
+            max={SPEECH_RATE.max}
+            step={SPEECH_RATE.step}
+            // An array: the shadcn wrapper draws one thumb per value.
+            value={[rate]}
+            onValueChange={(value) =>
+              setSpeechRate(Array.isArray(value) ? value[0] : value)
+            }
+            // Let go (or a key): a sample at the new speed.
+            onValueCommitted={() => previewSpeech()}
+          />
+          <FieldDescription>
+            1× is the voice&rsquo;s normal pace. Moving it plays a sample.
+          </FieldDescription>
+        </Field>
+      )}
+    </>
   )
 }
