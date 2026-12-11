@@ -120,7 +120,19 @@ export function useStripEdit({
     timers.current = []
   }
 
+  // A finger's touch events, listened to on the element it pressed: once
+  // a dragged strip is drawn in another day's cell, the element pressed is
+  // gone from the page, and its touch events (still sent to it) no longer
+  // reach the window.
+  const touchHandlers = useRef<{
+    move: (e: TouchEvent) => void
+    up: () => void
+  } | null>(null)
+  const detachTouch = useRef<(() => void) | null>(null)
+
   const end = () => {
+    detachTouch.current?.()
+    detachTouch.current = null
     clearTimers()
     press.current = null
     busy.current = false
@@ -162,10 +174,9 @@ export function useStripEdit({
   }
 
   useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      const p = press.current
-      if (!p) return
-      const far = Math.hypot(e.clientX - p.x, e.clientY - p.y) > SLOP
+    /** The pointer (or finger) at x, y. */
+    const moveTo = (p: Press, x: number, y: number) => {
+      const far = Math.hypot(x - p.x, y - p.y) > SLOP
       if (!p.active) {
         // A finger that moves before the hold: a scroll or a swipe.
         if (far) end()
@@ -176,7 +187,7 @@ export function useStripEdit({
         p.moved = true
         clearTimers() // Dragging: no menu.
       }
-      const day = dayAtPoint(e.clientX, e.clientY)
+      const day = dayAtPoint(x, y)
       if (!day) return
       let start = p.start
       let finish = p.end
@@ -200,9 +211,8 @@ export function useStripEdit({
         })
       }
     }
-    const onUp = () => {
-      const p = press.current
-      if (!p) return
+    /** Let go. */
+    const finish = (p: Press) => {
       const to = previewRef.current
       end()
       if (p.kind === 'task') {
@@ -228,20 +238,44 @@ export function useStripEdit({
       if (p.wasSelected && !p.touch) latestRef.current.onEdit(event)
       else setSelectedId(p.id)
     }
+    // A mouse / pen goes by pointer events. A finger goes by touch events:
+    // a held (long-pressed) touch can lose its pointer to the browser
+    // (pointercancel) on Android, while its touch events keep coming, so a
+    // grabbed strip would otherwise never move.
+    const onMove = (e: PointerEvent) => {
+      const p = press.current
+      if (p && !p.touch) moveTo(p, e.clientX, e.clientY)
+    }
+    const onUp = () => {
+      const p = press.current
+      if (p && !p.touch) finish(p)
+    }
+    const onCancel = () => {
+      // Once a finger has grabbed it, only its touch ends it.
+      if (press.current?.touch && press.current.active) return
+      end()
+    }
     // A grabbed strip (or a handle) follows the finger: no scrolling.
     const onTouchMove = (e: TouchEvent) => {
+      const p = press.current
+      if (!p?.touch) return
       if (busy.current && e.cancelable) e.preventDefault()
+      const t = e.touches[0]
+      moveTo(p, t.clientX, t.clientY)
     }
+    const onTouchEnd = () => {
+      const p = press.current
+      if (p?.touch) finish(p)
+    }
+    touchHandlers.current = { move: onTouchMove, up: onTouchEnd }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', end)
-    window.addEventListener('touchmove', onTouchMove, { passive: false })
+    window.addEventListener('pointercancel', onCancel)
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', end)
-      window.removeEventListener('touchmove', onTouchMove)
-      clearTimers()
+      window.removeEventListener('pointercancel', onCancel)
+      end()
     }
   }, [])
 
@@ -269,6 +303,20 @@ export function useStripEdit({
       end: target.end,
     }
     busy.current = press.current.active && touch
+    // A finger: its touch events, on the element it pressed (see above).
+    const handlers = touchHandlers.current
+    if (touch && handlers) {
+      const el = e.currentTarget as HTMLElement
+      const cancel = () => end()
+      el.addEventListener('touchmove', handlers.move, { passive: false })
+      el.addEventListener('touchend', handlers.up)
+      el.addEventListener('touchcancel', cancel)
+      detachTouch.current = () => {
+        el.removeEventListener('touchmove', handlers.move)
+        el.removeEventListener('touchend', handlers.up)
+        el.removeEventListener('touchcancel', cancel)
+      }
+    }
   }
 
   /** Touch: holding grabs the strip, holding longer (still) opens its

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { AppFooter } from '@/components/app-footer'
 import { PhoneNav } from '@/components/app-nav'
@@ -16,6 +17,8 @@ import { cn } from '@/lib/utils'
  * the page. Holds the Ask Jarvis field (`PhoneAssistant`, mounted once in
  * __root.tsx), then the apps (`PhoneNav`: icons in `APPS` order, a big mic in the middle)
  * and the app footer (database in use, version), so they're always in view.
+ * A page's own controls that the thumb should reach (‹ Today › in Calendar
+ * and Finances) go in its first row through `DockActions`.
  */
 export function MobileDock({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -63,9 +66,38 @@ export function MobileDock({ children }: { children: React.ReactNode }) {
         'max-lg:[&_[data-slot=input-group]]:bg-background dark:max-lg:[&_[data-slot=input-group]]:bg-[color-mix(in_oklch,var(--input)_30%,var(--background))]',
       )}
     >
+      {/* A page's controls (`DockActions`); gone while there are none. */}
+      <div
+        data-dock-actions
+        className="mb-2 flex items-center justify-center gap-2 empty:hidden lg:hidden"
+      />
       {children}
       <PhoneNav />
       <AppFooter inDock />
     </div>
   )
+}
+
+/**
+ * Puts a page's controls at the bottom of the screen on phones, in the
+ * dock's first row (above the Jarvis field), where the thumb reaches them.
+ * Renders nothing until the dock is there (`ready` tells the page, so it
+ * can keep its own copy shown meanwhile, e.g. while server-rendered).
+ */
+export function DockActions({
+  children,
+  onReady,
+}: {
+  children: React.ReactNode
+  onReady?: (ready: boolean) => void
+}) {
+  const [target, setTarget] = useState<Element | null>(null)
+  useEffect(() => {
+    const found = document.querySelector('[data-dock-actions]')
+    setTarget(found)
+    onReady?.(!!found)
+    return () => onReady?.(false)
+    // Once, on mount.
+  }, [])
+  return target ? createPortal(children, target) : null
 }

@@ -91,7 +91,14 @@ it. Add new tasks there rather than doing unplanned work.
   below `lg`, the usual dialog above), confirmations as bottom sheets
   capped the same (`styles.css`, every `AlertDialogContent`); command
   palettes keep `ui/dialog`, at the top), pressed states (`active:`) since there's no hover, and
-  hover-only controls shown on touch (`pointer-coarse:opacity-100`).
+  hover-only controls shown on touch (`pointer-coarse:opacity-100`). Controls a
+  thumb must reach go to the bottom: `DockActions` (`mobile-dock.tsx`)
+  portals them into the dock's first row (above the Jarvis field), e.g.
+  `MonthSwitcher`'s ‹ Today › in Calendar and Finances (the header keeps
+  the title; its own copy is desktop-only once docked), with Calendar's
+  month / day planner toggle next to it (`after`). A page that fills the
+  screen without scrolling (Calendar) marks its `<main>` `data-fit`: only
+  a small gap above the dock (no fade there).
 - Wording, the same in every app: dialog titles "New X" / "Edit X";
   items that open a dialog end with "…"; delete confirms `Delete “X”?`
   with "This can’t be undone." where there's no bin; done toasts name the
@@ -1277,7 +1284,17 @@ off on that side.
   (`updateEvent`). The day under the pointer is the `td[data-day]` in
   `elementsFromPoint` (a strip overlaps other days' cells). A grabbed strip
   sets `busy`, which stops the page scrolling (non-passive `touchmove`) and
-  the month swipe; strips are `data-no-swipe`.
+  the month swipe; strips are `data-no-swipe`. A finger is followed with **touch
+  events** (`touchmove` / `touchend` on the window), not pointer events:
+  on Android a held touch can lose its pointer (`pointercancel`) while
+  its touch events keep coming, which left a grabbed strip unmovable. A
+  pointercancel only ends a press not grabbed yet (a scroll). The touch
+  listeners go on **the element pressed** (`begin` → `detachTouch`), not
+  the window: once a dragged strip is drawn in another day's cell, the
+  element pressed is gone from the page and its touch events (still sent
+  to it) no longer bubble. The drag itself stays client-side (`preview`);
+  the server is only called on drop. The day planner's blocks (same
+  element throughout) listen on the window.
 - **Strip menu** (`strip-menu.tsx`): right click, or on touch holding
   `MENU_MS` (900 ms, longer than the grab) without dragging: Edit…, Colour
   (the swatches) and Delete. Base UI's `Menu` primitives anchored at the
@@ -1329,12 +1346,22 @@ off on that side.
   day (one step long at their time; ○ ticks off, a click opens them in
   Tasks' dialog) sit at their times, side by side where they overlap
   (`layoutDay` in `lib/calendar/blocks.ts`, pure); the strips over the day
-  are chips above. Drag over the times (mouse) or tap / click one step to
-  add a block (`block-dialog.tsx`: name, From / To `type="time"` stepping
+  are chips above. **Adding**: a mouse drags over the times (a click: one
+  step); a finger holds a time still `HOLD_MS` (a short buzz), then may
+  drag to stretch it: a tap, a scroll or a sideways swipe (the app swipe)
+  adds nothing. **A block**, like a strip: a click / tap selects it (a
+  ring, a handle at its top and bottom: drag one to resize, snapped to
+  the step), again opens it; a mouse drags any block to move it, a finger
+  holds one `GRAB_MS` (300 ms) to pick it up (a selected one drags at
+  once); right click / a hold of `MENU_MS` (900 ms) opens `BlockMenu`
+  (`strip-menu.tsx`: Edit…, Colour, Delete); `Enter` edits the selected
+  one, `d` / Delete deletes it, Esc lets go. While a finger drags, the
+  page doesn't scroll (non-passive `touchmove`) and the app swipe waits
+  (`setHoldDragging`). Moves and resizes save optimistically
+  (`patchBlock` in the route). The dialog (`block-dialog.tsx`: name, From / To `type="time"` stepping
   by the step, Remind (`BLOCK_REMIND_OPTIONS`: when it starts, 5 / 10 /
   15 / 30 min, 1 / 2 hours, 1 day before, none), colour; autosaved like strips, Delete with `d` `d`); a
-  click on a block edits it. No dragging blocks around: their dialog
-  changes the times. A red line marks now (today). Keys there: `h`/`l`
+  A red line marks now (today). Keys there: `h`/`l`
   day, `j`/`k` scroll an hour, `t` today, `a` a new hour-long block at
   the next free step, `v` back to the month (on the planner's day). The
   month grid stays mounted (hidden) under it, so its listeners keep their

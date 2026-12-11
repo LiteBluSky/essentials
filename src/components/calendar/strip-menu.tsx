@@ -17,7 +17,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu'
-import type { CalendarEvent } from '@/db/schema'
+import type { CalendarBlock, CalendarEvent } from '@/db/schema'
 import { CALENDAR_COLORS } from '@/lib/calendar/colors'
 import type { CalendarColor } from '@/lib/calendar/colors'
 import { cn } from '@/lib/utils'
@@ -64,34 +64,10 @@ export function StripMenu({
               <PencilIcon />
               Edit…
             </DropdownMenuItem>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
-                <PaletteIcon />
-                Colour
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent>
-                <DropdownMenuGroup className="grid grid-cols-5 gap-0.5">
-                  {CALENDAR_COLORS.map((color) => (
-                    <Hint label={color.label} key={color.key}>
-                      <DropdownMenuItem
-                        aria-label={color.label}
-                        className="justify-center p-1.5"
-                        onClick={() => onColor(event, color.key)}
-                      >
-                        <span
-                          className={cn(
-                            'size-5 rounded-full',
-                            color.className,
-                            color.key === event.color &&
-                              'ring-2 ring-ring ring-offset-2 ring-offset-popover',
-                          )}
-                        />
-                      </DropdownMenuItem>
-                    </Hint>
-                  ))}
-                </DropdownMenuGroup>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
+            <ColorSubmenu
+              current={event.color}
+              onPick={(color) => onColor(event, color)}
+            />
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
@@ -106,6 +82,97 @@ export function StripMenu({
         </>
       )}
     </PointMenu>
+  )
+}
+
+/** A time block's actions (the day planner; right click / a long hold):
+ * Edit, Colour, Delete, as a strip's. */
+export function BlockMenu({
+  at,
+  block,
+  onClose,
+  onEdit,
+  onColor,
+  onDelete,
+}: {
+  at: { x: number; y: number } | null
+  block: CalendarBlock | null
+  onClose: () => void
+  onEdit: (block: CalendarBlock) => void
+  onColor: (block: CalendarBlock, color: CalendarColor) => void
+  onDelete: (block: CalendarBlock) => void
+}) {
+  return (
+    <PointMenu
+      at={at && block ? { kind: 'event', id: block.id, ...at } : null}
+      open={at !== null && block !== null}
+      onClose={onClose}
+    >
+      {block && (
+        <>
+          <DropdownMenuGroup>
+            <DropdownMenuItem onClick={() => onEdit(block)}>
+              <PencilIcon />
+              Edit…
+            </DropdownMenuItem>
+            <ColorSubmenu
+              current={block.color}
+              onPick={(color) => onColor(block, color)}
+            />
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuItem
+              variant="destructive"
+              onClick={() => onDelete(block)}
+            >
+              <Trash2Icon />
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </>
+      )}
+    </PointMenu>
+  )
+}
+
+/** The colour swatches, as a submenu. */
+function ColorSubmenu({
+  current,
+  onPick,
+}: {
+  current: string
+  onPick: (color: CalendarColor) => void
+}) {
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <PaletteIcon />
+        Colour
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        <DropdownMenuGroup className="grid grid-cols-5 gap-0.5">
+          {CALENDAR_COLORS.map((color) => (
+            <Hint label={color.label} key={color.key}>
+              <DropdownMenuItem
+                aria-label={color.label}
+                className="justify-center p-1.5"
+                onClick={() => onPick(color.key)}
+              >
+                <span
+                  className={cn(
+                    'size-5 rounded-full',
+                    color.className,
+                    color.key === current &&
+                      'ring-2 ring-ring ring-offset-2 ring-offset-popover',
+                  )}
+                />
+              </DropdownMenuItem>
+            </Hint>
+          ))}
+        </DropdownMenuGroup>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   )
 }
 

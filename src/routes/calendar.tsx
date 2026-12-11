@@ -13,7 +13,10 @@ import { AppHeader } from '@/components/app-header'
 import { MonthSwitcher } from '@/components/month-switcher'
 import { AssistantBox } from '@/components/assistant-box'
 import { CalendarMenu } from '@/components/calendar/calendar-menu'
-import { BlockDialog } from '@/components/calendar/block-dialog'
+import {
+  BlockDialog,
+  DeleteBlockDialog,
+} from '@/components/calendar/block-dialog'
 import type { BlockEditor } from '@/components/calendar/block-dialog'
 import { DayPlanner, hourHeight } from '@/components/calendar/day-planner'
 import { DAY_MINUTES, snap } from '@/lib/calendar/blocks'
@@ -27,7 +30,11 @@ import { DayMenu } from '@/components/calendar/day-menu'
 import type { DayMenuAt } from '@/components/calendar/day-menu'
 import { MonthGrid } from '@/components/calendar/month-grid'
 import { ShortcutsDialog } from '@/components/calendar/shortcuts-dialog'
-import { StripMenu, TaskStripMenu } from '@/components/calendar/strip-menu'
+import {
+  BlockMenu,
+  StripMenu,
+  TaskStripMenu,
+} from '@/components/calendar/strip-menu'
 import { StripsDialog } from '@/components/calendar/strips-dialog'
 import { CalendarTaskDialog } from '@/components/calendar/task-dialog'
 import type { EditorState as TaskEditorState } from '@/components/tasks/editor'
@@ -42,11 +49,14 @@ import { useHydrated } from '@/hooks/use-hydrated'
 import { byStart, isoDay, orderedRange, parseDay } from '@/lib/calendar/layout'
 import type { CalendarProfile, Strip } from '@/lib/calendar/layout'
 import { APP_NAME } from '@/lib/config'
-import type { CalendarEvent } from '@/db/schema'
+import type { CalendarBlock, CalendarEvent } from '@/db/schema'
+import type { CalendarColor } from '@/lib/calendar/colors'
+import { toast } from '@/components/ui/toast'
 import { assistantEnabledQueryOptions } from '@/server/assistant.functions'
 import {
   calendarQueryOptions,
   otherCalendarsQueryOptions,
+  updateBlock,
 } from '@/server/calendar.functions'
 import { databasesQueryOptions } from '@/server/databases.functions'
 import { useOpenInProfile } from '@/hooks/use-open-in-profile'
@@ -176,8 +186,19 @@ function CalendarPage() {
   const plannerRef = useRef<HTMLDivElement>(null)
   const [blockEditor, setBlockEditor] = useState<BlockEditor | null>(null)
   const [blockOpen, setBlockOpen] = useState(false)
+  // The block showing its handles; one asked to be deleted (`d`).
+  const [selectedBlock, setSelectedBlock] = useState<number | null>(null)
+  const [blockToDelete, setBlockToDelete] = useState<CalendarBlock | null>(null)
+  const [blockDeleteOpen, setBlockDeleteOpen] = useState(false)
+  const [blockMenu, setBlockMenu] = useState<{
+    block: CalendarBlock
+    x: number
+    y: number
+  } | null>(null)
   const dialogOpen =
+    blockMenu !== null ||
     blockOpen ||
+    blockDeleteOpen ||
     dayMenu !== null ||
     editorOpen ||
     taskOpen ||
@@ -206,8 +227,55 @@ function CalendarPage() {
       ui.setCalendarView('month')
     } else openPlanner(focusedDay() ?? isoDay(new Date()))
   }
-  const plannerStep = (days: number) =>
+  const plannerStep = (days: number) => {
+    setSelectedBlock(null)
     useUi.getState().setCalendarDay(isoDay(addDays(parseDay(plannerDay), days)))
+  }
+  const editBlock = (block: CalendarBlock) => {
+    setSelectedBlock(null)
+    setBlockEditor({ mode: 'edit', block })
+    setBlockOpen(true)
+  }
+  /** Resized / moved / recoloured on the grid: shown at once, then saved. */
+  const patchBlock = (
+    block: CalendarBlock,
+    patch: Partial<Pick<CalendarBlock, 'startMinute' | 'endMinute' | 'color'>>,
+  ) => {
+    const next = { ...block, ...patch }
+    queryClient.setQueryData(
+      calendarQueryOptions.queryKey,
+      (old) =>
+        old && {
+          ...old,
+          blocks: old.blocks.map((b) => (b.id === block.id ? next : b)),
+        },
+    )
+    void updateBlock({
+      data: {
+        id: next.id,
+        title: next.title,
+        color: next.color as CalendarColor,
+        day: next.day,
+        startMinute: next.startMinute,
+        endMinute: next.endMinute,
+        remindMinutes: next.remindMinutes,
+      },
+    })
+      .catch((error: unknown) =>
+        toast.add({
+          title: "Couldn't save the time block",
+          description: error instanceof Error ? error.message : undefined,
+          type: 'error',
+        }),
+      )
+      .finally(
+        () => void queryClient.invalidateQueries({ queryKey: ['calendar'] }),
+      )
+  }
+  const askDeleteBlock = (block: CalendarBlock) => {
+    setBlockToDelete(block)
+    setBlockDeleteOpen(true)
+  }
   const dayBlocks = useMemo(
     () => data.blocks.filter((b) => b.day === plannerDay),
     [data.blocks, plannerDay],
@@ -785,6 +853,16 @@ function CalendarPage() {
       // The day planner: h / l a day, j / k scroll an hour, t today, a a
       // new time block; the rest (i, P…) as in the month.
       if (view === 'day') {
+        // The selected block: Enter edits it, d / Delete deletes it, Esc
+        // lets go of it.
+        const selected = data.blocks.find((b) => b.id === selectedBlock)
+        if (selected && ['Escape', 'Enter', 'd', 'Delete'].includes(key)) {
+          e.preventDefault()
+          if (key === 'Enter') editBlock(selected)
+          else if (key === 'Escape') setSelectedBlock(null)
+          else askDeleteBlock(selected)
+          return
+        }
         const scroll = (hours: number) =>
           plannerRef.current?.scrollBy({
             top: hours * hourHeight(plannerMinutes),
@@ -900,28 +978,33 @@ function CalendarPage() {
     }
   })
 
+  // Month / day planner, next to ‹ Today › (in the dock on phones).
+  const viewToggle = (
+    <Hint
+      label={`${view === 'day' ? 'Back to the month' : 'Day planner'} (${keyLabel('calendar.view')})`}
+    >
+      <Button
+        variant={view === 'day' ? 'secondary' : 'outline'}
+        size="icon"
+        aria-label="Day planner"
+        aria-pressed={view === 'day'}
+        className="max-lg:size-9"
+        onClick={toggleView}
+      >
+        <CalendarClockIcon />
+      </Button>
+    </Hint>
+  )
+
   const shown = selection
     ? orderedRange(selection.anchor, selection.focus)
     : null
 
   return (
-    <main className="flex h-dvh w-full flex-col gap-4 px-4 pt-8 pb-4">
+    <main data-fit className="flex h-dvh w-full flex-col gap-4 px-4 pt-8 pb-4">
       <AppHeader
         extra={
           <>
-            <Hint
-              label={`${view === 'day' ? 'Back to the month' : 'Day planner'} (${keyLabel('calendar.view')})`}
-            >
-              <Button
-                variant={view === 'day' ? 'secondary' : 'outline'}
-                size="icon"
-                aria-label="Day planner"
-                aria-pressed={view === 'day'}
-                onClick={toggleView}
-              >
-                <CalendarClockIcon />
-              </Button>
-            </Hint>
             {hasOthers && (
               <Hint
                 label={`${showOthers ? 'Showing every profile' : 'Showing this profile only'} (${keyLabel('calendar.profiles')})`}
@@ -951,6 +1034,7 @@ function CalendarPage() {
       >
         {view === 'day' ? (
           <MonthSwitcher
+            after={viewToggle}
             unit="day"
             label={hydrated ? format(parseDay(plannerDay), 'EEEE d MMMM') : ''}
             onPrev={() => plannerStep(-1)}
@@ -965,6 +1049,7 @@ function CalendarPage() {
           />
         ) : (
           <MonthSwitcher
+            after={viewToggle}
             label={hydrated ? format(month, 'MMMM yyyy') : ''}
             onPrev={() => setMonth((m) => addMonths(m, -1))}
             onNext={() => setMonth((m) => addMonths(m, 1))}
@@ -989,10 +1074,13 @@ function CalendarPage() {
           events={data.events}
           scrollRef={plannerRef}
           onNewBlock={newBlock}
-          onOpenBlock={(block) => {
-            setBlockEditor({ mode: 'edit', block })
-            setBlockOpen(true)
-          }}
+          onOpenBlock={editBlock}
+          onChangeBlock={(block, startMinute, endMinute) =>
+            patchBlock(block, { startMinute, endMinute })
+          }
+          onBlockMenu={(block, x, y) => setBlockMenu({ block, x, y })}
+          selectedId={selectedBlock}
+          onSelect={setSelectedBlock}
           onOpenTask={openTask}
           onCompleteTask={(id) => completeTask(id)}
           onOpenEvent={editEvent}
@@ -1055,6 +1143,22 @@ function CalendarPage() {
         onNewTask={newTask}
         onShowTasks={(day) => void navigate({ to: '/tasks', search: { day } })}
         onPlanDay={openPlanner}
+      />
+      <BlockMenu
+        at={blockMenu}
+        block={blockMenu?.block ?? null}
+        onClose={() => setBlockMenu(null)}
+        onEdit={editBlock}
+        onColor={(block, color) => patchBlock(block, { color })}
+        onDelete={askDeleteBlock}
+      />
+      <DeleteBlockDialog
+        block={blockToDelete}
+        open={blockDeleteOpen}
+        onOpenChange={(open) => {
+          setBlockDeleteOpen(open)
+          if (!open) setSelectedBlock(null)
+        }}
       />
       <BlockDialog
         editor={blockEditor}

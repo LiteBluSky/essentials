@@ -58,8 +58,28 @@ const GROUPS: Array<ShortcutGroup> = [
       {
         keys: [['Drag']],
         action:
-          'Drag over the times to add a time block (click / tap: one step). Click a block to edit it, a task to open it',
+          'Drag over the times to add a time block (click: one step; touch: hold a time, then drag)',
       },
+      {
+        keys: [['Click']],
+        action:
+          'A block: selects it (handles at its ends resize it); again: edit it. A task: opens it',
+      },
+      {
+        keys: [['Drag']],
+        action: 'A block: drag it to move it (touch: hold it first)',
+      },
+      {
+        keys: [['Right click']],
+        action: 'A block’s menu: edit, colour, delete (touch: hold it longer)',
+      },
+      { keys: [['Enter']], action: 'Edit the selected block' },
+      {
+        id: 'calendar.delete',
+        keys: [['Del']],
+        action: 'Delete the selected block',
+      },
+      { keys: [['Esc']], action: 'Let go of the selected block' },
     ],
   },
   {

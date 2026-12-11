@@ -891,3 +891,16 @@ big targets, sheets, no key hints. Every app built from the same parts.
       in its dialog; `remind_minutes_before` for Jarvis)
 - [ ] Verify on a phone: a block's push arrives at its start / 10 min
       before, once; moving it re-arms it
+- [x] Day planner on phones: hold a time to add a block (taps, scrolls and
+      swipes add nothing); blocks select with resize handles, move by
+      hold-and-drag, and have a long-hold menu (Edit, Colour, Delete)
+- [x] Phones: ‹ Today › (Calendar, Finances) at the bottom, in the dock
+      (`DockActions`)
+- [ ] Verify on a phone: the planner's hold / drag / handles / menu, the
+      app swipe over it, ‹ Today › in the dock
+- [x] Phones: strips couldn't be moved (a held touch lost its pointer on
+      Android): strips and planner blocks follow the finger with touch
+      events
+- [x] Strips on phones, again: touch listeners on the pressed element (it
+      leaves the page once the strip is drawn in another cell); Calendar's
+      view toggle next to ‹ Today ›; smaller gap above the dock on Calendar

@@ -31,6 +31,11 @@ body {
   body:has([data-mobile-dock]) main {
     padding-bottom: calc(var(--dock-height, 0px) + 2rem);
   }
+  /* A page that fills the screen and doesn't scroll (Calendar): no fade
+     shows above the box, so only a small gap. */
+  body:has([data-mobile-dock]) main[data-fit] {
+    padding-bottom: calc(var(--dock-height, 0px) + 0.5rem);
+  }
   [data-slot='toast-viewport'] {
     bottom: calc(var(--dock-height, 0px) + 1rem);
   }

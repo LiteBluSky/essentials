@@ -372,16 +372,16 @@ function BlockForm({
 }
 
 /** "Delete …?" for a time block (`d` confirms, so `d` `d` deletes). */
-function DeleteBlockDialog({
+export function DeleteBlockDialog({
   block,
   open,
   onOpenChange,
   onDeleted,
 }: {
-  block: CalendarBlock
+  block: CalendarBlock | null
   open: boolean
   onOpenChange: (open: boolean) => void
-  onDeleted: () => void
+  onDeleted?: () => void
 }) {
   const queryClient = useQueryClient()
   const remove = useMutation({
@@ -389,9 +389,9 @@ function DeleteBlockDialog({
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['calendar'] })
       onOpenChange(false)
-      onDeleted()
+      onDeleted?.()
       toast.add({
-        title: block.title ? `Deleted “${block.title}”` : 'Time block deleted',
+        title: block?.title ? `Deleted “${block.title}”` : 'Time block deleted',
         type: 'success',
       })
     },
@@ -405,7 +405,7 @@ function DeleteBlockDialog({
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
-        {open && (
+        {open && block && (
           <DeleteConfirm
             label={block.title}
             pending={remove.isPending}

@@ -10,6 +10,11 @@ export const HOLD_SLOP = 10
 // (`swipe-apps.tsx`) doesn't take a sideways drag for a swipe.
 let grabbed = false
 export const isHoldDragging = () => grabbed
+/** For other touch drags (the Calendar's day planner) to hold off the
+ * app swipe the same way. */
+export function setHoldDragging(on: boolean) {
+  grabbed = on
+}
 
 type BaseUIEvent = { preventBaseUIHandler?: () => void }
 
