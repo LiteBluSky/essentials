@@ -1346,7 +1346,10 @@ off on that side.
   day (one step long at their time; ○ ticks off, a click opens them in
   Tasks' dialog) sit at their times, side by side where they overlap
   (`layoutDay` in `lib/calendar/blocks.ts`, pure); the strips over the day
-  are chips above. **Adding**: a mouse drags over the times (a click: one
+  are chips above. Blocks also show on the **month grid**, on their
+  day (a `Strip` of `kind: 'block'`, start time first, a touch lighter,
+  after the day's strips, by time): a click / Enter opens its dialog,
+  right click its `BlockMenu`; moved only in the planner. **Adding**: a mouse drags over the times (a click: one
   step); a finger holds a time still `HOLD_MS` (a short buzz), then may
   drag to stretch it: a tap, a scroll or a sideways swipe (the app swipe)
   adds nothing. **A block**, like a strip: a click / tap selects it (a

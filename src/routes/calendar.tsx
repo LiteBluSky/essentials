@@ -344,7 +344,19 @@ function CalendarPage() {
         color: event.color,
       }
     })
-    if (!hydrated) return events
+    // The day planner's time blocks, on their day (they're moved there).
+    const blocks: Array<Strip> = data.blocks.map((block) => ({
+      key: `block-${block.id}`,
+      kind: 'block',
+      id: block.id,
+      title: block.title,
+      start: block.day,
+      end: block.day,
+      color: block.color,
+      minute: block.startMinute,
+      endMinute: block.endMinute,
+    }))
+    if (!hydrated) return [...events, ...blocks]
     const now = new Date()
     const tasks: Array<Strip> = data.tasks.map((task) => {
       const moved = preview?.kind === 'task' && preview.id === task.id
@@ -393,7 +405,7 @@ function CalendarPage() {
             }),
           ]
         })
-    return [...events, ...tasks, ...elsewhere]
+    return [...events, ...blocks, ...tasks, ...elsewhere]
   }, [data, hydrated, preview, showOthers, others])
 
   const openNew = (from: string, to: string) => {
@@ -460,6 +472,11 @@ function CalendarPage() {
         to: '/tasks',
         target: { app: 'tasks', kind: 'item', id: strip.id },
       })
+      return
+    }
+    if (strip.kind === 'block') {
+      const block = data.blocks.find((b) => b.id === strip.id)
+      if (block) editBlock(block)
       return
     }
     if (strip.kind !== 'task') return
@@ -1124,6 +1141,10 @@ function CalendarPage() {
                 onDayPointerDown={onDayPointerDown}
                 onDayContextMenu={onDayContextMenu}
                 onOpenStrip={openStrip}
+                onBlockMenu={(id, x, y) => {
+                  const block = data.blocks.find((b) => b.id === id)
+                  if (block) setBlockMenu({ block, x, y })
+                }}
                 events={eventsById}
                 tasks={tasksById}
                 onCompleteTask={(task) => completeTask(task.id)}

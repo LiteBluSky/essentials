@@ -904,3 +904,5 @@ big targets, sheets, no key hints. Every app built from the same parts.
 - [x] Strips on phones, again: touch listeners on the pressed element (it
       leaves the page once the strip is drawn in another cell); Calendar's
       view toggle next to ‹ Today ›; smaller gap above the dock on Calendar
+- [x] Time blocks show on the month grid too (start time + title, their
+      colour; click edits, right click menu)

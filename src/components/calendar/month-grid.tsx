@@ -11,6 +11,7 @@ import type {
   StripTask,
 } from '@/hooks/calendar/use-strip-edit'
 import { cn } from '@/lib/utils'
+import { clock } from '@/lib/calendar/blocks'
 import { colorClass } from '@/lib/calendar/colors'
 import { WEEK_STARTS_ON, layoutWeeks, monthWeeks } from '@/lib/calendar/layout'
 import type { Slot, Strip } from '@/lib/calendar/layout'
@@ -31,6 +32,8 @@ type GridContextValue = {
   onDayContextMenu: (day: string, e: React.MouseEvent) => void
   /** A task strip was clicked (it opens in Tasks). */
   onOpenStrip: (strip: Strip) => void
+  /** A time block's menu (right click / a long press), at the point. */
+  onBlockMenu: (id: number, x: number, y: number) => void
   /** The strips' events by id, and moving / resizing / selecting them. */
   events: Map<number, CalendarEvent>
   /** This profile's dated tasks by id (their strips move to another day). */
@@ -56,6 +59,7 @@ export function MonthGrid({
   onDayPointerDown,
   onDayContextMenu,
   onOpenStrip,
+  onBlockMenu,
   events,
   tasks,
   onCompleteTask,
@@ -77,6 +81,7 @@ export function MonthGrid({
         onDayPointerDown,
         onDayContextMenu,
         onOpenStrip,
+        onBlockMenu,
         events,
         tasks,
         onCompleteTask,
@@ -192,7 +197,8 @@ function DayNumber({ day, modifiers, className, ...props }: DayButtonProps) {
 }
 
 function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
-  const { onOpenStrip, events, tasks, onCompleteTask, edit } = useGrid()
+  const { onOpenStrip, onBlockMenu, events, tasks, onCompleteTask, edit } =
+    useGrid()
   const { strip, span, continued, continues } = slot
   const left = continued ? 0 : 3
   const right = continues ? 0 : 3
@@ -207,6 +213,8 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
     strip.kind === 'task' && !strip.profile ? tasks.get(strip.id) : undefined
   const movable = event !== undefined || (task !== undefined && !strip.done)
   const other = strip.profile
+  const block = strip.kind === 'block'
+  const time = block && strip.minute !== undefined ? clock(strip.minute) : null
   const selected = event !== undefined && edit.selectedId === event.id
   const grabbed = movable && edit.grabbedKey === strip.key
   const dragging = movable && edit.preview?.key === strip.key
@@ -215,7 +223,9 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
       label={
         other
           ? `${strip.title || 'Untitled'} · in ${other.name}`
-          : strip.title || undefined
+          : block && strip.minute !== undefined && strip.endMinute !== undefined
+            ? `${strip.title || 'Time block'} · ${clock(strip.minute)}–${clock(strip.endMinute)}`
+            : strip.title || undefined
       }
     >
       <button
@@ -235,7 +245,7 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
           'relative z-10 flex h-5 shrink-0 items-center gap-1 rounded-sm px-1.5 text-left text-xs leading-none outline-none select-none focus-visible:ring-2 focus-visible:ring-ring',
           continued && 'rounded-l-none',
           continues && 'rounded-r-none',
-          strip.kind === 'event'
+          strip.kind !== 'task'
             ? colorClass(strip.color ?? '')
             : // Tasks wear Tasks' colours, filled like a strip: yellow on
               // the day, red once past; outlined grey otherwise.
@@ -247,6 +257,8 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
           strip.done && 'text-muted-foreground line-through',
           // Another profile's: a touch quieter, dashed.
           other && 'opacity-75 outline-1 outline-current/40 outline-dashed',
+          // A time block: its colour, a touch lighter than a strip.
+          block && 'opacity-80',
           movable && 'cursor-grab transition-[box-shadow,scale,opacity]',
           selected &&
             'z-20 ring-2 ring-ring ring-offset-1 ring-offset-background',
@@ -262,14 +274,20 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
         onContextMenu={
           event
             ? (e) => edit.onStripContextMenu('event', event.id, e)
-            : task
-              ? (e) => edit.onStripContextMenu('task', task.id, e)
-              : (e) => {
-                  // Not the day's menu: this strip's own dialog.
+            : block
+              ? (e) => {
                   e.preventDefault()
                   e.stopPropagation()
-                  onOpenStrip(strip)
+                  onBlockMenu(strip.id, e.clientX, e.clientY)
                 }
+              : task
+                ? (e) => edit.onStripContextMenu('task', task.id, e)
+                : (e) => {
+                    // Not the day's menu: this strip's own dialog.
+                    e.preventDefault()
+                    e.stopPropagation()
+                    onOpenStrip(strip)
+                  }
         }
         onClick={(e) => {
           // A movable task opens on pointer up (use-strip-edit.ts); the
@@ -307,6 +325,9 @@ function StripBar({ slot }: { slot: Exclude<Slot, null | 'covered'> }) {
           >
             {other.name.slice(0, 1)}
           </span>
+        )}
+        {time && (
+          <span className="shrink-0 tabular-nums opacity-80">{time}</span>
         )}
         <span className="truncate">{strip.title}</span>
         {event && selected && !continued && (

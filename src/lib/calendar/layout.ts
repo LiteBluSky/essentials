@@ -15,13 +15,17 @@ export type CalendarProfile = { id: number | null; name: string }
 export type Strip = {
   /** Unique across kinds, e.g. `event-3` / `task-7`. */
   key: string
-  kind: 'event' | 'task'
+  /** A day planner's time block shows on its day too (`minute` = start). */
+  kind: 'event' | 'task' | 'block'
   id: number
   title: string
   /** First and last day, inclusive (`YYYY-MM-DD`). */
   start: string
   end: string
   color?: string
+  /** A block's start and end, in minutes from midnight. */
+  minute?: number
+  endMinute?: number
   done?: boolean
   /** A task's urgency, as Tasks colours it: due today / past due. */
   tone?: 'due' | 'overdue'
@@ -60,12 +64,16 @@ export function monthWeeks(month: Date): Array<Array<string>> {
   )
 }
 
-/** Earlier first, then longer, events before tasks, then oldest. */
+const KIND_ORDER = { event: 0, block: 1, task: 2 } as const
+
+/** Earlier first, then longer, events before blocks before tasks, blocks
+ * by their time, then oldest. */
 export function byStart(a: Strip, b: Strip) {
   return (
     a.start.localeCompare(b.start) ||
     b.end.localeCompare(a.end) ||
-    (a.kind === b.kind ? 0 : a.kind === 'event' ? -1 : 1) ||
+    KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
+    (a.minute ?? 0) - (b.minute ?? 0) ||
     a.id - b.id
   )
 }
