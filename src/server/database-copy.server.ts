@@ -34,6 +34,7 @@ const TABLES = [
   schema.financePending,
   schema.financeBudgets,
   schema.financeSavings,
+  schema.financeCategories,
   schema.chatConversations,
   schema.chatMessages,
   schema.assistantLog,

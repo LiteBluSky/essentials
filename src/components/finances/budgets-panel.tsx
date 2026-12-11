@@ -14,7 +14,9 @@ import { toast } from '@/components/ui/toast'
 import type { FinanceBudget, FinanceEntry } from '@/db/schema'
 import { BUDGET_WARN, budgetLines } from '@/lib/finances/budgets'
 import type { BudgetLine } from '@/lib/finances/budgets'
-import { BUDGET_CATEGORIES } from '@/lib/finances/categories'
+import { useCategories } from '@/hooks/finances/use-categories'
+import { CategoriesPanel } from './categories-panel'
+import { budgetCategories } from '@/lib/finances/categories'
 import type { CategoryKey } from '@/lib/finances/categories'
 import {
   centsToInput,
@@ -44,7 +46,8 @@ export function BudgetsPanel({
   month: string
   today: string
 }) {
-  const lines = budgetLines(budgets, entries, month, today)
+  const custom = useCategories()
+  const lines = budgetLines(budgets, entries, month, today, custom)
   const total = lines.reduce((n, l) => n + l.budget, 0)
   const spent = lines.reduce((n, l) => n + l.spent, 0)
   return (
@@ -77,6 +80,8 @@ export function BudgetsPanel({
         </h2>
         <BudgetFields budgets={budgets} />
       </div>
+      <Separator />
+      <CategoriesPanel />
     </section>
   )
 }
@@ -132,10 +137,12 @@ function BudgetRow({ line }: { line: BudgetLine }) {
 
 function BudgetFields({ budgets }: { budgets: Array<FinanceBudget> }) {
   const queryClient = useQueryClient()
+  const custom = useCategories()
+  const categories = budgetCategories(custom)
   const saved = new Map(budgets.map((b) => [b.category, b.cents]))
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      BUDGET_CATEGORIES.map((c) => {
+      categories.map((c) => {
         const cents = saved.get(c.key)
         return [c.key, cents === undefined ? '' : centsToInput(cents)]
       }),
@@ -155,7 +162,7 @@ function BudgetFields({ budgets }: { budgets: Array<FinanceBudget> }) {
   })
 
   const commit = (key: CategoryKey) => {
-    const text = values[key].trim()
+    const text = (values[key] ?? '').trim()
     const cents = text ? parseAmount(text) : null
     if (text && cents === null) return
     if (cents === (saved.get(key) ?? null)) return
@@ -164,7 +171,7 @@ function BudgetFields({ budgets }: { budgets: Array<FinanceBudget> }) {
 
   return (
     <FieldGroup className="gap-3">
-      {BUDGET_CATEGORIES.map((c) => (
+      {categories.map((c) => (
         <Field key={c.key} orientation="horizontal">
           <FieldLabel htmlFor={`budget-${c.key}`} className="flex-1">
             <span
@@ -183,7 +190,7 @@ function BudgetFields({ budgets }: { budgets: Array<FinanceBudget> }) {
               inputMode="decimal"
               autoComplete="off"
               placeholder="—"
-              value={values[c.key]}
+              value={values[c.key] ?? ''}
               onChange={(e) =>
                 setValues((v) => ({ ...v, [c.key]: e.target.value }))
               }

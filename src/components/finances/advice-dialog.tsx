@@ -111,9 +111,7 @@ function Advice({ month }: { month: string }) {
         </DialogDescription>
       </DialogHeader>
       {ask.data ? (
-        <div className="markdown text-sm">
-          <ChatMarkdown>{ask.data.answer}</ChatMarkdown>
-        </div>
+        <ChatMarkdown>{ask.data.answer}</ChatMarkdown>
       ) : (
         <form
           onSubmit={(e) => {

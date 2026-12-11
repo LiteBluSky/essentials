@@ -197,6 +197,13 @@
       "when": 1796975716709,
       "tag": "0027_futuristic_blindfold",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "6",
+      "when": 1796994588763,
+      "tag": "0028_abnormal_apocalypse",
+      "breakpoints": true
     }
   ]
 }

@@ -624,6 +624,7 @@ const CHANGE_ITEM: Record<ChangeSummary['app'], string> = {
   savings: 'savings account',
   pending: 'due charge',
   months: 'month',
+  categories: 'category',
 }
 
 const APP_LABEL = {

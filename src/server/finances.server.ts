@@ -4,6 +4,7 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import {
   financeBudgets,
+  financeCategories,
   financeEntries,
   financeMonths,
   financePending,
@@ -15,9 +16,14 @@ import {
   FROM_SAVINGS,
   TO_SAVINGS,
   UNCATEGORIZED,
+  budgetCategories,
   categoriesFor,
   category,
+  customCategories,
+  customKey,
+  fitsKind,
 } from '@/lib/finances/categories'
+import type { CustomCategory, EntryKind } from '@/lib/finances/categories'
 import {
   formatMoney,
   monthLabel,
@@ -25,6 +31,7 @@ import {
   addMonth,
 } from '@/lib/finances/money'
 import type {
+  CategoryInput,
   EntryInput,
   MoveSavingInput,
   SavingInput,
@@ -35,6 +42,10 @@ import { describeSchedule, monthlyAmount } from '@/lib/finances/schedule'
 import { ASSISTANT_NAME } from '@/lib/assistant'
 import { listPending, queueDue } from './finances-due.server'
 import { assertCanAdd, openMonth } from './finances-months.server'
+import {
+  CALENDAR_CATEGORY_RULE,
+  calendarOnDays,
+} from './finances-calendar.server'
 import { logRequest } from './assistant-log.server'
 import { saveTurn } from './chat.server'
 import { CancelledError } from './cancel.server'
@@ -59,27 +70,35 @@ export async function loadFinances() {
   const day = today()
   const month = monthOf(day)
   await queueDue(day)
-  const [entries, reports, subscriptions, pending, budgets, savings] =
-    await Promise.all([
-      db
-        .select()
-        .from(financeEntries)
-        .orderBy(desc(financeEntries.day), desc(financeEntries.id)),
-      db
-        .select()
-        .from(financeMonths)
-        .orderBy(desc(financeMonths.month), desc(financeMonths.cents)),
-      db
-        .select()
-        .from(financeSubscriptions)
-        .orderBy(
-          asc(sql`${financeSubscriptions.name} collate nocase`),
-          asc(financeSubscriptions.id),
-        ),
-      listPending(),
-      db.select().from(financeBudgets),
-      db.select().from(financeSavings).orderBy(asc(financeSavings.id)),
-    ])
+  const [
+    entries,
+    reports,
+    subscriptions,
+    pending,
+    budgets,
+    savings,
+    categories,
+  ] = await Promise.all([
+    db
+      .select()
+      .from(financeEntries)
+      .orderBy(desc(financeEntries.day), desc(financeEntries.id)),
+    db
+      .select()
+      .from(financeMonths)
+      .orderBy(desc(financeMonths.month), desc(financeMonths.cents)),
+    db
+      .select()
+      .from(financeSubscriptions)
+      .orderBy(
+        asc(sql`${financeSubscriptions.name} collate nocase`),
+        asc(financeSubscriptions.id),
+      ),
+    listPending(),
+    db.select().from(financeBudgets),
+    db.select().from(financeSavings).orderBy(asc(financeSavings.id)),
+    db.select().from(financeCategories).orderBy(asc(financeCategories.id)),
+  ])
   return {
     today: day,
     month,
@@ -89,23 +108,126 @@ export async function loadFinances() {
     pending,
     budgets,
     savings,
+    categories,
     openMonth: await openMonth(),
   }
 }
+
+// ---- Categories of the user's own -------------------------------------------
+
+/** The user's own categories. */
+export async function listCustomCategories(): Promise<Array<CustomCategory>> {
+  return customCategories(
+    await db
+      .select()
+      .from(financeCategories)
+      .orderBy(asc(financeCategories.id)),
+  )
+}
+
+/** `key` if an entry of this kind can have it (a custom one that's gone, or
+ * one of the other kind, can't), else uncategorized. */
+async function knownCategory(kind: EntryKind, key: string) {
+  if (fitsKind(kind, key)) return key
+  return fitsKind(kind, key, await listCustomCategories()) ? key : UNCATEGORIZED
+}
+
+/** Makes a category, unless one of that kind already has the name (any
+ * case, built-in or not): then that one is returned (`created` false). */
+export async function insertCategory(input: CategoryInput) {
+  const custom = await listCustomCategories()
+  const same = categoriesFor(input.kind, custom).find(
+    (c) => c.label.toLowerCase() === input.name.toLowerCase(),
+  )
+  if (same)
+    return { key: same.key, label: same.label, id: null, created: false }
+  const [row] = await db
+    .insert(financeCategories)
+    .values(input)
+    .returning({ id: financeCategories.id })
+  return {
+    key: customKey(row.id),
+    label: input.name,
+    id: row.id,
+    created: true,
+  }
+}
+
+export async function renameCategory(id: number, name: string) {
+  await db
+    .update(financeCategories)
+    .set({ name })
+    .where(eq(financeCategories.id, id))
+}
+
+/** Deletes a category of the user's own: what used it (entries, recurring,
+ * charges waiting, closed months' totals) becomes uncategorized and its
+ * budget goes. */
+export async function removeCategory(id: number) {
+  const key = customKey(id)
+  await db.transaction(async (tx) => {
+    await tx.delete(financeCategories).where(eq(financeCategories.id, id))
+    await tx
+      .update(financeEntries)
+      .set({ category: UNCATEGORIZED })
+      .where(eq(financeEntries.category, key))
+    await tx
+      .update(financeSubscriptions)
+      .set({ category: UNCATEGORIZED })
+      .where(eq(financeSubscriptions.category, key))
+    await tx
+      .update(financePending)
+      .set({ category: UNCATEGORIZED })
+      .where(eq(financePending.category, key))
+    await tx.delete(financeBudgets).where(eq(financeBudgets.category, key))
+    // Closed months: added into their uncategorized line.
+    const reports = await tx
+      .select()
+      .from(financeMonths)
+      .where(eq(financeMonths.category, key))
+    for (const r of reports) {
+      await tx
+        .insert(financeMonths)
+        .values({ ...r, category: UNCATEGORIZED })
+        .onConflictDoUpdate({
+          target: [
+            financeMonths.month,
+            financeMonths.kind,
+            financeMonths.category,
+            financeMonths.currency,
+          ],
+          set: {
+            cents: sql`${financeMonths.cents} + ${r.cents}`,
+            count: sql`${financeMonths.count} + ${r.count}`,
+          },
+        })
+    }
+    await tx.delete(financeMonths).where(eq(financeMonths.category, key))
+  })
+}
+
+// ---- Entries ------------------------------------------------------------------
 
 export async function insertEntry(input: EntryInput) {
   await assertCanAdd(input.day)
   const [row] = await db
     .insert(financeEntries)
-    .values(input)
+    .values({
+      ...input,
+      category: await knownCategory(input.kind, input.category),
+    })
     .returning({ id: financeEntries.id })
   return row
 }
 
 /** Edits an entry; one that moved money into / out of a savings account
  * moves the account's balance by the difference. */
-export async function editEntry(id: number, input: EntryInput) {
-  await assertCanAdd(input.day)
+export async function editEntry(id: number, entry: EntryInput) {
+  await assertCanAdd(entry.day)
+  const input = {
+    ...entry,
+    category: await knownCategory(entry.kind, entry.category),
+  }
   await db.transaction(async (tx) => {
     const before = (
       await tx.select().from(financeEntries).where(eq(financeEntries.id, id))
@@ -134,7 +256,10 @@ export async function removeEntry(id: number) {
 export async function insertSubscription(input: SubscriptionInput) {
   const [row] = await db
     .insert(financeSubscriptions)
-    .values(input)
+    .values({
+      ...input,
+      category: await knownCategory(input.kind, input.category),
+    })
     .returning({ id: financeSubscriptions.id })
   return row
 }
@@ -142,7 +267,14 @@ export async function insertSubscription(input: SubscriptionInput) {
 /** Changing the schedule re-plans what's still to come (what was already
  * added stays). Switching expense ⇄ income also fixes the entries it
  * already added this month (past months only keep totals). */
-export async function editSubscription(id: number, input: SubscriptionInput) {
+export async function editSubscription(
+  id: number,
+  subscription: SubscriptionInput,
+) {
+  const input = {
+    ...subscription,
+    category: await knownCategory(subscription.kind, subscription.category),
+  }
   await db.transaction(async (tx) => {
     const before = (
       await tx
@@ -176,6 +308,10 @@ export async function removeSubscription(id: number) {
 }
 
 export async function setBudget(categoryKey: string, cents: number | null) {
+  const custom = await listCustomCategories()
+  if (!budgetCategories(custom).some((c) => c.key === categoryKey)) {
+    throw new Error('Budgets are for expense categories')
+  }
   if (cents === null) {
     await db
       .delete(financeBudgets)
@@ -355,9 +491,30 @@ async function plainCall(
   }
 }
 
+/** "HH:mm" an entry was saved, in the browser's timezone, when that was on
+ * the entry's own day (else null: it was entered later). */
+function savedAt(createdAt: Date, day: string, timeZone?: string) {
+  try {
+    const parts = new Intl.DateTimeFormat('sv-SE', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(createdAt)
+    const [date, time] = parts.split(' ')
+    return date === day ? time : null
+  } catch {
+    return null
+  }
+}
+
 /** One AI request: picks a category for each uncategorized entry (with a
- * description) among `ids`; returns how many got one. */
-export async function categorizeEntries(ids: Array<number>) {
+ * description) among `ids`, with what was on the user's calendar that day
+ * as context; returns how many got one. */
+export async function categorizeEntries(ids: Array<number>, timeZone?: string) {
   const rows = (
     await db
       .select()
@@ -370,24 +527,35 @@ export async function categorizeEntries(ids: Array<number>) {
       )
   ).filter((e) => e.title.trim())
   if (rows.length === 0) return 0
+  const [custom, calendar] = await Promise.all([
+    listCustomCategories(),
+    calendarOnDays(rows.map((e) => e.day)),
+  ])
   const list = (kind: 'expense' | 'income') =>
-    categoriesFor(kind)
+    categoriesFor(kind, custom)
+      .filter((c) => c.key !== FROM_SAVINGS && c.key !== TO_SAVINGS)
       .map((c) => `${c.key} (${c.label})`)
       .join(', ')
+  const describe = (e: (typeof rows)[number]) => {
+    const at = savedAt(e.createdAt, e.day, timeZone)
+    const on = calendar.get(e.day)
+    return [
+      `${e.id}: ${e.kind}, ${formatMoney(e.cents, e.currency)}, "${e.title}", on ${e.day}${at ? ` (saved at ${at})` : ''}`,
+      on ? `   calendar that day: ${on.join('; ')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+  }
   const reply = await plainCall(
     [
       'You sort personal money entries into categories.',
       `Expense categories: ${list('expense')}.`,
       `Income categories: ${list('income')}.`,
-      `Use "${UNCATEGORIZED}" only when the description gives no clue.`,
+      CALENDAR_CATEGORY_RULE,
+      `Use "${UNCATEGORIZED}" only when nothing gives a clue.`,
       'Answer with only a JSON object mapping each id to a category key, e.g. {"12": "groceries"}. No other text.',
     ].join('\n'),
-    rows
-      .map(
-        (e) =>
-          `${e.id}: ${e.kind}, ${formatMoney(e.cents, e.currency)}, "${e.title}"`,
-      )
-      .join('\n'),
+    rows.map(describe).join('\n'),
     `Categorize: ${rows.map((e) => e.title).join(', ')}`.slice(0, 2000),
   )
   const json = /\{[\s\S]*\}/.exec(reply.text)?.[0]
@@ -402,7 +570,8 @@ export async function categorizeEntries(ids: Array<number>) {
   for (const e of rows) {
     const key = picked[String(e.id)]
     if (typeof key !== 'string' || key === UNCATEGORIZED) continue
-    if (!categoriesFor(e.kind).some((c) => c.key === key)) continue
+    if (key === TO_SAVINGS || key === FROM_SAVINGS) continue
+    if (!fitsKind(e.kind, key, custom)) continue
     await db
       .update(financeEntries)
       .set({ category: key })
@@ -416,6 +585,7 @@ export async function categorizeEntries(ids: Array<number>) {
 function describeMonth(
   month: string,
   data: Awaited<ReturnType<typeof loadFinances>>,
+  custom: ReadonlyArray<CustomCategory>,
 ) {
   const totals = monthTotals(month, data.entries, data.reports)
   if (totals.length === 0) return `${monthLabel(month)}: nothing recorded.`
@@ -424,7 +594,7 @@ function describeMonth(
       const money = (c: number) => formatMoney(c, t.currency)
       const lines = (ls: typeof t.expenses) =>
         ls
-          .map((l) => `${category(l.category).label} ${money(l.cents)}`)
+          .map((l) => `${category(l.category, custom).label} ${money(l.cents)}`)
           .join(', ')
       return [
         `${monthLabel(month)} (${t.currency}): carried over from before ${money(t.carried)}, income ${money(t.income)}, spent ${money(t.spent)}, left at the end ${money(t.carried + t.income - t.spent)}.`,
@@ -446,18 +616,19 @@ export async function getAdvice(
   signal?: AbortSignal,
 ) {
   const data = await loadFinances()
+  const custom = customCategories(data.categories)
   const months = [0, 1, 2, 3, 4, 5].map((n) => addMonth(month, -n))
   const subs = data.subscriptions
   const facts = [
     `Today is ${data.today}. The month asked about is ${monthLabel(month)}${month === data.month ? ' (still going on)' : ''}.`,
     '',
-    ...months.map((m) => describeMonth(m, data)),
+    ...months.map((m) => describeMonth(m, data, custom)),
     '',
     subs.length
       ? `Recurring (the user accepts each one when it falls due): ${subs
           .map(
             (s) =>
-              `${s.kind === 'income' ? 'income' : 'expense'} ${s.name} ${formatMoney(s.cents, s.currency)}, ${describeSchedule(s)} (${category(s.category).label})`,
+              `${s.kind === 'income' ? 'income' : 'expense'} ${s.name} ${formatMoney(s.cents, s.currency)}, ${describeSchedule(s)} (${category(s.category, custom).label})`,
           )
           .join('; ')}. In euros, about ${formatMoney(
           subs
@@ -487,7 +658,10 @@ export async function getAdvice(
       : 'No savings accounts.',
     data.budgets.length
       ? `Monthly budgets: ${data.budgets
-          .map((b) => `${category(b.category).label} ${formatMoney(b.cents)}`)
+          .map(
+            (b) =>
+              `${category(b.category, custom).label} ${formatMoney(b.cents)}`,
+          )
           .join(', ')}.`
       : 'No budgets set.',
     month === data.month && data.entries.length
@@ -495,7 +669,7 @@ export async function getAdvice(
           .slice(0, 150)
           .map(
             (e) =>
-              `${e.day} ${e.kind === 'income' ? '+' : '-'}${formatMoney(e.cents, e.currency)} ${e.title || '(no description)'} [${category(e.category).label}]`,
+              `${e.day} ${e.kind === 'income' ? '+' : '-'}${formatMoney(e.cents, e.currency)} ${e.title || '(no description)'} [${category(e.category, custom).label}]`,
           )
           .join('; ')}.`
       : '',
@@ -507,7 +681,7 @@ export async function getAdvice(
     'Money put into a savings account shows as spent (category Savings) but is still theirs, kept apart: count it as saving, not spending.',
     'What is left at the end of a month carries over into the next (an overspend too). Mention recurring expenses (subscriptions) worth checking. Note that closed months only keep totals per category. Amounts in different currencies are never converted. Never invent numbers; if there is little data, say what to track to get better advice.',
     "Answer briefly in the user's language, in markdown, with short headings or bullets.",
-    `Category names: ${CATEGORIES.map((c) => c.label).join(', ')}.`,
+    `Category names: ${[...CATEGORIES, ...custom].map((c) => c.label).join(', ')}.`,
   ].join('\n')
 
   const ask =

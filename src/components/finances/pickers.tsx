@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { useCalendarKeys } from '@/hooks/tasks/use-calendar-keys'
+import { useCategories } from '@/hooks/finances/use-categories'
 import { pickableCategories } from '@/lib/finances/categories'
 import type { CategoryKey, EntryKind } from '@/lib/finances/categories'
 import { CURRENCIES } from '@/lib/finances/money'
@@ -114,7 +115,8 @@ export function CategorySelect({
   onChange: (key: CategoryKey) => void
   className?: string
 }) {
-  const options = pickableCategories(kind, value)
+  const custom = useCategories()
+  const options = pickableCategories(kind, value, custom)
   const items = options.map((c) => ({
     value: c.key,
     label: c.label,

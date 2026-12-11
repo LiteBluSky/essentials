@@ -25,6 +25,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Toggle } from '@/components/ui/toggle'
 import { useAddEntry, useAutoCategorize } from '@/hooks/finances/use-add-entry'
 import { UNCATEGORIZED, categoriesFor } from '@/lib/finances/categories'
+import { useCategories } from '@/hooks/finances/use-categories'
 import type { CategoryKey, EntryKind } from '@/lib/finances/categories'
 import { CURRENCIES, DEFAULT_CURRENCY } from '@/lib/finances/money'
 import type { Currency } from '@/lib/finances/money'
@@ -94,7 +95,8 @@ export function AmountDialog({
 
   const save = useAddEntry({ onSaved: () => onOpenChange(false) })
 
-  const picked = categoriesFor(kind).some((c) => c.key === categoryKey)
+  const custom = useCategories()
+  const picked = categoriesFor(kind, custom).some((c) => c.key === categoryKey)
     ? categoryKey
     : UNCATEGORIZED
 

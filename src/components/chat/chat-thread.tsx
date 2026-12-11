@@ -337,6 +337,7 @@ const APP_ITEM: Record<ChangeSummary['app'], string> = {
   savings: 'savings account',
   pending: 'due charge',
   months: 'month',
+  categories: 'category',
 }
 
 function ChangedMarker({ change }: { change: ChangeSummary }) {

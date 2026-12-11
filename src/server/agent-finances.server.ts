@@ -3,12 +3,14 @@ import { z } from 'zod'
 import type { FinanceSaving, FinanceSubscription } from '@/db/schema'
 import type { ChangeSummary } from '@/lib/assistant'
 import {
-  CATEGORY_KEYS,
+  EXPENSE_CATEGORIES,
+  INCOME_CATEGORIES,
   SAVINGS_CATEGORIES,
   UNCATEGORIZED,
-  categoriesFor,
   category,
+  fitsKind,
 } from '@/lib/finances/categories'
+import type { CustomCategory } from '@/lib/finances/categories'
 import {
   CURRENCIES,
   DEFAULT_CURRENCY,
@@ -16,6 +18,8 @@ import {
   monthLabel,
 } from '@/lib/finances/money'
 import {
+  categoryInput,
+  categoryKey,
   day,
   entryInput,
   pattern,
@@ -37,8 +41,11 @@ import {
   editEntry,
   editSaving,
   editSubscription,
+  insertCategory,
   insertEntry,
   insertSaving,
+  listCustomCategories,
+  renameCategory,
   insertSubscription,
   loadFinances,
   moveSaving,
@@ -49,6 +56,10 @@ import {
 } from './finances.server'
 import { acceptPending, skipPending } from './finances-due.server'
 import { closeMonth } from './finances-months.server'
+import {
+  CALENDAR_CATEGORY_RULE,
+  calendarOnDays,
+} from './finances-calendar.server'
 import type { ToolDef } from './llm.server'
 
 // Server-only: the assistant's Finances tools (Tell me and Chat): all of
@@ -57,17 +68,16 @@ import type { ToolDef } from './llm.server'
 // `subscriptions`, savings accounts as `savings`, charges waiting to be
 // accepted as `pending`, a closed month as `months`.
 
-/** The categories an entry can be given by hand: not the savings ones
- * (only put_in_savings / take_from_savings make those). */
-const plain = (kind: 'expense' | 'income') =>
-  categoriesFor(kind)
-    .map((c) => c.key)
-    .filter((key) => !SAVINGS_CATEGORIES.includes(key))
+/** The fixed categories an entry can be given by hand: not the savings
+ * ones (only put_in_savings / take_from_savings make those). */
+const plain = (list: ReadonlyArray<{ key: string }>) =>
+  list.map((c) => c.key).filter((key) => !SAVINGS_CATEGORIES.includes(key))
 
+// Not an enum: the user's own categories (`c<id>`) are valid too; they're
+// listed in the prompt (`financeContextPrompt`) and by list_finances.
 const CATEGORY_PARAM = {
   type: 'string',
-  enum: CATEGORY_KEYS.filter((key) => !SAVINGS_CATEGORIES.includes(key)),
-  description: `Expenses: ${plain('expense').join(', ')}. Income: ${plain('income').join(', ')}. Pick the one that fits what it was; "${UNCATEGORIZED}" only if nothing is known.`,
+  description: `A category key. Expenses: ${plain(EXPENSE_CATEGORIES).join(', ')}. Income: ${plain(INCOME_CATEGORIES).join(', ')}. Or one of the user's own (c1, c2…: see your instructions / list_finances). Pick the existing one that fits best, thinking of what the user was doing that day (their calendar); "${UNCATEGORIZED}" only if nothing is known.`,
 }
 const CURRENCY_PARAM = {
   type: 'string',
@@ -228,7 +238,10 @@ export const FINANCE_TOOLS: Array<ToolDef> = [
     parameters: {
       type: 'object',
       properties: {
-        category: { type: 'string', enum: plain('expense') },
+        category: {
+          type: 'string',
+          description: `An expense category key: ${plain(EXPENSE_CATEGORIES).join(', ')}, or one of the user's own expense categories (c1, c2…).`,
+        },
         amount: {
           type: 'number',
           description: 'Euros a month; 0 = no budget.',
@@ -339,6 +352,34 @@ export const FINANCE_TOOLS: Array<ToolDef> = [
     },
   },
   {
+    name: 'create_money_category',
+    description:
+      "Make a category of the user's own (it gets a key like c4 to use as category). Only when the user asks for one, or when nothing existing fits even roughly and it's a kind of money that will come up again (a pet, a hobby, a side job). Never for a single entry, never a near-duplicate of an existing one (Travel & holidays already covers holidays and trips): always fit the money under an existing category first. A name already taken returns that one.",
+    parameters: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['expense', 'income'] },
+        name: {
+          type: 'string',
+          description: 'Short and general, in the user\'s language ("Pets").',
+        },
+      },
+      required: ['kind', 'name'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'rename_money_category',
+    description:
+      "Rename one of the user's own categories (its id: c4 = 4). The fixed ones can't be renamed. Categories are deleted only in Finances (Budgets tab), not by you.",
+    parameters: {
+      type: 'object',
+      properties: { id: { type: 'integer' }, name: { type: 'string' } },
+      required: ['id', 'name'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'close_month',
     description:
       'Close the oldest past month still open (month_to_close in list_finances): its entries are folded into totals per category and nothing more can be added to it; then the current month takes entries again. Refused while it has charges to accept or skip. Only when the user asks to close it.',
@@ -349,7 +390,6 @@ export const FINANCE_TOOLS: Array<ToolDef> = [
 const id = z.number().int().positive()
 const amount = z.number().positive()
 const kind = z.enum(['expense', 'income'])
-const categoryKey = z.enum(CATEGORY_KEYS)
 const currency = z.enum(CURRENCIES)
 const addArgs = z.object({
   kind,
@@ -416,10 +456,12 @@ function today(timeZone: string) {
 const toCents = (n: number) => Math.round(n * 100)
 
 /** A category that fits the kind (an expense category on income doesn't). */
-function fitCategory(k: 'expense' | 'income', key: string | undefined) {
-  return key && categoriesFor(k).some((c) => c.key === key)
-    ? key
-    : UNCATEGORIZED
+function fitCategory(
+  k: 'expense' | 'income',
+  key: string | undefined,
+  custom: ReadonlyArray<CustomCategory>,
+) {
+  return key && fitsKind(k, key, custom) ? key : UNCATEGORIZED
 }
 
 /** A savings account's money, with its goal: "€350 of €1,000". */
@@ -468,7 +510,9 @@ export async function runFinanceTool(
   args: unknown,
   ctx: RunContext,
 ): Promise<unknown> {
+  if (!FINANCE_TOOLS.some((t) => t.name === name)) return undefined
   const bad = { error: `Bad arguments for ${name}` }
+  const custom = await listCustomCategories()
   switch (name) {
     case 'add_money_entry': {
       const parsed = addArgs.safeParse(args)
@@ -479,7 +523,7 @@ export async function runFinanceTool(
         cents: toCents(a.amount),
         currency: a.currency ?? DEFAULT_CURRENCY,
         title: a.title ?? '',
-        category: fitCategory(a.kind, a.category),
+        category: fitCategory(a.kind, a.category, custom),
         day: a.day ?? today(ctx.timeZone),
       })
       if (!input.success) return { error: input.error.issues[0].message }
@@ -488,13 +532,13 @@ export async function runFinanceTool(
         app: 'finances' as const,
         target: 'item' as const,
         id: entryId,
-        label: input.data.title || category(input.data.category).label,
+        label: input.data.title || category(input.data.category, custom).label,
       }
       await recordCreate(ctx.runId, summary)
       return changed(ctx, {
         ...summary,
         op: 'create',
-        detail: `${input.data.kind === 'income' ? '+' : '−'}${formatMoney(input.data.cents, input.data.currency)} · ${category(input.data.category).label}`,
+        detail: `${input.data.kind === 'income' ? '+' : '−'}${formatMoney(input.data.cents, input.data.currency)} · ${category(input.data.category, custom).label}`,
       })
     }
     case 'list_finances': {
@@ -583,7 +627,59 @@ export async function runFinanceTool(
           goal: sv.cents === null ? null : sv.cents / 100,
           currency: sv.currency,
         })),
+        // The user's own categories (keys c1, c2…), next to the fixed ones.
+        own_categories: custom.map((c) => ({
+          key: c.key,
+          id: c.id,
+          kind: c.kind,
+          name: c.label,
+        })),
       }
+    }
+    case 'create_money_category': {
+      const parsed = categoryInput.safeParse(args)
+      if (!parsed.success) return { error: parsed.error.issues[0].message }
+      const made = await insertCategory(parsed.data)
+      if (!made.created || made.id === null) {
+        return { exists: true, key: made.key, name: made.label }
+      }
+      const summary = {
+        app: 'categories' as const,
+        target: 'item' as const,
+        id: made.id,
+        label: made.label,
+      }
+      await recordCreate(ctx.runId, summary)
+      return {
+        key: made.key,
+        ...changed(ctx, {
+          ...summary,
+          op: 'create',
+          detail: `${parsed.data.kind} category`,
+        }),
+      }
+    }
+    case 'rename_money_category': {
+      const parsed = z
+        .object({ id, name: categoryInput.shape.name })
+        .safeParse(args)
+      if (!parsed.success) return bad
+      const before = await getItem('categories', parsed.data.id)
+      if (!before)
+        return { error: 'No category of the user’s own with that id' }
+      await renameCategory(parsed.data.id, parsed.data.name)
+      const summary = {
+        app: 'categories' as const,
+        target: 'item' as const,
+        id: parsed.data.id,
+        label: parsed.data.name,
+      }
+      await recordUpdate(ctx.runId, summary, before)
+      return changed(ctx, {
+        ...summary,
+        op: 'update',
+        detail: `renamed from ${String(before.name)}`,
+      })
     }
     case 'update_money_entry': {
       const parsed = updateArgs.safeParse(args)
@@ -606,7 +702,7 @@ export async function runFinanceTool(
         cents: a.amount === undefined ? row.cents : toCents(a.amount),
         currency: a.currency ?? row.currency,
         title: a.title ?? row.title,
-        category: fitCategory(k, a.category ?? row.category),
+        category: fitCategory(k, a.category ?? row.category, custom),
         day: a.day ?? row.day,
       })
       if (!input.success) return { error: input.error.issues[0].message }
@@ -617,13 +713,13 @@ export async function runFinanceTool(
         app: 'finances' as const,
         target: 'item' as const,
         id: row.id,
-        label: input.data.title || category(input.data.category).label,
+        label: input.data.title || category(input.data.category, custom).label,
       }
       await recordUpdate(ctx.runId, summary, before)
       return changed(ctx, {
         ...summary,
         op: 'update',
-        detail: `${formatMoney(input.data.cents, input.data.currency)} · ${category(input.data.category).label}`,
+        detail: `${formatMoney(input.data.cents, input.data.currency)} · ${category(input.data.category, custom).label}`,
       })
     }
     case 'update_recurring': {
@@ -648,6 +744,7 @@ export async function runFinanceTool(
               : k === 'income'
                 ? 'salary'
                 : 'subscriptions'),
+          custom,
         ),
         every,
         interval: a.interval ?? row.interval,
@@ -676,7 +773,7 @@ export async function runFinanceTool(
       const parsed = budgetArgs.safeParse(args)
       if (!parsed.success) return bad
       const { category: key, amount: euros } = parsed.data
-      if (!categoriesFor('expense').some((c) => c.key === key)) {
+      if (!fitsKind('expense', key, custom) || key === UNCATEGORIZED) {
         return { error: 'Budgets are for expense categories' }
       }
       const data = await loadFinances()
@@ -684,7 +781,7 @@ export async function runFinanceTool(
       const cents = euros > 0 ? toCents(euros) : null
       if (before === cents) return { ok: true, unchanged: true }
       await setBudget(key, cents)
-      const label = category(key).label
+      const label = category(key, custom).label
       const op =
         cents === null ? 'delete' : before === null ? 'create' : 'update'
       await recordBudget(ctx.runId, op, label, { category: key, cents: before })
@@ -904,6 +1001,7 @@ export async function runFinanceTool(
         category: fitCategory(
           a.kind,
           a.category ?? (a.kind === 'income' ? 'salary' : 'subscriptions'),
+          custom,
         ),
         every,
         interval: a.interval ?? 1,
@@ -930,4 +1028,31 @@ export async function runFinanceTool(
     }
   }
   return undefined
+}
+
+/** A line for the assistant's prompt, in the profile in use: the user's
+ * own money categories and what's on their calendar today (strips over it,
+ * its time blocks), so an expense is categorized by what they're doing
+ * (a beer during a holiday is travel). Empty when there's neither. */
+export async function financeContextPrompt(timeZone: string) {
+  const now = today(timeZone)
+  const [custom, calendar] = await Promise.all([
+    listCustomCategories(),
+    calendarOnDays([now]),
+  ])
+  const lines: Array<string> = []
+  if (custom.length) {
+    lines.push(
+      `The user's own money categories (use the key as category): ${custom
+        .map((c) => `${c.key} "${c.label}" (${c.kind})`)
+        .join(', ')}.`,
+    )
+  }
+  const on = calendar.get(now)
+  if (on) {
+    lines.push(
+      `On the user's calendar today: ${on.join('; ')}. For money spent today: ${CALENDAR_CATEGORY_RULE}`,
+    )
+  }
+  return lines.join('\n')
 }

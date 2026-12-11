@@ -27,7 +27,8 @@ import { toast } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { FinanceEntry } from '@/db/schema'
 import { UNCATEGORIZED, categoriesFor } from '@/lib/finances/categories'
-import type { CategoryKey, EntryKind } from '@/lib/finances/categories'
+import { useCategories } from '@/hooks/finances/use-categories'
+import type { EntryKind } from '@/lib/finances/categories'
 import { centsToInput, parseAmount } from '@/lib/finances/money'
 import type { Currency } from '@/lib/finances/money'
 import { entryInput } from '@/lib/finances/schemas'
@@ -72,6 +73,7 @@ function EntryForm({
   onDone: () => void
 }) {
   const queryClient = useQueryClient()
+  const custom = useCategories()
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const save = useMutation({
@@ -95,7 +97,7 @@ function EntryForm({
       amount: centsToInput(entry.cents),
       currency: entry.currency as Currency,
       title: entry.title,
-      category: entry.category as CategoryKey,
+      category: entry.category,
       day: entry.day,
     },
     validators: {
@@ -158,7 +160,11 @@ function EntryForm({
                     field.handleChange(next)
                     // Keep the category only if it fits the new type.
                     const current = form.getFieldValue('category')
-                    if (!categoriesFor(next).some((c) => c.key === current)) {
+                    if (
+                      !categoriesFor(next, custom).some(
+                        (c) => c.key === current,
+                      )
+                    ) {
                       form.setFieldValue('category', UNCATEGORIZED)
                     }
                   }}

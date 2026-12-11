@@ -481,7 +481,9 @@ Anthropic's prices).
 
 **In Finances** the AI is only used when you ask: the ✨ Auto-categorize
 toggle when adding money, ⋮ → Categorize, or **Advice** (a plain-language
-recap and tips, also saved as a chat).
+recap and tips, also saved as a chat). When it picks a category it looks
+at your Calendar that day: a beer during a "Holiday" strip goes under
+Travel & holidays, not Eating out.
 
 ### Phone reminders
 
@@ -545,6 +547,8 @@ chart of where it went; what a month leaves carries over into the next.
   never added on their own: each one waits in **To accept** on its day for
   you to accept or skip.
 - **Budgets** per category are optional.
+- **Your own categories** (Budgets tab, or ask Jarvis) sit next to the
+  usual ones; Jarvis always tries an existing one first.
 - **Savings** accounts keep money apart, with an optional goal; putting
   money in comes off what's left this month.
 - Once a new month starts, a banner offers to **close** the last one: its

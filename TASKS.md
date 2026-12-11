@@ -912,3 +912,14 @@ big targets, sheets, no key hints. Every app built from the same parts.
 - [ ] Verify on a phone: read aloud after a voice message (Android, iOS
       Safari unlock), Esc / Stop / mic cut it off
 - [x] Read aloud: a reading speed slider (0.5–2×, per device) in Settings
+- [x] Finances: categories of one's own (`finance_categories`, `c<id>`;
+      Budgets tab → Your categories; Jarvis `create_money_category` /
+      `rename_money_category`, told to fit an existing one first)
+- [x] Categorizing money (Jarvis and Auto-categorize) looks at the
+      Calendar's strips and time blocks on the entry's day
+- [x] Chat answers: typography like the notes preview (smaller, calmer),
+      shadcn tables, code blocks with copy; the prompt asks for clean
+      markdown
+- [ ] Verify in a real browser: a custom category in the pickers, chart and
+      budgets; deleting one; "spent 5 on a beer" during a Holiday strip;
+      a chat answer with a table, a list and a code block (PC and phone)

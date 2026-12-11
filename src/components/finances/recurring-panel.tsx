@@ -33,6 +33,7 @@ import { toast } from '@/components/ui/toast'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { FinanceSubscription } from '@/db/schema'
 import { categoriesFor, category } from '@/lib/finances/categories'
+import { useCategories } from '@/hooks/finances/use-categories'
 import type { CategoryKey, EntryKind } from '@/lib/finances/categories'
 import {
   DEFAULT_CURRENCY,
@@ -74,6 +75,7 @@ export function RecurringPanel({
   subscriptions: Array<FinanceSubscription>
   today: string
 }) {
+  const custom = useCategories()
   // null = adding a new one.
   const [editing, setEditing] = useState<FinanceSubscription | null>(null)
   const monthly = (kind: EntryKind) =>
@@ -121,7 +123,7 @@ export function RecurringPanel({
                   <span
                     aria-hidden
                     className="size-2.5 shrink-0 rounded-full"
-                    style={{ background: category(s.category).color }}
+                    style={{ background: category(s.category, custom).color }}
                   />
                   <span className="flex min-w-0 flex-1 flex-col items-start">
                     <span className="max-w-full truncate">{s.name}</span>
@@ -299,6 +301,7 @@ function SubscriptionForm({
   today: string
   onDone: () => void
 }) {
+  const custom = useCategories()
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries(financesQueryOptions)
 
@@ -344,7 +347,7 @@ function SubscriptionForm({
     name: s?.name ?? '',
     amount: s ? centsToInput(s.cents) : '',
     currency: (s?.currency ?? DEFAULT_CURRENCY) as Currency,
-    category: (s?.category ?? 'subscriptions') as CategoryKey,
+    category: s?.category ?? 'subscriptions',
     every: s?.every ?? 'month',
     interval: String(s?.interval ?? 1),
     startDay: s?.startDay ?? today,
@@ -411,7 +414,9 @@ function SubscriptionForm({
                   if (!next || next === field.state.value) return
                   field.handleChange(next)
                   const current = form.getFieldValue('category')
-                  if (!categoriesFor(next).some((c) => c.key === current)) {
+                  if (
+                    !categoriesFor(next, custom).some((c) => c.key === current)
+                  ) {
                     form.setFieldValue(
                       'category',
                       next === 'income' ? 'salary' : 'subscriptions',

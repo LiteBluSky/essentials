@@ -440,6 +440,7 @@ export const assistantChanges = sqliteTable(
         'pending',
         'months',
         'blocks',
+        'categories',
       ],
     }).notNull(),
     target: text({ enum: ['item', 'folder'] }).notNull(),
@@ -595,7 +596,7 @@ export type DatabaseSource = typeof databases.$inferSelect
 // ---- Finances -------------------------------------------------------------
 
 // Money in and out this month (and any later days), in whole cents per
-// currency (no conversion). `category` is a key of `CATEGORIES`
+// currency (no conversion). `category` is a key of `CATEGORIES` or a custom one (`c<id>`)
 // (`uncategorized` until picked or set by the AI); `day` a local
 // `YYYY-MM-DD`; `subscriptionId` marks a subscription's charge. Once a month
 // is over its entries are folded into `finance_months` and deleted.
@@ -716,9 +717,21 @@ export const financeSavings = sqliteTable('finance_savings', {
   ...timestamps,
 })
 
+// A category the user (or Jarvis) made, next to the fixed ones in
+// `src/lib/finances/categories.ts`. Entries store it as `c<id>`
+// (`customKey`); its colour comes from the id. Deleting one moves what used
+// it to uncategorized (`removeCategory`).
+export const financeCategories = sqliteTable('finance_categories', {
+  id: integer().primaryKey({ autoIncrement: true }),
+  kind: text({ enum: ['expense', 'income'] }).notNull(),
+  name: text().notNull(),
+  ...timestamps,
+})
+
 export type FinanceEntry = typeof financeEntries.$inferSelect
 export type FinanceMonth = typeof financeMonths.$inferSelect
 export type FinanceSubscription = typeof financeSubscriptions.$inferSelect
 export type FinanceBudget = typeof financeBudgets.$inferSelect
 export type FinancePending = typeof financePending.$inferSelect
 export type FinanceSaving = typeof financeSavings.$inferSelect
+export type FinanceCategory = typeof financeCategories.$inferSelect

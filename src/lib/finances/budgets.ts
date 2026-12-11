@@ -1,6 +1,7 @@
 import { getDaysInMonth } from 'date-fns'
 
 import { category } from './categories'
+import type { CustomCategory } from './categories'
 
 // Budgets at work: how much of each monthly budget (euros) a month has
 // used, what's left and where the month is heading at this pace. Shared by
@@ -39,6 +40,7 @@ export function budgetLines(
   entries: Array<EntryLike>,
   month: string,
   today: string,
+  custom: ReadonlyArray<CustomCategory> = [],
 ): Array<BudgetLine> {
   const spent = new Map<string, number>()
   for (const e of entries) {
@@ -52,7 +54,7 @@ export function budgetLines(
   return budgets
     .map((b) => {
       const used = spent.get(b.category) ?? 0
-      const c = category(b.category)
+      const c = category(b.category, custom)
       return {
         category: b.category,
         label: c.label,

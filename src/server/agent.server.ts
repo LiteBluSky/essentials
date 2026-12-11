@@ -12,6 +12,7 @@ import { undoRunEverywhere } from './changes.server'
 import { addUsage, callModel, llmConfig } from './llm.server'
 import type { ModelUsage, ToolDef, Turn } from './llm.server'
 import { ATTACHMENTS_PROMPT, WEB_SEARCH_PROMPT } from './prompts.server'
+import { financeContextPrompt } from './agent-finances.server'
 
 // Server-only: the assistant's tool loop, shared by Tell me and Chat. The
 // model looks things up, creates, edits or deletes through the tools
@@ -153,6 +154,10 @@ export async function runAgent({
   if (turns.some((t) => t.role === 'user' && t.attachments?.length)) {
     system = `${system}\n${ATTACHMENTS_PROMPT}`
   }
+  // The user's own money categories and today's calendar, for categorizing
+  // money (only what's there: nothing when there's neither).
+  const finance = await financeContextPrompt(timeZone)
+  if (finance) system = `${system}\n${finance}`
   const runId = randomUUID()
   const result: AssistantResult = { created: [], found: [], changed: [] }
   const ctx = { runId, timeZone, result }

@@ -38,7 +38,7 @@ function systemPrompt(now: string, timeZone: string) {
     APP_PROMPT,
     'Read an item before quoting or summarising it.',
     datePrompt(now, timeZone),
-    "Answer briefly, in the user's language, in markdown. When you mention a stored item, give its title (and folder if it helps). After changing things, say what you changed.",
+    "Answer briefly, in the user's language, in clean markdown that reads well at a glance: short paragraphs, bullet or numbered lists for several points or steps, **bold** for the key fact or figure, a table (GFM, with a header row; amounts right-aligned) when several things share the same details (entries, tasks with dates, a comparison), `###` headings only to split a long answer, code in fenced blocks. No heading or preamble on a short answer, no emoji walls. When you mention a stored item, give its title (and folder if it helps). After changing things, say what you changed.",
   ].join('\n')
 }
 

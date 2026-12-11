@@ -5,11 +5,13 @@ import { db } from '@/db'
 import type { Db } from '@/db'
 import {
   financeBudgets,
+  financeCategories,
   financeEntries,
   financePending,
   financeSubscriptions,
 } from '@/db/schema'
 import { alertLevel, budgetLines } from '@/lib/finances/budgets'
+import { customCategories } from '@/lib/finances/categories'
 import { formatMoney } from '@/lib/finances/money'
 import { assertCanAdd } from './finances-months.server'
 import { dueDays } from '@/lib/finances/schedule'
@@ -175,8 +177,9 @@ export async function sendBudgetAlerts(
     .select()
     .from(financeEntries)
     .where(like(financeEntries.day, `${month}-%`))
+  const custom = customCategories(await data.select().from(financeCategories))
   let sent = 0
-  for (const line of budgetLines(budgets, entries, month, today)) {
+  for (const line of budgetLines(budgets, entries, month, today, custom)) {
     const level = alertLevel(line)
     const saved = budgets.find((b) => b.category === line.category)!
     const already = saved.alertedMonth === month ? (saved.alertedLevel ?? 0) : 0

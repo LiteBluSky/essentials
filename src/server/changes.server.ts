@@ -8,6 +8,7 @@ import {
   financeBudgets,
   financeEntries,
   financeMonths,
+  financeCategories,
   financePending,
   financeSavings,
   financeSubscriptions,
@@ -51,6 +52,8 @@ export type App =
   // A month closed: `before` keeps its entries and report (see
   // `recordMonthClose`), undone apart.
   | 'months'
+  // Finance categories of the user's own.
+  | 'categories'
 
 // The tables per app. They share the columns used here (id, folderId /
 // parentId), so one table type stands in for all of them. The Calendar and
@@ -68,6 +71,7 @@ const ITEMS = {
   subscriptions: financeSubscriptions,
   savings: financeSavings,
   pending: financePending,
+  categories: financeCategories,
 } as unknown as Record<App, ItemTable>
 const FOLDERS = {
   bookmarks: bookmarkFolders,

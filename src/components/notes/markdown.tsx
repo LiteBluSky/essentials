@@ -1,17 +1,12 @@
-import { CheckIcon, CopyIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
-import type { ComponentProps } from 'react'
 import ReactMarkdown from 'react-markdown'
 import type { Components } from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import remarkGfm from 'remark-gfm'
 
+import { MARKDOWN_PARTS } from '@/components/markdown-parts'
 import { ReferenceChip } from '@/components/reference'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { toast } from '@/components/ui/toast'
 import { readReference, remarkReferences } from '@/lib/references'
-import { Hint } from '@/components/hint'
 
 // GFM (tables, task lists, strikethrough, autolinks) + single newlines kept
 // as line breaks, so a plain-text note reads exactly as it was typed. Raw HTML
@@ -41,7 +36,7 @@ export function Markdown({
     a: ({ node: _node, ...props }) => (
       <a {...props} target="_blank" rel="noreferrer" />
     ),
-    pre: ({ node: _node, ...props }) => <CodeBlock {...props} />,
+    ...MARKDOWN_PARTS,
     input: ({ node: _node, type, checked }) =>
       type === 'checkbox' ? (
         <Checkbox
@@ -83,51 +78,6 @@ export function Markdown({
       <ReactMarkdown remarkPlugins={PLUGINS} components={components}>
         {children}
       </ReactMarkdown>
-    </div>
-  )
-}
-
-/** How long the copy button shows its tick. */
-const COPIED_MS = 1500
-
-/** A code block with a button (top right, outside what scrolls) that copies
- * its text. Shown on hover / focus with a mouse, always on touch screens;
- * never printed. */
-function CodeBlock(props: ComponentProps<'pre'>) {
-  const ref = useRef<HTMLPreElement>(null)
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    if (!copied) return
-    const timer = setTimeout(() => setCopied(false), COPIED_MS)
-    return () => clearTimeout(timer)
-  }, [copied])
-
-  const copy = async () => {
-    const text = (ref.current?.textContent ?? '').replace(/\n$/, '')
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(true)
-      toast.add({ title: 'Code copied', type: 'success' })
-    } catch {
-      toast.add({ title: "Couldn't copy code", type: 'error' })
-    }
-  }
-
-  return (
-    <div data-code-block className="group/code">
-      <pre ref={ref} {...props} />
-      <Hint label={'Copy code'}>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon-xs"
-          aria-label={copied ? 'Copied' : 'Copy code'}
-          className="absolute top-1.5 right-1.5 opacity-0 group-hover/code:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 print:hidden"
-          onClick={() => void copy()}
-        >
-          {copied ? <CheckIcon /> : <CopyIcon />}
-        </Button>
-      </Hint>
     </div>
   )
 }

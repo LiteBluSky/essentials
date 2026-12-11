@@ -74,6 +74,7 @@ export type ChangeSummary = {
     | 'savings'
     | 'pending'
     | 'months'
+    | 'categories'
   target: 'item' | 'folder'
   op: 'create' | 'update' | 'delete'
   id: number
@@ -94,6 +95,7 @@ const FINANCE_PARTS = [
   'savings',
   'pending',
   'months',
+  'categories',
 ] as const
 type FinancePart = (typeof FINANCE_PARTS)[number]
 

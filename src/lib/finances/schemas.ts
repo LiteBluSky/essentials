@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { CATEGORY_KEYS } from './categories'
+import { CATEGORY_NAME_MAX } from './categories'
 import { CURRENCIES } from './money'
 import { EVERY } from './schedule'
 
@@ -8,6 +8,12 @@ import { EVERY } from './schedule'
 
 /** A local day, `YYYY-MM-DD`. */
 export const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a day')
+
+/** A category key: a built-in one or a custom `c<id>`; the server checks
+ * it exists (`knownCategory`). */
+export const categoryKey = z
+  .string()
+  .regex(/^[a-z_]+$|^c\d+$/, 'Pick a category')
 
 const cents = z
   .number()
@@ -20,7 +26,7 @@ export const entryInput = z.object({
   cents,
   currency: z.enum(CURRENCIES),
   title: z.string().trim().max(200),
-  category: z.enum(CATEGORY_KEYS),
+  category: categoryKey,
   day,
 })
 export type EntryInput = z.infer<typeof entryInput>
@@ -58,7 +64,7 @@ const subscriptionFields = z.object({
   name: z.string().trim().min(1, 'Give it a name').max(200),
   cents,
   currency: z.enum(CURRENCIES),
-  category: z.enum(CATEGORY_KEYS),
+  category: categoryKey,
   every: z.enum(EVERY),
   interval: z.number().int().min(1, 'At least 1').max(366, 'Too many'),
   /** The first time; then on the schedule. */
@@ -91,7 +97,7 @@ export const updateSubscriptionInput = subscriptionFields
   .superRefine(checkSubscription)
 
 export const budgetInput = z.object({
-  category: z.enum(CATEGORY_KEYS),
+  category: categoryKey,
   /** null removes the budget. */
   cents: cents.nullable(),
 })
@@ -132,6 +138,20 @@ export const adviceInput = z.object({
 
 export const categorizeInput = z.object({
   ids: z.array(z.number().int().positive()).min(1).max(200),
+  /** The browser's timezone: when an entry was saved, against the day's
+   * time blocks. */
+  timeZone: z.string().max(100).optional(),
 })
+
+/** A category of one's own. */
+export const categoryInput = z.object({
+  kind: z.enum(['expense', 'income']),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Give it a name')
+    .max(CATEGORY_NAME_MAX, 'Too long'),
+})
+export type CategoryInput = z.infer<typeof categoryInput>
 
 export const byId = z.object({ id: z.number().int().positive() })

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { FinanceEntry } from '@/db/schema'
 import { category } from '@/lib/finances/categories'
+import { useCategories } from '@/hooks/finances/use-categories'
 import { formatMoney } from '@/lib/finances/money'
 import { parseDay } from './pickers'
 
@@ -16,10 +17,11 @@ export function EntriesList({
   entries: Array<FinanceEntry>
   onOpen: (entry: FinanceEntry) => void
 }) {
+  const custom = useCategories()
   return (
     <ul data-nav="list" className="flex flex-col">
       {entries.map((e) => {
-        const c = category(e.category)
+        const c = category(e.category, custom)
         return (
           <li key={e.id}>
             <Button

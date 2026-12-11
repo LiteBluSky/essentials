@@ -121,7 +121,12 @@ function FinancesPage() {
 
   const categorize = useMutation({
     mutationFn: (ids: Array<number>) =>
-      categorizeFinanceEntries({ data: { ids } }),
+      categorizeFinanceEntries({
+        data: {
+          ids,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        },
+      }),
     onSuccess: async ({ done }) => {
       await queryClient.invalidateQueries(financesQueryOptions)
       toast.add({

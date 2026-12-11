@@ -14,6 +14,7 @@ import {
 import { toast } from '@/components/ui/toast'
 import type { FinancePending } from '@/db/schema'
 import { category } from '@/lib/finances/categories'
+import { useCategories } from '@/hooks/finances/use-categories'
 import { formatMoney } from '@/lib/finances/money'
 import { cn } from '@/lib/utils'
 import {
@@ -34,6 +35,7 @@ export function PendingList({
   today: string
 }) {
   const queryClient = useQueryClient()
+  const custom = useCategories()
   const act = useMutation({
     mutationFn: ({ id, accept }: { id: number; accept: boolean }) =>
       accept
@@ -63,14 +65,14 @@ export function PendingList({
             <Item key={p.id} data-nav-row variant="outline" size="sm">
               <ItemContent className="min-w-0">
                 <ItemTitle className="max-w-full truncate">
-                  {p.title || category(p.category).label}
+                  {p.title || category(p.category, custom).label}
                 </ItemTitle>
                 <ItemDescription>
                   {p.day === today
                     ? 'Today'
                     : format(parseDay(p.day), 'EEE d MMM')}
                   {' · '}
-                  {category(p.category).label}
+                  {category(p.category, custom).label}
                 </ItemDescription>
               </ItemContent>
               <span

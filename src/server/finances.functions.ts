@@ -8,6 +8,7 @@ import {
   budgetInput,
   byId,
   categorizeInput,
+  categoryInput,
   moveSavingInput,
   newEntryInput,
   savingInput,
@@ -18,6 +19,8 @@ import {
 } from '@/lib/finances/schemas'
 import {
   categorizeEntries,
+  insertCategory,
+  removeCategory,
   editEntry,
   editSaving,
   editSubscription,
@@ -68,7 +71,20 @@ export const deleteFinanceEntry = createServerFn({ method: 'POST' })
 
 export const categorizeFinanceEntries = createServerFn({ method: 'POST' })
   .validator(categorizeInput)
-  .handler(async ({ data }) => ({ done: await categorizeEntries(data.ids) }))
+  .handler(async ({ data }) => ({
+    done: await categorizeEntries(data.ids, data.timeZone),
+  }))
+
+/** A category of one's own (an existing one with that name is reused). */
+export const createFinanceCategory = createServerFn({ method: 'POST' })
+  .validator(categoryInput)
+  .handler(({ data }) => insertCategory(data))
+
+export const deleteFinanceCategory = createServerFn({ method: 'POST' })
+  .validator(byId)
+  .handler(async ({ data }) => {
+    await removeCategory(data.id)
+  })
 
 export const createSubscription = createServerFn({ method: 'POST' })
   .validator(subscriptionInput)

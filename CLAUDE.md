@@ -270,6 +270,19 @@ One SQLite file holds every app. Bookmark tables keep their original names.
   `savingId` (set on money put into / taken out of a savings account:
   editing or deleting the entry moves the account's balance to match),
   timestamps. Only rows of months not closed yet exist: see `finance_months`.
+- `finance_categories` — the user's **own categories** (`kind`, `name`,
+  timestamps), next to the fixed `CATEGORIES`. Stored on rows as `c<id>`
+  (`customKey`); colour from the id (`customCategories`). Every helper in
+  `lib/finances/categories.ts` (`category`, `categoriesFor`,
+  `pickableCategories`, `budgetCategories`, `fitsKind`) takes them as a
+  `custom` argument (browser: `useCategories()`, from the Finances data;
+  server: `listCustomCategories()`), never global state (profiles switch
+  per request). Schemas take any `categoryKey`; the server keeps only one
+  that exists for the kind (`knownCategory`, else uncategorized). A name
+  already taken (any case, per kind) reuses that one (`insertCategory`).
+  Deleting one (Budgets tab → Your categories, `removeCategory`; not
+  Jarvis) makes what used it uncategorized (closed months' totals merged
+  into their uncategorized line) and drops its budget. In `TABLES`.
 - `finance_months` — a closed month's report: `month` (`YYYY-MM`), `kind`,
   `category`, `currency` (the primary key together), `cents`, `count`.
   The user closes each past month (`closeMonth`,
@@ -1213,7 +1226,12 @@ thread uses shadcn's `message`, `bubble`, `marker` and `message-scroller`
 (`components/chat/chat-thread.tsx`; no scroll anchors: it follows the
 bottom, and a send, a new answer or another conversation scrolls to the
 latest); answers render as markdown
-(`chat-markdown.tsx`, `.markdown` styles). A turn
+(`chat-markdown.tsx`: `.markdown` + `prose-sm` + the calmer
+`[data-chat-markdown]` styles in `styles.css`; the Advice dialog too;
+tables are shadcn's `Table`, code blocks have a copy button:
+`MARKDOWN_PARTS` in `components/markdown-parts.tsx`, shared with the
+notes preview; the chat prompt asks for clean markdown: lists, bold key
+figures, tables for rows of the same details, headings only when long). A turn
 (`streamChatMessage` in `lib/chat-stream.ts` → the `/api/chat` route →
 `sendMessage` in `chat.server.ts`) runs the tool loop
 above with the last 30 messages as context, then saves the user's message
@@ -1530,6 +1548,18 @@ call. **The AI is never called otherwise.**
   so Jarvis can explain it. `isFinancePart` (`lib/assistant.ts`) maps
   these to Finances' query and page. So "Jarvis, spent 12 on lunch" or
   "put 200 in the car fund" works from any app's field.
+  **Categories**: `create_money_category` / `rename_money_category`
+  (recorded as `categories` items, Undo); the prompt says to always fit
+  money under an existing category first and only make one when asked or
+  nothing fits and it'll recur. `runAgent` adds `financeContextPrompt`:
+  the user's own categories and **today's calendar** (strips over today,
+  its time blocks; `calendarOnDays` in `finances-calendar.server.ts`),
+  only when there are any; for another day `APP_PROMPT` says to check
+  `list_calendar` / `list_time_blocks` first. Auto-categorize
+  (`categorizeEntries`) sends each entry's day calendar too (and when it
+  was saved, in the browser's `timeZone`). Both follow
+  `CALENDAR_CATEGORY_RULE` (a beer during a holiday strip is Travel &
+  holidays).
 - Not in the global search or `@` references; `AssistantBox phonesOnly`
   (the field on phones, the panel on desktop). `callModel` takes an empty tool list for
   plain calls.

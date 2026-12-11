@@ -5,6 +5,7 @@ import { toast } from '@/components/ui/toast'
 import { ASSISTANT_NAME } from '@/lib/assistant'
 import { category } from '@/lib/finances/categories'
 import { formatMoney } from '@/lib/finances/money'
+import { useCategories } from './use-categories'
 import {
   categorizeFinanceEntries,
   createFinanceEntry,
@@ -43,10 +44,16 @@ export type NewEntry = Parameters<typeof createFinanceEntry>[0]['data']
 
 export function useAddEntry({ onSaved }: { onSaved?: () => void } = {}) {
   const queryClient = useQueryClient()
+  const custom = useCategories()
 
   const categorize = useMutation({
     mutationFn: (id: number) =>
-      categorizeFinanceEntries({ data: { ids: [id] } }),
+      categorizeFinanceEntries({
+        data: {
+          ids: [id],
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        },
+      }),
     onSuccess: () => queryClient.invalidateQueries(financesQueryOptions),
     onError: (error) =>
       toast.add({
@@ -65,7 +72,7 @@ export function useAddEntry({ onSaved }: { onSaved?: () => void } = {}) {
         title: `${input.kind === 'income' ? '+' : '−'}${formatMoney(input.cents, input.currency)}${input.title ? ` · ${input.title}` : ''}`,
         description: input.autoCategorize
           ? `${ASSISTANT_NAME} is picking a category…`
-          : category(input.category).label,
+          : category(input.category, custom).label,
         type: 'success',
       })
       if (input.autoCategorize) categorize.mutate(id)

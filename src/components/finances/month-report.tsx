@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { Label, Pie, PieChart } from 'recharts'
 
 import {
@@ -7,6 +8,7 @@ import {
 } from '@/components/ui/chart'
 import type { ChartConfig } from '@/components/ui/chart'
 import { cn } from '@/lib/utils'
+import { useCategories } from '@/hooks/finances/use-categories'
 import { CATEGORIES, category } from '@/lib/finances/categories'
 import { formatMoney } from '@/lib/finances/money'
 import type { CurrencyTotals, Line } from '@/lib/finances/summary'
@@ -14,10 +16,6 @@ import type { CurrencyTotals, Line } from '@/lib/finances/summary'
 // A month at a glance, per currency: what carried over from the months
 // before, what came in, went out and is left (carried + in − out), and
 // where it went (a circle chart + the categories, with budgets).
-
-const chartConfig = Object.fromEntries(
-  CATEGORIES.map((c) => [c.key, { label: c.label, color: c.color }]),
-) satisfies ChartConfig
 
 export function MonthReport({
   totals,
@@ -50,6 +48,17 @@ function CurrencyReport({
   budgets: Map<string, number>
   showCurrency: boolean
 }) {
+  const custom = useCategories()
+  const chartConfig = useMemo(
+    () =>
+      Object.fromEntries(
+        [...CATEGORIES, ...custom].map((c) => [
+          c.key,
+          { label: c.label, color: c.color },
+        ]),
+      ) satisfies ChartConfig,
+    [custom],
+  )
   const money = (cents: number) => formatMoney(cents, totals.currency)
   const left = totals.carried + totals.income - totals.spent
   const data = totals.expenses.map((l) => ({
@@ -102,7 +111,7 @@ function CurrencyReport({
                     nameKey="category"
                     formatter={(value, name) => (
                       <div className="flex w-full justify-between gap-4">
-                        <span>{category(String(name)).label}</span>
+                        <span>{category(String(name), custom).label}</span>
                         <span className="font-mono tabular-nums">
                           {money(Math.round(Number(value) * 100))}
                         </span>
@@ -201,10 +210,11 @@ function CategoryList({
   budgets: Map<string, number>
   money: (cents: number) => string
 }) {
+  const custom = useCategories()
   return (
     <ul className="flex w-full flex-col gap-1.5">
       {lines.map((l) => {
-        const c = category(l.category)
+        const c = category(l.category, custom)
         const budget = budgets.get(l.category)
         const over = budget !== undefined && l.cents > budget
         return (

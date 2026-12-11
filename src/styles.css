@@ -308,6 +308,11 @@ html {
 .markdown [data-code-block] > pre {
   margin-block: 0;
 }
+/* A table (shadcn's, out of prose: components/markdown-parts.tsx) takes a
+   block's margins; `:where` so the first / last child rules still win. */
+.markdown :where([data-markdown-table]) {
+  margin-block: 1.25em;
+}
 .markdown :not(pre) > code {
   border-radius: var(--radius-sm);
   background: var(--muted);
@@ -318,6 +323,70 @@ html {
 .markdown :not(pre) > code::after {
   content: none;
 }
+/* Chat answers (Chat, the Jarvis panel, Advice): a calmer read than the
+   notes preview: roomier lines, small bold headings with air above them,
+   tight lists with muted markers, quiet links and quotes. */
+[data-chat-markdown] {
+  font-size: 0.9375rem;
+  line-height: 1.7;
+}
+[data-chat-markdown] :where(p, ul, ol, blockquote) {
+  margin-block: 0.75em;
+}
+[data-chat-markdown] :where(h1, h2, h3, h4) {
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+[data-chat-markdown] :where(h1) {
+  font-size: 1.25em;
+}
+[data-chat-markdown] :where(h2) {
+  font-size: 1.125em;
+}
+[data-chat-markdown] :where(h3, h4) {
+  font-size: 1em;
+}
+[data-chat-markdown] :where(li) {
+  margin-block: 0.25em;
+}
+[data-chat-markdown] :where(li > ul, li > ol) {
+  margin-block: 0.25em;
+}
+[data-chat-markdown] :where(strong) {
+  font-weight: 600;
+}
+[data-chat-markdown] :where(a) {
+  text-decoration-color: color-mix(in oklch, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 150ms;
+}
+[data-chat-markdown] :where(a:hover) {
+  text-decoration-color: currentColor;
+}
+[data-chat-markdown] :where(blockquote) {
+  border-left-width: 2px;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--muted);
+  padding: 0.5em 0.875em;
+  font-style: normal;
+  font-weight: 400;
+}
+[data-chat-markdown] :where(blockquote p)::before,
+[data-chat-markdown] :where(blockquote p)::after {
+  content: none;
+}
+[data-chat-markdown] :where(hr) {
+  margin-block: 1.5em;
+}
+[data-chat-markdown] :where(pre) {
+  border-radius: var(--radius-lg);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+}
+
 /* Checklists: the box replaces the bullet. */
 .markdown ul.contains-task-list {
   list-style: none;
