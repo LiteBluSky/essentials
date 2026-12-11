@@ -54,23 +54,70 @@ export function stopSpeaking() {
   speechSynthesis.cancel()
 }
 
-/** The voice for the browser's language: a natural one when there is. */
-function pickVoice(lang: string) {
-  const voices = speechSynthesis.getVoices()
-  const base = lang.toLowerCase().split('-')[0]
-  const matching = voices.filter((v) =>
-    v.lang.toLowerCase().replace('_', '-').startsWith(base),
-  )
-  const exact = matching.filter(
-    (v) => v.lang.toLowerCase() === lang.toLowerCase(),
-  )
-  for (const list of [exact, matching]) {
+/** The languages answers are read in. */
+export type SpokenLanguage = 'en' | 'es'
+
+/** Words that give each language away (its commonest words). */
+const COMMON: Record<SpokenLanguage, Set<string>> = {
+  en: new Set(
+    'the and is are you your to of it that in for with this have was what on be not i will can there done'.split(
+      ' ',
+    ),
+  ),
+  es: new Set(
+    'el la los las de que y en un una es por para con no tu tus lo se del al está como más pero hay te mi muy ya también tienes listo he'.split(
+      ' ',
+    ),
+  ),
+}
+
+/**
+ * Whether a text is English or Spanish, or null when it can't tell (too
+ * short, or a tie): by their common words, plus Spanish's own letters
+ * (ñ ¿ ¡ and accented vowels, each counting double).
+ */
+export function detectLanguage(text: string): SpokenLanguage | null {
+  const lower = text.toLowerCase()
+  let en = 0
+  let es = 2 * (lower.match(/[ñ¿¡áéíóú]/g)?.length ?? 0)
+  for (const word of lower.match(/\p{L}+/gu) ?? []) {
+    if (COMMON.en.has(word)) en++
+    if (COMMON.es.has(word)) es++
+  }
+  if (Math.max(en, es) < 2 || en === es) return null
+  return en > es ? 'en' : 'es'
+}
+
+/** The browser's language when it's one of them, else English. */
+function browserLanguage(): SpokenLanguage {
+  return navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en'
+}
+
+/** A voice for language `base` (`es`): in one of the browser's own
+ * regions (es-ES over es-MX) when there is, a natural one first. */
+function pickVoice(base: string) {
+  const norm = (lang: string) => lang.toLowerCase().replace('_', '-')
+  const matching = speechSynthesis
+    .getVoices()
+    .filter((v) => norm(v.lang).split('-')[0] === base)
+  const preferred = navigator.languages.map(norm)
+  const regional = matching.filter((v) => preferred.includes(norm(v.lang)))
+  for (const list of [regional, matching]) {
     const natural = list.find((v) => /natural|neural|online/i.test(v.name))
     if (natural) return natural
     const fallback = list.find((v) => v.default) ?? list.at(0)
     if (fallback) return fallback
   }
   return undefined
+}
+
+/** The browser's own language for `base` (`es` → `es-ES`), else `base`. */
+function regionOf(base: string) {
+  return (
+    navigator.languages.find(
+      (lang) => lang.toLowerCase().split('-')[0] === base,
+    ) ?? base
+  )
 }
 
 /** One markdown line as words to say ('' = nothing to say). */
@@ -111,12 +158,17 @@ export type Speaker = {
 
 let current: Speaker | null = null
 
-/** A speaker, or one that does nothing when reading aloud is off. */
-export function createSpeaker(): Speaker {
+/**
+ * A speaker, or one that does nothing when reading aloud is off. Each
+ * sentence is read in an English or Spanish voice, whichever it's in
+ * (`detectLanguage`); one too short to tell keeps the last one, starting from the language of
+ * `hint` (what the user said: the answer is usually in it), else the
+ * browser's.
+ */
+export function createSpeaker(hint = ''): Speaker {
   if (!speakAnswers()) return { push() {}, end() {}, stop() {} }
   current?.stop()
-  const lang = navigator.language
-  const voice = pickVoice(lang)
+  let lang = detectLanguage(hint) ?? browserLanguage()
   let buffer = ''
   let inFence = false
   let spoken = 0
@@ -125,8 +177,11 @@ export function createSpeaker(): Speaker {
   const say = (text: string) => {
     if (stopped || !text || spoken >= MAX_SPOKEN_CHARS) return
     spoken += text.length
+    lang = detectLanguage(text) ?? lang
+    const voice = pickVoice(lang)
     const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = voice?.lang ?? lang
+    // No voice for it here: the language alone lets the browser pick one.
+    utterance.lang = voice?.lang ?? regionOf(lang)
     if (voice) utterance.voice = voice
     speechSynthesis.speak(utterance)
     watchEscape()
@@ -184,8 +239,8 @@ export function createSpeaker(): Speaker {
 }
 
 /** Reads a whole text (the Ask field's answer). */
-export function speak(text: string) {
-  const speaker = createSpeaker()
+export function speak(text: string, hint = '') {
+  const speaker = createSpeaker(hint)
   speaker.push(text)
   speaker.end()
 }

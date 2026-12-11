@@ -434,7 +434,8 @@ never kept. Without either, the mic uses the browser's own dictation
 (Chrome, Edge, Safari). Both need https or localhost; the phone
 keyboard's own mic works too. When you asked by voice (a voice message
 or dictation), Jarvis also reads its answer aloud with the browser's own
-voice, starting as it writes; Esc, Stop or the mic stops it. Typed
+voice (in English or Spanish, whichever it answers in), starting as it
+writes; Esc, Stop or the mic stops it. Typed
 messages are never read. Switch it off per device in Settings → Voice
 messages → Read answers aloud. The globe next to it lets that one request search the web. Typing `@`
 in any text field links to another item (a bookmark, note, task or

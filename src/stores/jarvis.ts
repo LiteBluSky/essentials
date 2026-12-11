@@ -145,7 +145,7 @@ export async function sendChat({
 }): Promise<number | null> {
   if (useJarvis.getState().runs[slot]) return null
   stopSpeaking()
-  const speaker = speak ? createSpeaker() : null
+  const speaker = speak ? createSpeaker(text) : null
   const { requestId, signal } = startActivity({ web: webSearch })
   setRun(slot, {
     requestId,

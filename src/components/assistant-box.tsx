@@ -212,9 +212,11 @@ function AssistantField({ enabled }: { enabled: boolean }) {
       }),
     onSuccess: async (
       { created, found, changed, runId, answer, conversationId },
-      { web, speak: aloud },
+      { web, speak: aloud, sentence },
     ) => {
-      if (aloud) speak(spokenResult({ answer, created, found, changed }))
+      if (aloud) {
+        speak(spokenResult({ answer, created, found, changed }), sentence)
+      }
       useJarvis
         .getState()
         .setDraft('field', { text: '', files: [], webSearch: false })

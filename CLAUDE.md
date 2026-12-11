@@ -962,8 +962,11 @@ text instead (`takeAudio`), not sent. Nothing about the audio is kept.
 the user started **by voice** (a voice message's `onTranscript`, or text
 put in by dictation and not cleared since: the `dictated` ref in
 `AssistantBox` / `ChatComposer`) is read with the browser's own
-`speechSynthesis` (a voice for `navigator.language`, natural ones
-first); typed messages never are. Chat and the panel pass `speak` to
+`speechSynthesis`; typed messages never are. **English or Spanish**
+(only those two): each sentence is read in the voice of its language
+(`detectLanguage`: common words + Spanish letters; one too short to tell
+keeps the last, starting from the language of what the user said, else
+the browser's), the browser's region and natural voices first. Chat and the panel pass `speak` to
 `sendChat`, whose `createSpeaker` reads each finished sentence of the
 streamed text as it comes (code blocks, tables and URLs skipped,
 references as their name, at most `MAX_SPOKEN_CHARS`); the field reads
