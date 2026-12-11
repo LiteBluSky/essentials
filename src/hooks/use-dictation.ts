@@ -6,6 +6,8 @@ import {
   useSyncExternalStore,
 } from 'react'
 
+import { stopSpeaking } from '@/lib/speech'
+
 /** The bits of the Web Speech API used here (not all in lib.dom yet). */
 interface Recognition {
   lang: string
@@ -131,6 +133,8 @@ export function useDictation({
   const start = useCallback(
     (text: string, { hold = false }: { hold?: boolean } = {}): boolean => {
       if (recognition.current) return false
+      // Jarvis stops reading aloud: it would be heard as what's said.
+      stopSpeaking()
       held.current = hold
       startText.current = text
       const started = listen(text)

@@ -148,8 +148,14 @@ export function AssistantSidebar() {
     return () => window.removeEventListener('keydown', onKeyDown)
   })
 
-  const onSend = (text: string, webSearch: boolean, files: Array<Attachment>) =>
+  const onSend = (
+    text: string,
+    webSearch: boolean,
+    files: Array<Attachment>,
+    speak: boolean,
+  ) =>
     void sendChat({
+      speak,
       slot: 'panel',
       // A conversation deleted meanwhile (or expired) starts a new one.
       conversationId: messages.length ? conversationId : null,

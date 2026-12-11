@@ -59,6 +59,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
 import { useDictation } from '@/hooks/use-dictation'
 import { appendText, useVoiceMessage } from '@/hooks/use-voice-message'
+import { unlockSpeech } from '@/lib/speech'
 import type {
   AssistantFound,
   AssistantItem,
@@ -514,7 +515,13 @@ export function ChatComposer({
   /** `webSearch`: let Jarvis search the web for this message; `files`:
    * what's attached to it (`text` may be empty then). A message that
    * doesn't go through is put back into the draft by `sendChat`. */
-  onSend: (text: string, webSearch: boolean, files: Array<Attachment>) => void
+  onSend: (
+    text: string,
+    webSearch: boolean,
+    files: Array<Attachment>,
+    /** Started by voice: the answer is read aloud. */
+    speak: boolean,
+  ) => void
   /** Stop (the button while busy, or Esc in the box): calls the message
    * off; its text comes back. */
   onCancel: () => void
@@ -551,8 +558,13 @@ export function ChatComposer({
       send(message)
     },
   })
+  // Dictated (not typed): the answer is read aloud, like a voice message's.
+  const dictated = useRef(false)
   const dictation = useDictation({
-    onText: setText,
+    onText: (value) => {
+      dictated.current = true
+      setText(value)
+    },
     onError: (message) =>
       toast.add({
         title: "Couldn't listen",
@@ -587,12 +599,16 @@ export function ChatComposer({
     if (!message && !attachments.files.length) {
       return
     }
+    // A voice message, or dictated: the answer is read aloud.
+    const aloud = said !== undefined || dictated.current
+    dictated.current = false
+    if (aloud && said === undefined) unlockSpeech()
     dictation.stop()
     voice.cancel()
     const web = webSearch
     const files = attachments.take()
     setDraft({ text: '', webSearch: false, files: [] })
-    onSend(message, web, files)
+    onSend(message, web, files, aloud)
   }
 
   return (
@@ -613,7 +629,10 @@ export function ChatComposer({
           placeholder={`Ask ${ASSISTANT_NAME} anything… (@ links to an item)`}
           enterKeyHint="send"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            if (!e.target.value) dictated.current = false
+            setText(e.target.value)
+          }}
           onPaste={(e) => {
             const files = pastedFiles(e)
             if (!files) return

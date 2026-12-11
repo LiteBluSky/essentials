@@ -178,9 +178,11 @@ function ChatPage() {
     text: string,
     webSearch: boolean,
     files: Array<Attachment>,
+    speak: boolean,
   ) => {
     const from = conversationId
     void sendChat({
+      speak,
       slot: 'chat',
       conversationId: conversationId ?? null,
       text,

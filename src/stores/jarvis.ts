@@ -13,6 +13,7 @@ import {
   startActivity,
   wasCancelled,
 } from '@/lib/jarvis-activity'
+import { createSpeaker, stopSpeaking } from '@/lib/speech'
 import { assistantHistoryQueryOptions } from '@/server/assistant.functions'
 import {
   chatConversationsQueryOptions,
@@ -128,6 +129,7 @@ export async function sendChat({
   queryClient,
   seen,
   onError,
+  speak = false,
 }: {
   slot: ChatSlot
   conversationId: number | null
@@ -138,8 +140,12 @@ export async function sendChat({
   queryClient: QueryClient
   seen: () => boolean
   onError: (message: string) => void
+  /** Started by voice: the answer is read aloud as it comes in. */
+  speak?: boolean
 }): Promise<number | null> {
   if (useJarvis.getState().runs[slot]) return null
+  stopSpeaking()
+  const speaker = speak ? createSpeaker() : null
   const { requestId, signal } = startActivity({ web: webSearch })
   setRun(slot, {
     requestId,
@@ -161,12 +167,14 @@ export async function sendChat({
       (event) => {
         const run = useJarvis.getState().runs[slot]
         if (run?.requestId !== requestId) return
+        if (event.type === 'text') speaker?.push(event.delta)
         const pending = streamInto(run.pending, event)
         if (pending) setRun(slot, { requestId, pending })
       },
       signal,
     )
     conversation = id
+    speaker?.end()
     // Load the saved conversation before dropping the pending bubble.
     await queryClient.fetchQuery({
       ...chatMessagesQueryOptions(id),
@@ -180,6 +188,7 @@ export async function sendChat({
     }
     return id
   } catch (error) {
+    speaker?.stop()
     // Failed or stopped: the message goes back into its box.
     const draft = useJarvis.getState().drafts[draftKey]
     if (!draft?.text && !draft?.files.length) {
@@ -203,5 +212,6 @@ export async function sendChat({
 /** Stop: calls a slot's message off (what it changed is undone). */
 export function cancelChat(slot: ChatSlot) {
   const run = useJarvis.getState().runs[slot]
+  if (run) stopSpeaking()
   return run ? cancelActivity(run.requestId) : false
 }

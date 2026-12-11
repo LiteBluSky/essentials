@@ -958,6 +958,23 @@ into its draft. Each transcription is logged (`source: 'voice'`, with its
 cost when known). Audio files (voice memos; `isAudioFile`, the paperclip
 takes them then) dropped, pasted or picked are transcribed into the box's
 text instead (`takeAudio`), not sent. Nothing about the audio is kept.
+**Read aloud** (`lib/speech.ts`, browser only): an answer to a message
+the user started **by voice** (a voice message's `onTranscript`, or text
+put in by dictation and not cleared since: the `dictated` ref in
+`AssistantBox` / `ChatComposer`) is read with the browser's own
+`speechSynthesis` (a voice for `navigator.language`, natural ones
+first); typed messages never are. Chat and the panel pass `speak` to
+`sendChat`, whose `createSpeaker` reads each finished sentence of the
+streamed text as it comes (code blocks, tables and URLs skipped,
+references as their name, at most `MAX_SPOKEN_CHARS`); the field reads
+its answer (or what was done, `spokenResult`) once it's in. The tap
+that sends a voice message calls `unlockSpeech` (iOS only lets speech
+start from a gesture). Esc (while it talks), Stop, a new recording,
+dictation or message stops it (`stopSpeaking`). On by default, **per
+browser** (localStorage `jarvis:speak`): Settings → Voice messages →
+"Read answers aloud" (`SpeakAnswersField`, outside the saved settings,
+applies at once).
+
 Without a transcriber the mic falls back to dictation:
 
 **Dictation** (the fallback): `useDictation` uses the browser's own Web Speech API

@@ -1,7 +1,7 @@
 import { useForm, useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellRingIcon, XIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 
 import { AppsSettings } from '@/components/apps-settings'
 import { DatabaseSettings } from '@/components/database-settings'
@@ -53,6 +53,12 @@ import { DEFAULT_AUDIO_MODEL, DEFAULT_WHISPER_MODEL } from '@/lib/voice'
 import { ASSISTANT_NAME } from '@/lib/assistant'
 import { submitOnModEnter } from '@/lib/submit-shortcut'
 import { Hint } from '@/components/hint'
+import {
+  setSpeakAnswers,
+  speakAnswers,
+  speechSupported,
+  subscribeSpeakAnswers,
+} from '@/lib/speech'
 
 /** The settings shown as a select. */
 const SELECTS = { LLM_PROVIDER: true, VOICE_MESSAGES: true } as const
@@ -370,6 +376,7 @@ function SettingsForm({
                 }}
               />
             ))}
+            {group.keys.includes('VOICE_MESSAGES') && <SpeakAnswersField />}
           </FieldGroup>
           {group.keys.includes('NTFY_TOPIC') && (
             <div>
@@ -403,5 +410,52 @@ function SettingsForm({
         />
       </DialogFooter>
     </form>
+  )
+}
+
+const SPEAK_OPTIONS = [
+  { value: 'on', label: 'On: answers to what you said are read aloud' },
+  { value: 'off', label: 'Off: answers are only shown' },
+]
+
+/**
+ * "Read answers aloud": per browser (not saved on the server, since it's
+ * about whether this device talks), so it applies at once, without Save.
+ */
+function SpeakAnswersField() {
+  const on = useSyncExternalStore(
+    subscribeSpeakAnswers,
+    speakAnswers,
+    () => false,
+  )
+  if (!speechSupported()) return null
+  return (
+    <Field>
+      <FieldLabel htmlFor="setting-speak-answers">
+        Read answers aloud
+      </FieldLabel>
+      <Select
+        items={SPEAK_OPTIONS}
+        value={on ? 'on' : 'off'}
+        onValueChange={(value) => setSpeakAnswers(value === 'on')}
+      >
+        <SelectTrigger id="setting-speak-answers" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            {SPEAK_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+      <FieldDescription>
+        Only when you asked by voice (a voice message or dictation), with this
+        browser&rsquo;s own voice. Set per device; Esc stops it.
+      </FieldDescription>
+    </Field>
   )
 }

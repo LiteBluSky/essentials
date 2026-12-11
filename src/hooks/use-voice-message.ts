@@ -8,6 +8,7 @@ import {
   speechLanguage,
   toWav,
 } from '@/lib/voice'
+import { stopSpeaking, unlockSpeech } from '@/lib/speech'
 import {
   transcribeAudio,
   voiceEnabledQueryOptions,
@@ -113,6 +114,7 @@ export function useVoiceMessage({
   /** Starts recording; resolves false when it couldn't (no mic…). */
   const start = async (): Promise<boolean> => {
     if (!supported || recorder.current) return false
+    stopSpeaking()
     const run = session.current
     let stream: MediaStream
     try {
@@ -174,6 +176,8 @@ export function useVoiceMessage({
 
   /** Stops recording and sends it to be transcribed. */
   const finish = () => {
+    // The tap that sends it: lets the answer be read aloud later.
+    unlockSpeech()
     if (recorder.current?.state === 'recording') recorder.current.stop()
   }
 

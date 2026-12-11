@@ -906,3 +906,8 @@ big targets, sheets, no key hints. Every app built from the same parts.
       view toggle next to ‹ Today ›; smaller gap above the dock on Calendar
 - [x] Time blocks show on the month grid too (start time + title, their
       colour; click edits, right click menu)
+- [x] Jarvis reads its answer aloud (browser voice) when the message was
+      started by voice (voice message or dictation); toggle per device in
+      Settings → Voice messages
+- [ ] Verify on a phone: read aloud after a voice message (Android, iOS
+      Safari unlock), Esc / Stop / mic cut it off

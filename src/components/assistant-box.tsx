@@ -60,6 +60,7 @@ import type { Attachment } from '@/lib/attachments'
 import { useOpenInProfile } from '@/hooks/use-open-in-profile'
 import { useRequestHistory } from '@/hooks/use-request-history'
 import { useUndoRun } from '@/hooks/use-undo-run'
+import { speak, stopSpeaking, unlockSpeech } from '@/lib/speech'
 import {
   askAssistant,
   assistantEnabledQueryOptions,
@@ -153,8 +154,13 @@ function AssistantField({ enabled }: { enabled: boolean }) {
       send(sentence)
     },
   })
+  // Dictated (not typed): the answer is read aloud, like a voice message's.
+  const dictated = useRef(false)
   const dictation = useDictation({
-    onText: setText,
+    onText: (value) => {
+      dictated.current = true
+      setText(value)
+    },
     onError: (message) =>
       toast.add({
         title: "Couldn't listen",
@@ -191,6 +197,8 @@ function AssistantField({ enabled }: { enabled: boolean }) {
       web: boolean
       files: Array<Attachment>
       requestId: string
+      /** Started by voice: the answer is read aloud. */
+      speak: boolean
     }) =>
       askAssistant({
         data: {
@@ -204,8 +212,9 @@ function AssistantField({ enabled }: { enabled: boolean }) {
       }),
     onSuccess: async (
       { created, found, changed, runId, answer, conversationId },
-      { web },
+      { web, speak: aloud },
     ) => {
+      if (aloud) speak(spokenResult({ answer, created, found, changed }))
       useJarvis
         .getState()
         .setDraft('field', { text: '', files: [], webSearch: false })
@@ -312,6 +321,7 @@ function AssistantField({ enabled }: { enabled: boolean }) {
     const current = useJarvis.getState().ask
     if (!current) return
     cancelActivity(current.requestId)
+    stopSpeaking()
     useJarvis.getState().setAsk(null)
     requestAnimationFrame(() => ref.current?.focus())
   }
@@ -420,6 +430,11 @@ function AssistantField({ enabled }: { enabled: boolean }) {
     const sentence = (said ?? text).trim()
     if (pending || attachments.reading) return
     if (!sentence && !attachments.files.length) return
+    // A voice message, or dictated: the answer is read aloud.
+    const aloud = said !== undefined || dictated.current
+    dictated.current = false
+    if (aloud && said === undefined) unlockSpeech()
+    else stopSpeaking()
     dictation.stop()
     voice.cancel()
     const { requestId } = startActivity({ web: webSearch })
@@ -429,6 +444,7 @@ function AssistantField({ enabled }: { enabled: boolean }) {
       web: webSearch,
       files: attachments.files,
       requestId,
+      speak: aloud,
     })
     setWebSearch(false)
   }
@@ -454,7 +470,10 @@ function AssistantField({ enabled }: { enabled: boolean }) {
           enterKeyHint="send"
           value={text}
           disabled={pending}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            if (!e.target.value) dictated.current = false
+            setText(e.target.value)
+          }}
           onPaste={(e) => {
             const files = pastedFiles(e)
             if (!files) return
@@ -611,6 +630,30 @@ const APP_LABEL = {
   tasks: 'Tasks',
   contacts: 'Contacts',
   passwords: 'Passwords',
+}
+
+/** What's read aloud for a voice message: the answer, else what was done. */
+function spokenResult({
+  answer,
+  created,
+  found,
+  changed,
+}: {
+  answer?: string | null
+  created: Array<AssistantItem>
+  found: Array<AssistantFound>
+  changed: Array<unknown>
+}) {
+  if (answer) return answer
+  return [
+    ...created.map((item) => `Added ${item.title}.`),
+    ...found.map(({ query, match }) =>
+      match ? `Opening ${match.label}.` : `Couldn't find ${query}.`,
+    ),
+    changed.length
+      ? `${changed.length} change${changed.length === 1 ? '' : 's'} made.`
+      : '',
+  ].join('\n')
 }
 
 function itemTitle(item: AssistantItem) {
