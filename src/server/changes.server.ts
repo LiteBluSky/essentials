@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gt, inArray, isNull, max } from 'drizzle-orm'
 import { db, listProfiles, profileHandle, withDatabase } from '@/db'
 import {
   assistantChanges,
+  calendarBlocks,
   calendarEvents,
   financeBudgets,
   financeEntries,
@@ -36,6 +37,8 @@ export type App =
   | 'tasks'
   | 'contacts'
   | 'calendar'
+  // The Calendar's time blocks (the day planner).
+  | 'blocks'
   | 'finances'
   | 'subscriptions'
   // Budgets have no id: their changes keep the category and the amount
@@ -60,6 +63,7 @@ const ITEMS = {
   tasks,
   contacts,
   calendar: calendarEvents,
+  blocks: calendarBlocks,
   finances: financeEntries,
   subscriptions: financeSubscriptions,
   savings: financeSavings,

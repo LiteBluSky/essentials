@@ -1,6 +1,7 @@
 import { Menu } from '@base-ui/react/menu'
 import { format } from 'date-fns'
 import {
+  CalendarClockIcon,
   CalendarRangeIcon,
   ListChecksIcon,
   SquareCheckIcon,
@@ -32,12 +33,15 @@ export function DayMenu({
   onNewStrip,
   onNewTask,
   onShowTasks,
+  onPlanDay,
 }: {
   at: DayMenuAt | null
   onClose: () => void
   onNewStrip: (day: string) => void
   onNewTask: (day: string) => void
   onShowTasks: (day: string) => void
+  /** That day in the day planner. */
+  onPlanDay: (day: string) => void
 }) {
   const anchor = useMemo(
     () =>
@@ -79,6 +83,10 @@ export function DayMenu({
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={() => onPlanDay(at.day)}>
+                    <CalendarClockIcon />
+                    Plan the day
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => onShowTasks(at.day)}>
                     <ListChecksIcon />
                     That day’s tasks

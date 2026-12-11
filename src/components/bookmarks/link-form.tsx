@@ -18,6 +18,7 @@ import { useAutosave } from '@/hooks/use-autosave'
 import { linkInput } from '@/lib/bookmarks/schemas'
 import type { LinkInput } from '@/lib/bookmarks/schemas'
 import type { FolderOption } from '@/lib/bookmarks/tree'
+import type { LinkDraft } from '@/lib/share'
 import {
   createLink,
   bookmarksTreeQueryOptions,
@@ -36,11 +37,13 @@ function withScheme(value: string) {
 export function LinkForm({
   link,
   folderId,
+  draft,
   folderOptions,
   onDone,
 }: {
   link?: Link
   folderId: number | null
+  draft?: LinkDraft
   folderOptions: Array<FolderOption>
   onDone: () => void
 }) {
@@ -48,9 +51,9 @@ export function LinkForm({
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
   const form = useForm({
     defaultValues: {
-      title: link?.title ?? '',
-      url: link?.url ?? '',
-      description: link?.description ?? '',
+      title: link?.title ?? draft?.title ?? '',
+      url: link?.url ?? draft?.url ?? '',
+      description: link?.description ?? draft?.description ?? '',
       folderId: link ? link.folderId : folderId,
     },
     validators: { onSubmit: linkInput },
@@ -70,6 +73,7 @@ export function LinkForm({
     value: values,
     id: link?.id ?? null,
     what: 'link',
+    unsaved: !link && !!draft,
     prepare: (value: LinkInput) => {
       const input = { ...value, url: withScheme(value.url) }
       if (!linkInput.safeParse(input).success) return null

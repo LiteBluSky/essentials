@@ -30,12 +30,35 @@ const GROUPS: Array<ShortcutGroup> = [
       },
       { id: 'calendar.today', action: 'Today' },
       {
+        id: 'calendar.view',
+        action: 'Day planner (the focused day) / back to the month',
+      },
+      {
         id: 'calendar.tasks',
         action: 'Open the focused day’s tasks in Tasks',
       },
       {
         id: 'calendar.profiles',
         action: 'Show every profile’s strips and tasks / only this one’s',
+      },
+    ],
+  },
+  {
+    title: 'Day planner',
+    shortcuts: [
+      {
+        id: 'calendar.left',
+        keys: [['←']],
+        action: 'Previous day',
+      },
+      { id: 'calendar.right', keys: [['→']], action: 'Next day' },
+      { id: 'calendar.down', keys: [['↓']], action: 'Scroll down an hour' },
+      { id: 'calendar.up', keys: [['↑']], action: 'Scroll up an hour' },
+      { id: 'calendar.new', action: 'New time block (at the next free step)' },
+      {
+        keys: [['Drag']],
+        action:
+          'Drag over the times to add a time block (click / tap: one step). Click a block to edit it, a task to open it',
       },
     ],
   },

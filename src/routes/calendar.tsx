@@ -4,8 +4,8 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { addMonths, format, startOfMonth } from 'date-fns'
-import { LayersIcon } from 'lucide-react'
+import { addDays, addMonths, format, startOfMonth } from 'date-fns'
+import { CalendarClockIcon, LayersIcon } from 'lucide-react'
 import { z } from 'zod'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
@@ -13,6 +13,10 @@ import { AppHeader } from '@/components/app-header'
 import { MonthSwitcher } from '@/components/month-switcher'
 import { AssistantBox } from '@/components/assistant-box'
 import { CalendarMenu } from '@/components/calendar/calendar-menu'
+import { BlockDialog } from '@/components/calendar/block-dialog'
+import type { BlockEditor } from '@/components/calendar/block-dialog'
+import { DayPlanner, hourHeight } from '@/components/calendar/day-planner'
+import { DAY_MINUTES, snap } from '@/lib/calendar/blocks'
 import {
   DeleteStripDialog,
   EventDialog,
@@ -50,6 +54,7 @@ import { useUi } from '@/stores/ui'
 import { tasksTreeQueryOptions } from '@/server/tasks.functions'
 import { isShortcut, shortcutKey, useShortcutLabels } from '@/lib/shortcuts'
 import { Hint } from '@/components/hint'
+import { cn } from '@/lib/utils'
 
 // The Calendar app: a month of coloured strips, each over a day or a range
 // of days (no times, no reminders), plus the tasks with a due date on their
@@ -163,7 +168,16 @@ function CalendarPage() {
   const [taskOpen, setTaskOpen] = useState(false)
   // A day's menu: new strip / new task / that day's tasks.
   const [dayMenu, setDayMenu] = useState<DayMenuAt | null>(null)
+  // The day planner (`v`): one day's times, with its time blocks.
+  const view = useUi((s) => s.calendarView)
+  const plannerMinutes = useUi((s) => s.calendarStep)
+  const storedDay = useUi((s) => s.calendarDay)
+  const plannerDay = storedDay ?? isoDay(new Date())
+  const plannerRef = useRef<HTMLDivElement>(null)
+  const [blockEditor, setBlockEditor] = useState<BlockEditor | null>(null)
+  const [blockOpen, setBlockOpen] = useState(false)
   const dialogOpen =
+    blockOpen ||
     dayMenu !== null ||
     editorOpen ||
     taskOpen ||
@@ -176,6 +190,50 @@ function CalendarPage() {
   const editEvent = (event: CalendarEvent) => {
     setEditor({ mode: 'edit', event })
     setEditorOpen(true)
+  }
+
+  /** The day planner on `day` (null: back to the month, on that day's). */
+  const openPlanner = (day: string) => {
+    const ui = useUi.getState()
+    ui.setCalendarDay(day)
+    ui.setCalendarView('day')
+  }
+  const toggleView = () => {
+    const ui = useUi.getState()
+    if (ui.calendarView === 'day') {
+      // Back to the month the planner's day is in.
+      setMonth(startOfMonth(parseDay(plannerDay)))
+      ui.setCalendarView('month')
+    } else openPlanner(focusedDay() ?? isoDay(new Date()))
+  }
+  const plannerStep = (days: number) =>
+    useUi.getState().setCalendarDay(isoDay(addDays(parseDay(plannerDay), days)))
+  const dayBlocks = useMemo(
+    () => data.blocks.filter((b) => b.day === plannerDay),
+    [data.blocks, plannerDay],
+  )
+  const newBlock = (start: number, end: number) => {
+    setBlockEditor({ mode: 'new', day: plannerDay, start, end })
+    setBlockOpen(true)
+  }
+  /** `a` in the planner: a block of an hour at the next step (from now
+   * today, else from 9:00), after any block already there. */
+  const newBlockByKey = () => {
+    const today = plannerDay === isoDay(new Date())
+    const now = new Date()
+    let start = today
+      ? snap(
+          now.getHours() * 60 + now.getMinutes() + plannerMinutes - 1,
+          plannerMinutes,
+        )
+      : 9 * 60
+    for (const b of [...dayBlocks].sort(
+      (x, y) => x.startMinute - y.startMinute,
+    )) {
+      if (b.startMinute <= start && b.endMinute > start) start = b.endMinute
+    }
+    start = Math.min(start, DAY_MINUTES - plannerMinutes)
+    newBlock(start, Math.min(DAY_MINUTES, start + Math.max(plannerMinutes, 60)))
   }
   // Tasks' own: ticking one off, and moving it to another day.
   const completeTask = useCompleteTask()
@@ -719,6 +777,39 @@ function CalendarPage() {
       // The keys can be changed: `key` is the shortcut's default key.
       const key = shortcutKey(e, ['calendar'])
       if (key === null) return
+      if (key === 'v') {
+        e.preventDefault()
+        toggleView()
+        return
+      }
+      // The day planner: h / l a day, j / k scroll an hour, t today, a a
+      // new time block; the rest (i, P…) as in the month.
+      if (view === 'day') {
+        const scroll = (hours: number) =>
+          plannerRef.current?.scrollBy({
+            top: hours * hourHeight(plannerMinutes),
+            behavior: 'smooth',
+          })
+        const handled: Record<string, (() => void) | undefined> = {
+          h: () => plannerStep(-1),
+          ArrowLeft: () => plannerStep(-1),
+          l: () => plannerStep(1),
+          ArrowRight: () => plannerStep(1),
+          j: () => scroll(1),
+          ArrowDown: () => scroll(1),
+          k: () => scroll(-1),
+          ArrowUp: () => scroll(-1),
+          t: () => useUi.getState().setCalendarDay(null),
+          a: newBlockByKey,
+        }
+        const run = handled[key]
+        if (run) {
+          e.preventDefault()
+          run()
+          return
+        }
+        if (key in DAY_KEY_ALIASES || key === 'Enter' || key === ' ') return
+      }
       // The selected strip: Enter edits it, d / Delete deletes it, Esc lets
       // go of it.
       if (selectedEvent) {
@@ -817,21 +908,36 @@ function CalendarPage() {
     <main className="flex h-dvh w-full flex-col gap-4 px-4 pt-8 pb-4">
       <AppHeader
         extra={
-          hasOthers && (
+          <>
             <Hint
-              label={`${showOthers ? 'Showing every profile' : 'Showing this profile only'} (${keyLabel('calendar.profiles')})`}
+              label={`${view === 'day' ? 'Back to the month' : 'Day planner'} (${keyLabel('calendar.view')})`}
             >
               <Button
-                variant={showOthers ? 'secondary' : 'outline'}
+                variant={view === 'day' ? 'secondary' : 'outline'}
                 size="icon"
-                aria-label="Show every profile's calendar"
-                aria-pressed={showOthers}
-                onClick={toggleScope}
+                aria-label="Day planner"
+                aria-pressed={view === 'day'}
+                onClick={toggleView}
               >
-                <LayersIcon />
+                <CalendarClockIcon />
               </Button>
             </Hint>
-          )
+            {hasOthers && (
+              <Hint
+                label={`${showOthers ? 'Showing every profile' : 'Showing this profile only'} (${keyLabel('calendar.profiles')})`}
+              >
+                <Button
+                  variant={showOthers ? 'secondary' : 'outline'}
+                  size="icon"
+                  aria-label="Show every profile's calendar"
+                  aria-pressed={showOthers}
+                  onClick={toggleScope}
+                >
+                  <LayersIcon />
+                </Button>
+              </Hint>
+            )}
+          </>
         }
         menu={
           <CalendarMenu
@@ -843,21 +949,63 @@ function CalendarPage() {
         onHelp={() => setHelpOpen(true)}
         title={false}
       >
-        <MonthSwitcher
-          label={hydrated ? format(month, 'MMMM yyyy') : ''}
-          onPrev={() => setMonth((m) => addMonths(m, -1))}
-          onNext={() => setMonth((m) => addMonths(m, 1))}
-          onToday={() => goToDay(isoDay(new Date()))}
-          todayLabel="Today"
-          keys={{
-            prev: 'calendar.prevMonth',
-            next: 'calendar.nextMonth',
-            today: 'calendar.today',
-          }}
-        />
+        {view === 'day' ? (
+          <MonthSwitcher
+            unit="day"
+            label={hydrated ? format(parseDay(plannerDay), 'EEEE d MMMM') : ''}
+            onPrev={() => plannerStep(-1)}
+            onNext={() => plannerStep(1)}
+            onToday={() => useUi.getState().setCalendarDay(null)}
+            todayLabel="Today"
+            keys={{
+              prev: 'calendar.left',
+              next: 'calendar.right',
+              today: 'calendar.today',
+            }}
+          />
+        ) : (
+          <MonthSwitcher
+            label={hydrated ? format(month, 'MMMM yyyy') : ''}
+            onPrev={() => setMonth((m) => addMonths(m, -1))}
+            onNext={() => setMonth((m) => addMonths(m, 1))}
+            onToday={() => goToDay(isoDay(new Date()))}
+            todayLabel="Today"
+            keys={{
+              prev: 'calendar.prevMonth',
+              next: 'calendar.nextMonth',
+              today: 'calendar.today',
+            }}
+          />
+        )}
       </AppHeader>
 
-      <div className="relative flex min-h-0 flex-1 flex-col">
+      {view === 'day' && hydrated && (
+        <DayPlanner
+          day={plannerDay}
+          step={plannerMinutes}
+          onStepChange={(next) => useUi.getState().setCalendarStep(next)}
+          blocks={dayBlocks}
+          tasks={data.tasks}
+          events={data.events}
+          scrollRef={plannerRef}
+          onNewBlock={newBlock}
+          onOpenBlock={(block) => {
+            setBlockEditor({ mode: 'edit', block })
+            setBlockOpen(true)
+          }}
+          onOpenTask={openTask}
+          onCompleteTask={(id) => completeTask(id)}
+          onOpenEvent={editEvent}
+        />
+      )}
+      {/* The month stays mounted under the planner (its listeners keep
+          their element). */}
+      <div
+        className={cn(
+          'relative flex min-h-0 flex-1 flex-col',
+          view === 'day' && 'hidden',
+        )}
+      >
         {/* Touch: the first day is tapped; the next tap makes the strip. */}
         {selection?.by === 'touch' && (
           <div className="pointer-events-none absolute inset-x-0 top-8 z-20 flex justify-center">
@@ -906,6 +1054,13 @@ function CalendarPage() {
         onNewStrip={(day) => openNew(day, day)}
         onNewTask={newTask}
         onShowTasks={(day) => void navigate({ to: '/tasks', search: { day } })}
+        onPlanDay={openPlanner}
+      />
+      <BlockDialog
+        editor={blockEditor}
+        open={blockOpen}
+        onOpenChange={setBlockOpen}
+        step={plannerMinutes}
       />
       <TaskStripMenu
         at={stripEdit.menu?.kind === 'task' ? stripEdit.menu : null}

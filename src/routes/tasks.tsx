@@ -411,7 +411,7 @@ function Home() {
               Done
             </ViewButton>
           </ButtonGroup>
-          {view.layout === 'folders' && <FolderLayoutToggle />}
+          {view.layout === 'folders' && <FolderLayoutToggle keys={false} />}
           <ButtonGroup aria-label="Layout">
             <Hint label={`Group in folders (${keyLabel('tasks.layout')})`}>
               <ViewButton

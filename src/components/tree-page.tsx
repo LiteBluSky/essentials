@@ -6,6 +6,7 @@ import {
   SearchIcon,
   SearchXIcon,
 } from 'lucide-react'
+import { useEffect } from 'react'
 import type { ReactNode, RefObject } from 'react'
 
 import { ShortcutKey } from '@/components/shortcut-key'
@@ -14,6 +15,8 @@ import { Button } from '@/components/ui/button'
 import { ButtonGroup } from '@/components/ui/button-group'
 import { findActive, firstMatch } from '@/lib/grid-find'
 import { useUi } from '@/stores/ui'
+import { overlayOpen } from '@/components/app-switcher'
+import { isShortcut, useShortcutLabels } from '@/lib/shortcuts'
 import {
   Empty,
   EmptyContent,
@@ -178,13 +181,30 @@ export function NoMatches({
 }
 
 /** Desktop: one folder at a time as a grid of tiles (the default) or the
- * whole tree. Not on phones (always the grid). Kept in this browser. */
-export function FolderLayoutToggle() {
+ * whole tree. Not on phones (always the grid). Kept in this browser. `v`
+ * switches (`folders.layout`), unless `keys` is off (Tasks: its `v` is
+ * folders / one list). */
+export function FolderLayoutToggle({ keys = true }: { keys?: boolean }) {
   const layout = useUi((s) => s.folderLayout)
   const setLayout = useUi((s) => s.setFolderLayout)
+  const keyLabel = useShortcutLabels()
+  useEffect(() => {
+    if (!keys) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || !isShortcut(e, 'folders.layout')) return
+      // Not with a dialog / menu open, nor on phones (always the grid).
+      if (overlayOpen() || !matchMedia('(min-width: 1024px)').matches) return
+      e.preventDefault()
+      const ui = useUi.getState()
+      ui.setFolderLayout(ui.folderLayout === 'grid' ? 'tree' : 'grid')
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [keys])
+  const key = keys ? ` (${keyLabel('folders.layout')})` : ''
   return (
     <ButtonGroup aria-label="Folder view" className="max-lg:hidden">
-      <Hint label="Grid: one folder at a time">
+      <Hint label={`Grid: one folder at a time${key}`}>
         <Button
           variant={layout === 'grid' ? 'secondary' : 'outline'}
           size="icon"
@@ -195,7 +215,7 @@ export function FolderLayoutToggle() {
           <LayoutGridIcon />
         </Button>
       </Hint>
-      <Hint label="Tree: every folder">
+      <Hint label={`Tree: every folder${key}`}>
         <Button
           variant={layout === 'tree' ? 'secondary' : 'outline'}
           size="icon"

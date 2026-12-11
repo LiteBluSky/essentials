@@ -596,6 +596,7 @@ const CHANGE_ITEM: Record<ChangeSummary['app'], string> = {
   tasks: 'task',
   contacts: 'contact',
   calendar: 'calendar strip',
+  blocks: 'time block',
   finances: 'money entry',
   subscriptions: 'recurring',
   budgets: 'budget',

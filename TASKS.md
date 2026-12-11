@@ -875,3 +875,19 @@ big targets, sheets, no key hints. Every app built from the same parts.
       (tap above to close); confirmations capped the same
 - [x] Calendar: the strip / task menus' submenus (Colour, Due) no longer
       close the menu (hidden trigger for `PointMenu`)
+- [x] Phone share target: sharing a link opens New link filled in, text a
+      New note (`share_target` → `/share` → `parseShare`)
+- [ ] Verify on an Android phone (installed over https): sharing a page
+      from Chrome, text from another app, the folder shown
+- [x] Calendar day planner (`v`): one day's times, tasks at their due
+      time, time blocks (`calendar_blocks`) added by dragging; step 5–60
+      min (15 default); Jarvis lists / creates / edits / deletes blocks
+      with Undo
+- [ ] Verify in a real browser, PC and phone: dragging a block, the step
+      select, the now line, `v` / `h` / `l` / `a`, Jarvis "block 9 to 11
+      tomorrow for deep work" (a block, not a task) and Undo
+- [x] `v` toggles Grid / Tree in Bookmarks, Notes, Contacts, Passwords
+- [x] Time block reminders: a push when a block starts, or earlier (Remind
+      in its dialog; `remind_minutes_before` for Jarvis)
+- [ ] Verify on a phone: a block's push arrives at its start / 10 min
+      before, once; moving it re-arms it

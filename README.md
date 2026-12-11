@@ -28,6 +28,13 @@ time the server starts.
   it, drag its edges to resize it; right click or a long hold opens a menu
   with Edit and Delete. Click a task on it to see, complete or edit it
   right there; `n` / `N` step through the strips and tasks in date order.
+  **Day planner** (`v`, or the clock button): one day hour by hour, like
+  Outlook's day view, with that day's tasks at their times and **time
+  blocks**: time set aside for something ("Deep work 9–11"). Drag over the
+  times (or tap one) to add a block; click it to rename, retime or delete
+  it, or change when you're reminded (when it starts by default). The
+  grid is in 15-minute steps, changeable to 5, 10, 30 or 60.
+  Jarvis can make them too: _"block 2 to 4 tomorrow for the report"_.
 - **Contacts**: people in folders: phone, email, address, where you know
   them from, birthday and some context.
 - **Passwords**: logins in folders (username, password, website, notes),
@@ -330,6 +337,11 @@ the server).
 - **Desktop Chrome / Edge**: ⋮ menu → **Install app…**, or the install icon
   in the address bar.
 
+**Share to it (Android)**: once installed, the app shows up in the phone's
+Share sheet. Sharing a page or a link opens **New link** in Bookmarks,
+filled in; sharing text opens a **New note**. Pick a folder if you like
+and tap Done (it's saved already). iPhones don't offer this to web apps.
+
 Browsers only allow installing (and the offline service worker) on a
 **secure origin**: `https://…` or `http://localhost`. Opening
 `http://192.168.x.x:8008` from your phone works as a normal page but won't
@@ -486,6 +498,8 @@ What's pushed:
   again when it falls due, and every 10 minutes after that until the task
   is completed (changing the due date or the reminder re-arms it).
 - **Calendar strips**, the day before they start, at 09:00.
+- **Time blocks** (the day planner), when they start, or earlier as set
+  in the block's Remind (10 minutes, an hour, a day before…).
 - **Birthdays** of your contacts, on the day, at 09:00.
 - **Finances**: a recurring charge on the day it's due (at 09:00), and a
   budget when it's nearly used up (80%) and when it's over.

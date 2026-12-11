@@ -20,6 +20,8 @@ export type ShortcutScope =
   | 'global'
   | 'nav'
   | 'tree'
+  // The Grid / Tree toggle (Bookmarks, Notes, Contacts, Passwords).
+  | 'folders'
   | 'bookmarks'
   | 'tasks'
   | 'passwords'
@@ -92,6 +94,9 @@ export const SHORTCUT_DEFS = {
   'tree.searchBox': def('tree', '/', 'Search this app'),
   'tree.clearSearch': def('tree', 'q', 'Clear search'),
   'tree.collapseAll': def('tree', 'H', 'Collapse all folders'),
+  // Its own scope: Tasks has `v` for folders / one list instead, and
+  // Passwords' `v` (show the password) only works in its details.
+  'folders.layout': def('folders', 'v', 'Grid / tree'),
   'bookmarks.favorite': def('bookmarks', 'F', 'Add / remove favourite'),
   'tasks.complete': def('tasks', 'c', 'Complete / reopen'),
   'tasks.showDone': def('tasks', 't', 'Completed / open tasks'),
@@ -141,6 +146,7 @@ export const SHORTCUT_DEFS = {
   'calendar.prevStrip': def('calendar', 'N', 'Previous strip or task'),
   'calendar.tasks': def('calendar', 'o', "The day's tasks"),
   'calendar.delete': def('calendar', 'd', 'Delete the selected strip'),
+  'calendar.view': def('calendar', 'v', 'Day planner / month'),
   'calendar.profiles': def(
     'calendar',
     'P',

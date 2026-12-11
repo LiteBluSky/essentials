@@ -157,6 +157,7 @@ export function EditorDialogs({
                 key={state.note?.id ?? 'new'}
                 note={state.note}
                 folderId={state.folderId}
+                draft={state.draft}
                 folderOptions={flattenFolders(tree)}
                 closeRef={saveAndClose}
                 onDone={(then, id) => {

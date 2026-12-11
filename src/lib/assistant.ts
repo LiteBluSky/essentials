@@ -67,6 +67,7 @@ export type ChangeSummary = {
     | 'tasks'
     | 'contacts'
     | 'calendar'
+    | 'blocks'
     | 'finances'
     | 'subscriptions'
     | 'budgets'

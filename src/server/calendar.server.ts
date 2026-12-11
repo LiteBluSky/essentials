@@ -1,19 +1,28 @@
 import { asc, eq, isNotNull } from 'drizzle-orm'
 
 import { db, listProfiles, profileHandle, withDatabase } from '@/db'
-import { calendarEvents, tasks } from '@/db/schema'
+import { calendarBlocks, calendarEvents, tasks } from '@/db/schema'
+import type { BlockInput } from '@/lib/calendar/blocks'
 import type { EventInput } from '@/lib/calendar/schemas'
 
 // Server-only DB helpers. Only import from *.functions.ts.
 
-/** Every strip, plus the tasks with a due date (shown read-only on their
- * day; the browser works out which day, in its timezone). */
+/** Every strip and time block, plus the tasks with a due date (shown on
+ * their day; the browser works out which day, in its timezone). */
 export async function loadCalendar() {
-  const [events, dated] = await Promise.all([
+  const [events, blocks, dated] = await Promise.all([
     db
       .select()
       .from(calendarEvents)
       .orderBy(asc(calendarEvents.startDay), asc(calendarEvents.id)),
+    db
+      .select()
+      .from(calendarBlocks)
+      .orderBy(
+        asc(calendarBlocks.day),
+        asc(calendarBlocks.startMinute),
+        asc(calendarBlocks.id),
+      ),
     db
       .select({
         id: tasks.id,
@@ -26,6 +35,7 @@ export async function loadCalendar() {
   ])
   return {
     events,
+    blocks,
     tasks: dated.filter((t): t is typeof t & { dueAt: Date } => !!t.dueAt),
   }
 }
@@ -44,6 +54,22 @@ export async function editEvent(id: number, input: EventInput) {
 
 export async function removeEvent(id: number) {
   await db.delete(calendarEvents).where(eq(calendarEvents.id, id))
+}
+
+export async function insertBlock(input: BlockInput) {
+  const [row] = await db
+    .insert(calendarBlocks)
+    .values(input)
+    .returning({ id: calendarBlocks.id })
+  return row
+}
+
+export async function editBlock(id: number, input: BlockInput) {
+  await db.update(calendarBlocks).set(input).where(eq(calendarBlocks.id, id))
+}
+
+export async function removeBlock(id: number) {
+  await db.delete(calendarBlocks).where(eq(calendarBlocks.id, id))
 }
 
 /** Runs `fn` in a profile (`undefined` = the one in use). */
@@ -70,6 +96,7 @@ export async function loadOtherCalendars() {
           id,
           name,
           events: [],
+          blocks: [],
           tasks: [],
           error: error instanceof Error ? error.message : String(error),
         }

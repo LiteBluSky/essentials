@@ -64,6 +64,7 @@ export function EditorDialogs({
               <LinkForm
                 link={state.link}
                 folderId={state.folderId}
+                draft={state.draft}
                 folderOptions={flattenFolders(tree)}
                 onDone={close}
               />

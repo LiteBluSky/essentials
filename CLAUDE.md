@@ -246,6 +246,15 @@ One SQLite file holds every app. Bookmark tables keep their original names.
   times, no timezone), `remindedDay` (the `startDay` its day-before
   reminder was pushed for; moving the strip re-arms it), timestamps. No
   folders, no bin.
+- `calendar_blocks` — the day planner's **time blocks** (time set aside
+  on one day: "Deep work 09:00–11:00"; nothing to tick off): `title`,
+  `color` (as strips), `day` (local `YYYY-MM-DD`), `startMinute` /
+  `endMinute` (minutes from local midnight, 0–1440, start < end; no
+  timezone), `remindMinutes` (push this long before it starts; 0 = when
+  it starts, the default; null = none), `remindedFor` (`remindKey`: the
+  day + start + reminder it was pushed for, so moving it or changing the
+  reminder re-arms it), timestamps. In `TABLES`. This profile's
+  only (not in the "every profile" view).
 - `finance_entries` — money in / out (`kind` `expense` | `income`),
   `cents` (whole cents, > 0), `currency` (`CURRENCIES`, default `EUR`; never
   converted), `title` (`''` = none), `category` (a key of `CATEGORIES` in
@@ -419,8 +428,9 @@ bar follows the theme). Page titles are `<App> · ${APP_NAME}`.
 **Folder grid** (the default at every width; Bookmarks, Notes, Tasks'
 folders view, Contacts, Passwords): instead of the tree, one folder at a
 time as a grid of tiles. On desktop a Grid / Tree toggle by the search box
-(`FolderLayoutToggle`, `folderLayout` in `stores/ui.ts`, persisted) brings
-the tree back; phones always grid. `useFolderGrid()` gives the wrapper
+(`FolderLayoutToggle`, `folderLayout` in `stores/ui.ts`, persisted; `v`,
+`folders.layout`, its own scope since Tasks' `v` is folders / one list:
+there it's `keys={false}`) brings the tree back; phones always grid. `useFolderGrid()` gives the wrapper
 classes, `usesGrid()` replaces "is a phone" (`restoreFolder`, `newIn`,
 `reveal`); the trees' `a` creates in the folder shown, like a phone's file manager (`components/folder-explorer.tsx`:
 `ExplorerPath`, `FolderTile`, `ItemTile`; each app's
@@ -492,7 +502,14 @@ production builds only (`registerServiceWorker` in
 `beforeinstallprompt` where offered, else shows how (iOS: Share → Add to
 Home Screen). Install and the SW need a secure origin (https or localhost) —
 plain http on the LAN works as a website only. Bump the cache name in
-`sw.js` if its strategy or `PAGES` change.
+`sw.js` if its strategy or `PAGES` change. **Share target** (Android):
+the manifest's `share_target` (GET) opens `/share?title=&text=&url=`
+(`routes/share.tsx`, no page), which `parseShare` (`lib/share.ts`) turns
+into a link (a `url`, else the first URL in `text`, as Chrome sends it)
+or a note, then redirects to `/bookmarks?share=…` / `/notes?share=…`.
+That page opens New link / New note with it as the editor state's
+`draft` (filled in, `useAutosave`'s `unsaved`, so it's created without
+typing; in the folder shown, `newIn()`) and drops `share` from the URL.
 
 **Drag and drop** (`src/components/<app>/tree-dnd.tsx`) is native HTML5
 DnD, no library. Folders and items are ordered separately (folders always
@@ -1302,6 +1319,33 @@ off on that side.
   edits, `d` deletes (`DeleteStripDialog`, `d` `d`), `/` filters by name
   or date (Esc back to the list). Each pick runs once the list has fully
   closed (no focus fight); editing / deleting reopens the list after.
+- **Day planner** (`v` or the header's clock button; `calendarView`,
+  `calendarDay`, `calendarStep` in `stores/ui.ts`; the day menu's "Plan
+  the day" opens it on that day): one day as a column of times like
+  Outlook's day view (`components/calendar/day-planner.tsx`), the
+  header's switcher stepping days (`MonthSwitcher unit="day"`). Steps of
+  15 min by default, a `Select` for 5 / 10 / 15 / 30 / 60 (`STEPS`,
+  `hourHeight`: every step ≥ 20 px). Time blocks and the tasks due that
+  day (one step long at their time; ○ ticks off, a click opens them in
+  Tasks' dialog) sit at their times, side by side where they overlap
+  (`layoutDay` in `lib/calendar/blocks.ts`, pure); the strips over the day
+  are chips above. Drag over the times (mouse) or tap / click one step to
+  add a block (`block-dialog.tsx`: name, From / To `type="time"` stepping
+  by the step, Remind (`BLOCK_REMIND_OPTIONS`: when it starts, 5 / 10 /
+  15 / 30 min, 1 / 2 hours, 1 day before, none), colour; autosaved like strips, Delete with `d` `d`); a
+  click on a block edits it. No dragging blocks around: their dialog
+  changes the times. A red line marks now (today). Keys there: `h`/`l`
+  day, `j`/`k` scroll an hour, `t` today, `a` a new hour-long block at
+  the next free step, `v` back to the month (on the planner's day). The
+  month grid stays mounted (hidden) under it, so its listeners keep their
+  element.
+- **Block reminders** (`sendBlockReminders` in `reminders.server.ts`, the
+  same `/api/reminders` tick, every profile): with ntfy set up, a block
+  is pushed at its start − `remindMinutes` in the server's local time
+  (like strips: `TZ` in Docker), once per `remindedFor`: "Now until
+  11:00", "In 15 min · 09:00–11:00", "Tomorrow 09:00–11:00"; a tap
+  opens `/calendar`. More than `BLOCK_LATE_MS` (15 min) late, or once the
+  block is over, it's skipped.
 - **The assistant** has Calendar tools (`agent-calendar.server.ts`,
   `CALENDAR_TOOLS` in `ALL_TOOLS`, run first by `runTool`):
   `list_calendar` (strips overlapping a local day range; default today +
@@ -1311,6 +1355,15 @@ off on that side.
   items (`changes.server.ts` maps it to `calendar_events`), so Undo works;
   strips have no `@` references. `APP_PROMPT` says strips are for things
   going on over days with nothing to do (else a task, never both).
+  **Time blocks** too: `list_time_blocks` (a local day range; default
+  today), `create_time_block` (title, day, `HH:mm` start / end,
+  `remind_minutes_before` (default 0, when it starts), a colour only if
+  named), `update_time_block`, `delete_time_block`, recorded as
+  `app: 'blocks'` (`changes.server.ts` → `calendar_blocks`; `refreshKey`
+  maps it to the Calendar's query). The prompt tells the three apart: to
+  do / be reminded = task, whole days = strip, time reserved on a day
+  ("block", "set aside", "plan my day" with times) = time block; never
+  two for one thing.
 - Not (yet) in the global search or `@` references. `AssistantBox`
   `phonesOnly` (the field on phones only; the grid gets the room). A
   finger only taps days (no range drag), so a sideways swipe switches app. Its ⋮ menu
@@ -1602,7 +1655,8 @@ The keys below are the defaults.
   Budgets tab, `g` the Savings tab, `r` advice, `z`, `f`, `?`,
   `Alt+H/L`.
 - Calendar (`src/routes/calendar.tsx`; help in
-  `components/calendar/shortcuts-dialog.tsx`): `h`/`l` day, `k`/`j` week
+  `components/calendar/shortcuts-dialog.tsx`): `v` day planner / month
+  (see Day planner for its keys), `h`/`l` day, `k`/`j` week
   (arrows too), `m`/`M` (PageDown/PageUp) month, `b`/`e` (Home/End)
   beginning / end of the week — sent to DayPicker as the keys it already handles — `t` today, Enter/Space start / finish a
   range, `a` new strip, `i` the strip list, `n`/`N` focus the next /

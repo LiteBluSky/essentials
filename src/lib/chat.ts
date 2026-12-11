@@ -81,9 +81,10 @@ export type ChatStreamEvent =
   | { type: 'error'; message: string }
 
 /** The query key root to refresh after a turn changed `app` (recurring
- * money, budgets, savings… live in Finances' data). */
+ * money, budgets, savings… live in Finances' data; time blocks in the
+ * Calendar's). */
 export function refreshKey(app: string) {
-  return isFinancePart(app) ? 'finances' : app
+  return isFinancePart(app) ? 'finances' : app === 'blocks' ? 'calendar' : app
 }
 
 /** "Jarvis is reading…": what the turn is doing, while there's no text. */

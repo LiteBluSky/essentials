@@ -1,13 +1,22 @@
 import { queryOptions } from '@tanstack/react-query'
 import { createServerFn } from '@tanstack/react-start'
 
-import { eventInput, eventRef, updateEventInput } from '@/lib/calendar/schemas'
+import { blockInput, updateBlockInput } from '@/lib/calendar/blocks'
 import {
+  byId,
+  eventInput,
+  eventRef,
+  updateEventInput,
+} from '@/lib/calendar/schemas'
+import {
+  editBlock,
   editEvent,
   inProfile,
+  insertBlock,
   insertEvent,
   loadCalendar,
   loadOtherCalendars,
+  removeBlock,
   removeEvent,
 } from './calendar.server'
 
@@ -48,4 +57,22 @@ export const deleteEvent = createServerFn({ method: 'POST' })
   .validator(eventRef)
   .handler(async ({ data }) => {
     await inProfile(data.profile, () => removeEvent(data.id))
+  })
+
+// The day planner's time blocks (this profile's only).
+
+export const createBlock = createServerFn({ method: 'POST' })
+  .validator(blockInput)
+  .handler(({ data }) => insertBlock(data))
+
+export const updateBlock = createServerFn({ method: 'POST' })
+  .validator(updateBlockInput)
+  .handler(async ({ data: { id, ...input } }) => {
+    await editBlock(id, input)
+  })
+
+export const deleteBlock = createServerFn({ method: 'POST' })
+  .validator(byId)
+  .handler(async ({ data }) => {
+    await removeBlock(data.id)
   })

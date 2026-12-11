@@ -1,8 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod'
 import { NotebookPenIcon } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import type { EditorState } from '@/components/notes/editor'
 import { EditorDialogs } from '@/components/notes/editor-dialogs'
@@ -34,6 +34,7 @@ import { useTreeKeyboard } from '@/hooks/notes/use-tree-keyboard'
 import { useViewNote } from '@/hooks/notes/use-view-note'
 import { useExplorer } from '@/hooks/use-explorer'
 import { folderSearch, restoreFolder, useFolderGrid } from '@/lib/explorer'
+import { noteDraft } from '@/lib/share'
 import { cn } from '@/lib/utils'
 import { APP_NAME } from '@/lib/config'
 import { useTreeQuery } from '@/stores/ui'
@@ -51,7 +52,11 @@ import { notesTreeQueryOptions } from '@/server/notes.functions'
 
 export const Route = createFileRoute('/notes')({
   // `?folder=<id>`: the folder the phone grid shows (lib/explorer.ts).
-  validateSearch: z.object({ folder: folderSearch }),
+  // `?share=`: shared from the phone (routes/share.tsx), opened as new.
+  validateSearch: z.object({
+    folder: folderSearch,
+    share: noteDraft.optional().catch(undefined),
+  }),
   beforeLoad: (ctx) => restoreFolder('notes', ctx),
   loader: ({ context }) =>
     Promise.all([
@@ -90,6 +95,24 @@ function Home() {
     setEditor(state)
     setEditorOpen(true)
   }
+  // Shared from the phone's Share sheet: a new one, filled in. Then the
+  // draft leaves the URL, so a reload doesn't open it again.
+  const shared = Route.useSearch().share
+  const navigateHere = useNavigate({ from: '/notes' })
+  useEffect(() => {
+    if (!shared) return
+    openEditor({
+      kind: 'note',
+      mode: 'edit',
+      folderId: explorer.newIn(),
+      draft: shared,
+    })
+    void navigateHere({
+      search: (prev) => ({ ...prev, share: undefined }),
+      replace: true,
+    })
+  }, [shared]) // Once per share.
+
   const newNote = (folderId: number | null = null) =>
     openEditor({ kind: 'note', mode: 'edit', folderId })
 

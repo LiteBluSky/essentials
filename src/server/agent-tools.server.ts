@@ -620,6 +620,7 @@ function changed(
   return summary.target === 'item' &&
     summary.op !== 'delete' &&
     summary.app !== 'calendar' &&
+    summary.app !== 'blocks' &&
     !isFinancePart(summary.app)
     ? { changed: summary, ref: refFor(summary.app, summary.label, summary.id) }
     : { changed: summary }

@@ -72,6 +72,7 @@ const GROUPS: Array<ShortcutGroup> = [
       { id: 'bookmarks.favorite', action: 'Add / remove favourite' },
       { id: 'tree.clearSearch', action: 'Clear search' },
       { id: 'tree.collapseAll', action: 'Collapse all folders' },
+      { id: 'folders.layout', action: 'Grid / tree (desktop)' },
     ],
   },
   {

@@ -7,10 +7,14 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 // strips it shows. (Expanded folders,
 // the Tasks view, … have their own localStorage keys already.)
 //
-// Only `calendarScope` and `folderLayout` outlive a reload (localStorage);
+// Only `calendarScope`, `calendarView`, `calendarStep` and `folderLayout`
+// outlive a reload (localStorage);
 // the rest is for this visit.
 
 export type CalendarScope = 'all' | 'this'
+
+/** The Calendar: the month of strips, or one day's planner. */
+export type CalendarView = 'month' | 'day'
 
 /** The folder apps on desktop: one folder at a time as a grid of tiles
  * (the default, like phones), or the whole tree. Phones always grid. */
@@ -28,11 +32,19 @@ type UiState = {
   calendarMonth: string | null
   /** The Calendar: every profile's strips and tasks, or this profile's. */
   calendarScope: CalendarScope
+  calendarView: CalendarView
+  /** The day the planner shows (`YYYY-MM-DD`), once moved; else today. */
+  calendarDay: string | null
+  /** The planner's step in minutes (15 by default). */
+  calendarStep: number
   folderLayout: FolderLayout
   setQuery: (app: string, query: string) => void
   setExplorerFolder: (app: string, folder: number | null) => void
   setCalendarMonth: (month: string) => void
   setCalendarScope: (scope: CalendarScope) => void
+  setCalendarView: (view: CalendarView) => void
+  setCalendarDay: (day: string | null) => void
+  setCalendarStep: (step: number) => void
   setFolderLayout: (layout: FolderLayout) => void
 }
 
@@ -43,6 +55,9 @@ export const useUi = create<UiState>()(
       explorerFolders: {},
       calendarMonth: null,
       calendarScope: 'all',
+      calendarView: 'month',
+      calendarDay: null,
+      calendarStep: 15,
       folderLayout: 'grid',
       setQuery: (app, query) =>
         set((s) => ({ queries: { ...s.queries, [app]: query } })),
@@ -54,6 +69,9 @@ export const useUi = create<UiState>()(
         ),
       setCalendarMonth: (calendarMonth) => set({ calendarMonth }),
       setCalendarScope: (calendarScope) => set({ calendarScope }),
+      setCalendarView: (calendarView) => set({ calendarView }),
+      setCalendarDay: (calendarDay) => set({ calendarDay }),
+      setCalendarStep: (calendarStep) => set({ calendarStep }),
       setFolderLayout: (folderLayout) => set({ folderLayout }),
     }),
     {
@@ -63,6 +81,8 @@ export const useUi = create<UiState>()(
       skipHydration: true,
       partialize: (s) => ({
         calendarScope: s.calendarScope,
+        calendarView: s.calendarView,
+        calendarStep: s.calendarStep,
         folderLayout: s.folderLayout,
       }),
     },

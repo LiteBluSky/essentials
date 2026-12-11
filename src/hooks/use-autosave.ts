@@ -31,6 +31,7 @@ export function useAutosave<T, TPayload>({
   save,
   onSaved,
   what,
+  unsaved = false,
 }: {
   /** The form's current values. */
   value: T
@@ -44,10 +45,12 @@ export function useAutosave<T, TPayload>({
   onSaved?: (id: number) => void | Promise<void>
   /** For the error toast: "Couldn't save <what>". */
   what: string
+  /** Filled in from elsewhere (a share): save it even if nothing is typed. */
+  unsaved?: boolean
 }) {
   const key = JSON.stringify(value)
   // The values as they were last saved (or loaded): no save needed for them.
-  const savedKey = useRef(key)
+  const savedKey = useRef(unsaved ? '' : key)
   const idRef = useRef(initialId)
   const latest = useRef(value)
   latest.current = value

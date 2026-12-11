@@ -18,6 +18,7 @@ import { Route as FinancesRouteImport } from './routes/finances'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
 import { Route as NotesRouteImport } from './routes/notes'
 import { Route as PasswordsRouteImport } from './routes/passwords'
+import { Route as ShareRouteImport } from './routes/share'
 import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiRemindersRouteImport } from './routes/api/reminders'
@@ -67,6 +68,11 @@ const PasswordsRoute = PasswordsRouteImport.update({
   path: '/passwords',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ShareRoute = ShareRouteImport.update({
+  id: '/share',
+  path: '/share',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TasksRoute = TasksRouteImport.update({
   id: '/tasks',
   path: '/tasks',
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/notes': typeof NotesRoute
   '/passwords': typeof PasswordsRoute
+  '/share': typeof ShareRoute
   '/tasks': typeof TasksRoute
   '/api/chat': typeof ApiChatRoute
   '/api/reminders': typeof ApiRemindersRoute
@@ -107,6 +114,7 @@ export interface FileRoutesByTo {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/notes': typeof NotesRoute
   '/passwords': typeof PasswordsRoute
+  '/share': typeof ShareRoute
   '/tasks': typeof TasksRoute
   '/api/chat': typeof ApiChatRoute
   '/api/reminders': typeof ApiRemindersRoute
@@ -122,6 +130,7 @@ export interface FileRoutesById {
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/notes': typeof NotesRoute
   '/passwords': typeof PasswordsRoute
+  '/share': typeof ShareRoute
   '/tasks': typeof TasksRoute
   '/api/chat': typeof ApiChatRoute
   '/api/reminders': typeof ApiRemindersRoute
@@ -138,6 +147,7 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/notes'
     | '/passwords'
+    | '/share'
     | '/tasks'
     | '/api/chat'
     | '/api/reminders'
@@ -152,6 +162,7 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/notes'
     | '/passwords'
+    | '/share'
     | '/tasks'
     | '/api/chat'
     | '/api/reminders'
@@ -166,6 +177,7 @@ export interface FileRouteTypes {
     | '/manifest.webmanifest'
     | '/notes'
     | '/passwords'
+    | '/share'
     | '/tasks'
     | '/api/chat'
     | '/api/reminders'
@@ -181,6 +193,7 @@ export interface RootRouteChildren {
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   NotesRoute: typeof NotesRoute
   PasswordsRoute: typeof PasswordsRoute
+  ShareRoute: typeof ShareRoute
   TasksRoute: typeof TasksRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiRemindersRoute: typeof ApiRemindersRoute
@@ -251,6 +264,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PasswordsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/share': {
+      id: '/share'
+      path: '/share'
+      fullPath: '/share'
+      preLoaderRoute: typeof ShareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tasks': {
       id: '/tasks'
       path: '/tasks'
@@ -285,6 +305,7 @@ const rootRouteChildren: RootRouteChildren = {
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   NotesRoute: NotesRoute,
   PasswordsRoute: PasswordsRoute,
+  ShareRoute: ShareRoute,
   TasksRoute: TasksRoute,
   ApiChatRoute: ApiChatRoute,
   ApiRemindersRoute: ApiRemindersRoute,

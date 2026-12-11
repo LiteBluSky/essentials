@@ -27,6 +27,7 @@ const TABLES = [
   // Its key check travels with the sealed passwords it opens.
   schema.passwordVault,
   schema.calendarEvents,
+  schema.calendarBlocks,
   schema.financeEntries,
   schema.financeMonths,
   schema.financeSubscriptions,

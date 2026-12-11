@@ -183,6 +183,20 @@
       "when": 1796910031281,
       "tag": "0025_nappy_captain_cross",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1796974845158,
+      "tag": "0026_thick_firebrand",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "6",
+      "when": 1796975716709,
+      "tag": "0027_futuristic_blindfold",
+      "breakpoints": true
     }
   ]
 }

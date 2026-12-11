@@ -18,6 +18,7 @@ export function MonthSwitcher({
   todayLabel,
   todayDisabled,
   keys,
+  unit = 'month',
 }: {
   label: string
   onPrev: () => void
@@ -27,6 +28,8 @@ export function MonthSwitcher({
   todayLabel: string
   todayDisabled?: boolean
   keys: { prev: ShortcutId; next: ShortcutId; today: ShortcutId }
+  /** What ‹ › step through (the Calendar's day planner: days). */
+  unit?: 'month' | 'day'
 }) {
   const keyLabel = useShortcutLabels()
   // One height for all three, on phones finger-sized (h-9) with the arrows
@@ -35,12 +38,12 @@ export function MonthSwitcher({
   return (
     <>
       <h1 className="min-w-0 truncate text-lg font-medium">{label}</h1>
-      <ButtonGroup aria-label="Month">
-        <Hint label={`Previous month (${keyLabel(keys.prev)})`}>
+      <ButtonGroup aria-label={unit === 'day' ? 'Day' : 'Month'}>
+        <Hint label={`Previous ${unit} (${keyLabel(keys.prev)})`}>
           <Button
             variant="outline"
             size="icon"
-            aria-label="Previous month"
+            aria-label={`Previous ${unit}`}
             className={arrow}
             onClick={onPrev}
           >
@@ -55,11 +58,11 @@ export function MonthSwitcher({
         >
           {todayLabel}
         </Button>
-        <Hint label={`Next month (${keyLabel(keys.next)})`}>
+        <Hint label={`Next ${unit} (${keyLabel(keys.next)})`}>
           <Button
             variant="outline"
             size="icon"
-            aria-label="Next month"
+            aria-label={`Next ${unit}`}
             className={arrow}
             onClick={onNext}
           >

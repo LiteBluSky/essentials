@@ -1,9 +1,9 @@
 import { useSuspenseQuery } from '@tanstack/react-query'
 import { useRecordLink } from '@/hooks/bookmarks/use-record-link'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { z } from 'zod'
 import { BookmarkIcon } from 'lucide-react'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { BookmarkTree } from '@/components/bookmarks/bookmark-tree'
 import type { EditorState } from '@/components/bookmarks/editor'
@@ -31,6 +31,7 @@ import { useCutLink } from '@/hooks/bookmarks/use-cut-link'
 import { useExpandedFolders } from '@/hooks/use-expanded-folders'
 import { useExplorer } from '@/hooks/use-explorer'
 import { folderSearch, restoreFolder, useFolderGrid } from '@/lib/explorer'
+import { linkDraft } from '@/lib/share'
 import { BookmarkExplorer } from '@/components/bookmarks/bookmark-explorer'
 import { cn } from '@/lib/utils'
 import { useGlobalSearch } from '@/hooks/use-global-search'
@@ -51,7 +52,11 @@ import { bookmarksTreeQueryOptions } from '@/server/bookmarks.functions'
 
 export const Route = createFileRoute('/bookmarks')({
   // `?folder=<id>`: the folder the phone grid shows (lib/explorer.ts).
-  validateSearch: z.object({ folder: folderSearch }),
+  // `?share=`: shared from the phone (routes/share.tsx), opened as new.
+  validateSearch: z.object({
+    folder: folderSearch,
+    share: linkDraft.optional().catch(undefined),
+  }),
   beforeLoad: (ctx) => restoreFolder('bookmarks', ctx),
   loader: ({ context }) =>
     Promise.all([
@@ -93,6 +98,18 @@ function Home() {
     setEditor(state)
     setEditorOpen(true)
   }
+  // Shared from the phone's Share sheet: a new one, filled in. Then the
+  // draft leaves the URL, so a reload doesn't open it again.
+  const shared = Route.useSearch().share
+  const navigateHere = useNavigate({ from: '/bookmarks' })
+  useEffect(() => {
+    if (!shared) return
+    openEditor({ kind: 'link', folderId: explorer.newIn(), draft: shared })
+    void navigateHere({
+      search: (prev) => ({ ...prev, share: undefined }),
+      replace: true,
+    })
+  }, [shared]) // Once per share.
 
   // `z` / the header button: search every app. Picks for this app land here.
   const globalSearch = useGlobalSearch({

@@ -1,9 +1,22 @@
-import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
+import {
+  addDays,
+  addMinutes,
+  differenceInCalendarDays,
+  format,
+  parseISO,
+} from 'date-fns'
 import { and, eq, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm'
 
 import { db, forgetIdle, listProfiles, profileHandle } from '@/db'
 import type { Db } from '@/db'
-import { calendarEvents, contacts, taskFolders, tasks } from '@/db/schema'
+import {
+  calendarBlocks,
+  calendarEvents,
+  contacts,
+  taskFolders,
+  tasks,
+} from '@/db/schema'
+import { clock, remindKey } from '@/lib/calendar/blocks'
 import {
   BIRTHDAY_HOUR,
   ageIn,
@@ -286,6 +299,76 @@ export async function sendStripReminders(
   return sent
 }
 
+/** A block's push is skipped once it's this late (the server was off). */
+const BLOCK_LATE_MS = 15 * 60 * 1000
+
+/** "Now until 11:00", "In 15 min · 09:00–11:00", "Tomorrow 09:00–11:00". */
+function blockWhen(start: Date, end: number, startMinute: number, now: Date) {
+  const span = `${clock(startMinute)}–${clock(end)}`
+  const minutes = Math.round((start.getTime() - now.getTime()) / 60_000)
+  if (minutes <= 0) return `Now until ${clock(end)}`
+  if (format(start, 'yyyy-MM-dd') !== format(now, 'yyyy-MM-dd')) {
+    return `Tomorrow ${span}`
+  }
+  return `In ${leadLabel(minutes)} · ${span}`
+}
+
+/** Pushes every time block whose reminder (its start − `remindMinutes`, in
+ * the server's local time: set TZ in Docker) has come, once per day /
+ * start / reminder (`remindedFor`); one more than `BLOCK_LATE_MS` late, or
+ * already over, is skipped. Returns how many went out. */
+export async function sendBlockReminders(
+  now = new Date(),
+  data: Db = db,
+  label?: string,
+) {
+  // A reminder is at most a day ahead: today's and tomorrow's blocks.
+  const days = [
+    format(now, 'yyyy-MM-dd'),
+    format(addDays(now, 1), 'yyyy-MM-dd'),
+  ]
+  const rows = await data
+    .select()
+    .from(calendarBlocks)
+    .where(
+      and(
+        isNotNull(calendarBlocks.remindMinutes),
+        or(eq(calendarBlocks.day, days[0]), eq(calendarBlocks.day, days[1])),
+      ),
+    )
+  let sent = 0
+  for (const block of rows) {
+    const key = remindKey(block)
+    if (block.remindedFor === key || block.remindMinutes === null) continue
+    const start = addMinutes(parseISO(block.day), block.startMinute)
+    const end = addMinutes(parseISO(block.day), block.endMinute)
+    const at = start.getTime() - block.remindMinutes * 60_000
+    const late = now.getTime() - at
+    if (late < 0 || late > BLOCK_LATE_MS || now >= end) continue
+    try {
+      await push({
+        title: block.title || 'Time block',
+        message: [
+          blockWhen(start, block.endMinute, block.startMinute, now),
+          label,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        tags: 'hourglass_flowing_sand',
+        path: '/calendar',
+      })
+      await data
+        .update(calendarBlocks)
+        .set({ remindedFor: key })
+        .where(eq(calendarBlocks.id, block.id))
+      sent++
+    } catch (error) {
+      console.error(`Reminder for time block ${block.id} failed:`, error)
+    }
+  }
+  return sent
+}
+
 /** Every reminder (tasks, birthdays, strips, due recurring money) on
  * every profile: the local file and each remote
  * database in Settings → Database, in use or not. One that can't be
@@ -304,6 +387,7 @@ export async function sendAllReminders(now = new Date()) {
       sent += await sendDueReminders(now, data, label)
       sent += await sendBirthdays(now, data, label)
       sent += await sendStripReminders(now, data, label)
+      sent += await sendBlockReminders(now, data, label)
       sent += await sendPaymentReminders(push, now, data, label)
       sent += await sendBudgetAlerts(push, now, data, label)
     } catch (error) {

@@ -439,6 +439,7 @@ export const assistantChanges = sqliteTable(
         'savings',
         'pending',
         'months',
+        'blocks',
       ],
     }).notNull(),
     target: text({ enum: ['item', 'folder'] }).notNull(),
@@ -550,6 +551,32 @@ export const calendarEvents = sqliteTable(
 )
 
 export type CalendarEvent = typeof calendarEvents.$inferSelect
+
+// The Calendar's day planner: **time blocks**, time set aside on one local
+// day for something ("Deep work 9:00–11:00"). No task to tick off: just how
+// long it could take. `day` is local `YYYY-MM-DD`; `startMinute` /
+// `endMinute` are minutes from that day's midnight (0–1440, start < end),
+// so no timezone is stored. `remindMinutes`: push this long before it
+// starts (0 = when it starts, the default; null = no reminder), in the
+// server's local time like strips; `remindedFor` is the `day start remind`
+// it was pushed for, so moving it or changing the reminder re-arms it.
+export const calendarBlocks = sqliteTable(
+  'calendar_blocks',
+  {
+    id: integer().primaryKey({ autoIncrement: true }),
+    title: text().notNull().default(''),
+    color: text().notNull(),
+    day: text().notNull(),
+    startMinute: integer('start_minute').notNull(),
+    endMinute: integer('end_minute').notNull(),
+    remindMinutes: integer('remind_minutes').default(0),
+    remindedFor: text('reminded_for'),
+    ...timestamps,
+  },
+  (t) => [index('calendar_blocks_day_idx').on(t.day)],
+)
+
+export type CalendarBlock = typeof calendarBlocks.$inferSelect
 
 // Remote libSQL databases (Turso, or a self-hosted sqld) the data can be
 // switched to in Settings. Read only from the local file (with `settings`

@@ -329,6 +329,7 @@ const APP_ITEM: Record<ChangeSummary['app'], string> = {
   tasks: 'task',
   contacts: 'contact',
   calendar: 'calendar strip',
+  blocks: 'time block',
   finances: 'money entry',
   subscriptions: 'recurring',
   budgets: 'budget',
@@ -369,7 +370,7 @@ function ChangedMarker({ change }: { change: ChangeSummary }) {
           size="xs"
           variant="outline"
           onClick={() =>
-            change.app === 'calendar'
+            change.app === 'calendar' || change.app === 'blocks'
               ? open({ to: '/calendar' }, change)
               : isFinancePart(change.app)
                 ? open({ to: '/finances' }, change)

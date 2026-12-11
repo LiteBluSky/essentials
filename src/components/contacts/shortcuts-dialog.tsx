@@ -70,6 +70,7 @@ const GROUPS: Array<ShortcutGroup> = [
       { keys: [['Esc']], action: 'Cancel cut' },
       { id: 'tree.clearSearch', action: 'Clear search' },
       { id: 'tree.collapseAll', action: 'Collapse all folders' },
+      { id: 'folders.layout', action: 'Grid / tree (desktop)' },
     ],
   },
   {

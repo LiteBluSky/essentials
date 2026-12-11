@@ -30,6 +30,7 @@ import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
 import { Textarea } from '@/components/ui/textarea'
 import type { Note } from '@/db/schema'
+import type { NoteDraft } from '@/lib/share'
 import {
   applyEdit,
   continueList,
@@ -122,12 +123,14 @@ const FORMATS: Array<{ label: string; edit: (sel: Sel) => Edit }> = [
 export function NoteForm({
   note,
   folderId,
+  draft,
   folderOptions,
   closeRef,
   onDone,
 }: {
   note?: Note
   folderId: number | null
+  draft?: NoteDraft
   folderOptions: Array<FolderOption>
   /** Set to a "save, then close" handler, used when the dialog is dismissed. */
   closeRef: RefObject<(() => Promise<void>) | null>
@@ -141,8 +144,8 @@ export function NoteForm({
   const keyLabel = useShortcutLabels()
   const form = useForm({
     defaultValues: {
-      title: note?.title ?? '',
-      body: note?.body ?? '',
+      title: note?.title ?? draft?.title ?? '',
+      body: note?.body ?? draft?.body ?? '',
       folderId: note ? note.folderId : folderId,
     },
     validators: { onSubmit: noteInput },
@@ -169,6 +172,7 @@ export function NoteForm({
     value: values,
     id: note?.id ?? null,
     what: 'note',
+    unsaved: !note && !!draft,
     prepare: (value: NoteInput, id) => {
       if (id === null && isNoteEmpty(value)) return null
       return noteInput.safeParse(value).success ? value : null

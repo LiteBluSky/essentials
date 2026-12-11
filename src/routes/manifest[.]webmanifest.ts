@@ -20,6 +20,13 @@ export const Route = createFileRoute('/manifest.webmanifest')({
             display: 'standalone',
             background_color: '#0a0a0a', // The launch screen: dark, always.
             theme_color: '#0a0a0a',
+            // Android's Share sheet: a link → New link, text → New note
+            // (routes/share.tsx).
+            share_target: {
+              action: '/share',
+              method: 'GET',
+              params: { title: 'title', text: 'text', url: 'url' },
+            },
             icons: [
               { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
               { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
