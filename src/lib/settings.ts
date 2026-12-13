@@ -76,3 +76,24 @@ export const settingsInput = z.object(
   ) as Record<SettingKey, z.ZodOptional<z.ZodString>>,
 )
 export type SettingsInput = z.infer<typeof settingsInput>
+
+/** Settings → Export settings: everything Settings holds, secrets included,
+ * to set up another device (the phone app imports it). The database in use
+ * is `activeDatabase` (an id in `databases`; null = the local file). */
+export const settingsFile = z.object({
+  format: z.literal(1),
+  settings: z.partialRecord(
+    z.enum(SETTING_KEYS as [SettingKey, ...Array<SettingKey>]),
+    z.string(),
+  ),
+  databases: z.array(
+    z.object({
+      id: z.number().int(),
+      name: z.string().min(1),
+      url: z.string().min(1),
+      authToken: z.string(),
+    }),
+  ),
+  activeDatabase: z.number().int().nullable(),
+})
+export type SettingsFile = z.infer<typeof settingsFile>

@@ -1,0 +1,3 @@
+# Its own pnpm root (not part of the web app's install). Hoisted so Metro
+# finds every package in one flat node_modules.
+nodeLinker: hoisted

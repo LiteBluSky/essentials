@@ -503,6 +503,49 @@ it. Add new tasks under the right phase instead of doing unplanned work.
 - [ ] Verify in a real browser: Esc with a toast up (alone, with a dialog
       open, while Jarvis is working, with something cut)
 
+## 27. Mobile app (Expo, Android APK)
+
+A native Android app in `mobile/` (Expo / React Native), sideloaded as an
+APK. It talks to the same Turso database as the web app (no VPN, no
+server on the phone) and runs the web app's own code from `src/` (schema,
+migrations, `lib/`, the `*.server.ts` queries) with its own `@/db`.
+
+- [x] Step 0: `mobile/` scaffold (Expo SDK 58, Expo Router, its own pnpm
+      root, hoisted); Metro + tsconfig share `../src` (`@/db` → the phone's
+      `src/db.ts`, packages from the app's node_modules); root typecheck /
+      lint / Docker ignore it
+- [x] Step 0: `mobile/src/db.ts` (same exports as `src/db/index.ts`, libSQL
+      web client over WebSockets) + bundled migrations
+      (`scripts/bundle-migrations.mjs`, `src/migrate.ts`: same rows as
+      drizzle's migrator; refuses a database a newer version migrated)
+- [x] Step 0: proof screen: the tasks tree from `tasks.server.ts`; Settings
+      screen to import a settings file or add a database
+- [x] Web: Settings → "Export settings…" (`getSettingsFile`: every
+      setting, secrets and database tokens included)
+- [ ] Step 0: verify on a phone against Turso (no device here: everything
+      is typechecked, linted and bundled, but untested on Android)
+- [x] Step 1: the shell: a tab per app, theme, a small plain React Native
+      UI kit (`src/ui/`; NativeWind / React Native Reusables dropped to keep
+      the build simple), full Settings (Database add / edit / Use / remove,
+      Import settings, Assistant, Phone reminders + test, theme, history)
+- [x] Step 2: Tasks, Notes (+ full-screen view / editor), Bookmarks (+ bin),
+      Contacts, Calendar (tap first / last day), Finances (money pop-up,
+      month, To accept, close month, Recurring, Budgets, Savings, Advice)
+- [x] Step 3: Jarvis (the Ask field) and Chat: the shared tool loop, Stop,
+      Undo, Save as note, history
+- [x] Step 4: global search and `@` reference chips
+- [x] Step 5: release APK via `expo prebuild` + Gradle, signed from
+      `ANDROID_KEYSTORE_*` (`plugins/with-release-signing.js`), versionCode
+      from the version; `.github/workflows/android.yml` on `v*` tags
+- [x] Step 5: a first APK built locally (arm64, debug-signed; Windows needs
+      long paths on + CMake 3.31.6, see DEVELOPMENT.md)
+- [x] Step 6: README (Android app), DEVELOPMENT.md (Mobile app), CLAUDE.md
+- [ ] Later: `@` autocomplete while typing on the phone; the Recurring
+      form's custom day-of-month patterns (kept, but only edited on the web);
+      reorder by drag; dictation beyond the keyboard's mic
+- [ ] Later: a release keystore + the repo secrets, so CI APKs update each
+      other
+
 ## History of the notes app (before the merge)
 
 ### Notes 0. Scaffold (from the bookmarks app)

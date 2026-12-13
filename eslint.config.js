@@ -23,6 +23,7 @@ export default [
       '.nitro/**',
       '.tanstack/**',
       'src/components/ui/**',
+      'mobile/**',
     ],
   },
 ]

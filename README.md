@@ -322,6 +322,38 @@ example with Tailscale (`tailscale serve --bg 8008`, then open the
 `https://<machine>.<tailnet>.ts.net` address it prints) or a reverse proxy
 with a certificate (Caddy, nginx…).
 
+## Android app (APK)
+
+There's also a real Android app, for using everything from your phone
+anywhere (on mobile data, no VPN) with the same data as the web app. It
+doesn't talk to your server: both use the same **Turso** database (see
+[Remote database](#remote-database)), so what you change on one shows on the
+other. The phone app has every app (Tasks, Notes, Bookmarks, Contacts,
+Calendar, Finances, Chat), Jarvis with Undo, the search and Settings.
+
+1. **Put the data in Turso** (once): in the web app, Settings → Database →
+   add a Turso database, press **Copy** on Local to bring your data over, then
+   **Use** it. The web app keeps working as before, now on Turso.
+2. **Install the APK**: download `essentials-X.Y.Z.apk` from the GitHub
+   release (or build it, see `DEVELOPMENT.md`), open it on the phone and
+   allow installing from that source when Android asks.
+3. **Move the settings over**: in the web app, Settings → **Export
+   settings…** downloads a file with the databases, Jarvis's API key and the
+   reminder settings. Get it onto the phone (cable, cloud drive…), then in
+   the app: Settings (the gear) → **Import settings…**. Delete the file
+   afterwards: it holds your keys. You can also add a database and the key
+   by hand in the app's Settings instead.
+
+Good to know:
+
+- It needs a connection: no offline editing.
+- **Reminders** (ntfy) still come from your server, which checks every
+  database, Turso included; keep it running.
+- **Update the phone and the server together**: they share the database's
+  structure, and the app refuses a database a newer version has changed
+  ("Update the app on this phone"). Install the new APK over the old one.
+- Without the web app's local file: the phone only sees Turso databases.
+
 ## Configuration
 
 Nothing is required. The assistant, phone reminders and remote databases

@@ -64,19 +64,21 @@ On Windows, the running production server keeps the SQLite library in
 
 ## Project layout
 
-| Path                           | What                                                                     |
-| ------------------------------ | ------------------------------------------------------------------------ |
-| `src/routes/`                  | One route per app (file-based routing), plus API routes                  |
-| `src/components/`              | UI: a folder per app, shared pieces, vendored shadcn in `ui/`            |
-| `src/hooks/`                   | React hooks, a folder per app                                            |
-| `src/lib/`                     | Pure helpers and Zod schemas, a folder per app; `apps.ts` lists the apps |
-| `src/server/`                  | Server functions (`*.functions.ts`) and Drizzle queries (`*.server.ts`)  |
-| `src/db/`                      | `schema.ts` and the database connection                                  |
-| `drizzle/`                     | Generated migrations (committed)                                         |
-| `public/`                      | Icons, `favicon.svg` and the service worker (`sw.js`)                    |
-| `scripts/`                     | Windows start / stop / startup scripts, `merge-dbs.mjs`                  |
-| `Dockerfile`, `compose.yaml`   | The Docker image and its compose file                                    |
-| `.github/workflows/docker.yml` | Publishes the image on version tags                                      |
+| Path                            | What                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------ |
+| `src/routes/`                   | One route per app (file-based routing), plus API routes                  |
+| `src/components/`               | UI: a folder per app, shared pieces, vendored shadcn in `ui/`            |
+| `src/hooks/`                    | React hooks, a folder per app                                            |
+| `src/lib/`                      | Pure helpers and Zod schemas, a folder per app; `apps.ts` lists the apps |
+| `src/server/`                   | Server functions (`*.functions.ts`) and Drizzle queries (`*.server.ts`)  |
+| `src/db/`                       | `schema.ts` and the database connection                                  |
+| `drizzle/`                      | Generated migrations (committed)                                         |
+| `public/`                       | Icons, `favicon.svg` and the service worker (`sw.js`)                    |
+| `scripts/`                      | Windows start / stop / startup scripts, `merge-dbs.mjs`                  |
+| `Dockerfile`, `compose.yaml`    | The Docker image and its compose file                                    |
+| `.github/workflows/docker.yml`  | Publishes the image on version tags                                      |
+| `mobile/`                       | The Android app (Expo / React Native): see [Mobile app](#mobile-app)     |
+| `.github/workflows/android.yml` | Builds the APK on version tags and attaches it to the release            |
 
 Each app is self-contained and namespaced; only the shell is shared, and
 apps don't import from each other. See `CLAUDE.md` for the details and for
@@ -136,6 +138,79 @@ publishes `ghcr.io/liteblusky/essentials:X.Y.Z` (plus `X.Y`, `X` and
 
 The deploy steps for each platform are in the README: keep them in sync
 when changing the scripts, the `Dockerfile` or `compose.yaml`.
+
+The same tag runs `.github/workflows/android.yml`, which builds the APK
+(version and `versionCode` from `package.json`) and attaches it to the
+GitHub release. Set the `ANDROID_KEYSTORE_*` secrets it lists to sign with
+your own key; keep that key, or updates won't install over the app.
+
+## Mobile app
+
+`mobile/` is the Android app: Expo (SDK 58) + Expo Router, plain React
+Native styles (`src/ui/`: a small kit in the web's shadcn colours), its own
+pnpm root (`nodeLinker: hoisted`) and lockfile. The root's typecheck,
+lint, Prettier and Docker ignore it.
+
+**It runs the web app's own code.** Metro (`metro.config.js`) and
+`tsconfig.json` resolve `@/…` to `../src/…`, so the phone uses the same
+schema, `lib/` helpers, Zod schemas, `*.functions.ts` (called in-process
+through a `createServerFn` shim: same query keys) and `*.server.ts` queries,
+Jarvis's tool loop and Undo included. What differs is swapped in:
+
+| Web                                | Phone                                                                 |
+| ---------------------------------- | --------------------------------------------------------------------- |
+| `@/db` (local file + remotes)      | `mobile/src/db.ts`: Turso only, `@libsql/client/web` over WebSockets  |
+| `drizzle/` migrator                | `mobile/src/migrate.ts` + `scripts/bundle-migrations.mjs` (same rows) |
+| `settings.server.ts` (tables)      | `mobile/src/server/settings.server.ts` (SecureStore / AsyncStorage)   |
+| `@tanstack/react-start`            | `src/shims/react-start.ts`                                            |
+| `@anthropic-ai/sdk`, `node:crypto` | `src/shims/` (fetch, `expo-crypto`)                                   |
+
+Bare packages imported from `../src` are resolved from `mobile/node_modules`
+(one copy of React, drizzle, zod), so a package the shared code needs must
+be in `mobile/package.json` too. Keep schema changes working for both apps:
+the phone migrates a Turso database with the same migrations.
+
+```bash
+cd mobile
+pnpm install
+pnpm typecheck        # bundles the migrations, then tsc
+pnpm lint
+pnpm start            # Metro, for a dev build on a phone (pnpm android)
+```
+
+**Building the APK locally** needs JDK 17 and the Android SDK
+(`platforms;android-37.0`, `build-tools;37.0.0`, `ndk;27.1.12297006`,
+`cmake;3.22.1`); `JAVA_HOME` and `ANDROID_HOME` pointing at them:
+
+```bash
+cd mobile
+pnpm bundle-migrations
+pnpm expo prebuild --platform android --clean   # android/ is generated, not committed
+cd android && ./gradlew assembleRelease
+# → android/app/build/outputs/apk/release/app-release.apk
+```
+
+On Windows the native (C++) part fails with `ninja: error: mkdir(...): No
+such file or directory` (or "Filename longer than 260 characters"): the
+object paths React Native's CMake builds pass Windows' 260 character limit,
+even from a short folder like `C:\esb`. It needs both:
+
+- long paths on (once, as admin):
+  `reg add HKLM\SYSTEM\CurrentControlSet\Control\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f`
+- a CMake whose ninja knows long paths (3.31.6 ships ninja 1.12.1; the
+  default 3.22.1 doesn't): `sdkmanager "cmake;3.31.6"`, then after each
+  prebuild add `cmake.dir=C:/path/to/Android/Sdk/cmake/3.31.6` to
+  `android/local.properties`.
+
+`subst` or a junction doesn't help (Node resolves it back to the long
+path). `-PreactNativeArchitectures=arm64-v8a` builds for phones only (much
+faster); CI (Linux) has none of this and builds every architecture.
+
+Release builds are signed by `plugins/with-release-signing.js` with the key
+in `ANDROID_KEYSTORE_PATH` / `_PASSWORD` / `ANDROID_KEY_ALIAS` /
+`ANDROID_KEY_PASSWORD`, else with the template's debug key. Make a key once
+with `keytool -genkeypair -v -keystore essentials.jks -keyalg RSA -keysize
+2048 -validity 10000 -alias essentials` and keep it out of git.
 
 ## Working with coding agents
 

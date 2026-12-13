@@ -1258,6 +1258,39 @@ The keys below are the defaults.
 - In search: `Enter`/`↓` jumps to the first row, `Esc` clears.
 - All of it is off while a dialog is open or while typing in a field.
 
+## Mobile app (`mobile/`)
+
+An Android app (Expo SDK 58 + Expo Router, sideloaded APK) with every app,
+Jarvis, search and Settings, on the same **Turso** database as the web app
+(no server involved). It **runs the web app's code from `src/`** (schema,
+`lib/`, `*.functions.ts` in-process via a `createServerFn` shim, the
+`*.server.ts` queries, the agent and Undo); Metro and its tsconfig swap in
+`mobile/src/db.ts` for `@/db` (Turso only, `@libsql/client/web` over
+`wss://`, no local profile, no AsyncLocalStorage), `mobile/src/server/
+settings.server.ts` (SecureStore for secrets), and shims for
+`@tanstack/react-start`, `@anthropic-ai/sdk` and `node:crypto`. Details and
+the build in `DEVELOPMENT.md`. So, when changing the web app:
+
+- Everything under `src/lib/` and `src/server/*.server.ts` must stay free
+  of Node-only APIs (`node:fs`, `process.cwd()`, Buffer beyond base64,
+  AsyncLocalStorage outside `src/db/index.ts`) and of new packages missing
+  from `mobile/package.json`, or the phone breaks; run
+  `pnpm --dir mobile typecheck` and `pnpm --dir mobile exec expo export
+--platform android` after touching shared code.
+- Migrations are bundled into the APK (`mobile/scripts/bundle-migrations.mjs`);
+  the phone refuses a database a newer version migrated, so a schema change
+  means releasing both (one tag does: `android.yml` + `docker.yml`).
+- Settings the phone needs come from the web's **Export settings…** file
+  (`settingsFile` in `src/lib/settings.ts`): a new setting is carried
+  automatically; a new kind of config needs adding there.
+- The phone's UI is its own (`mobile/src/app`, `components/`, `ui/`: plain
+  React Native styles, no shadcn); keep its features in step with the web's
+  when changing what an app does. No drag and drop there (Move up / down
+  and the folder picker), no streaming (the turn's answer shows at the end),
+  no keyboard shortcuts.
+- `mobile/` has its own pnpm root and ESLint (`expo lint`); the root
+  tooling, Prettier and Docker ignore it.
+
 ## Commands
 
 ```bash

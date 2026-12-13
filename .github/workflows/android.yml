@@ -1,0 +1,85 @@
+# Builds the Android app (mobile/) as an APK and attaches it to the GitHub
+# release of the tag, whenever a version tag is pushed (alongside the Docker
+# image, so the phone and the server stay on the same version). Can also be
+# run by hand: the APK is then kept as a workflow artifact.
+#
+# Signing: set these repository secrets to sign with your own key (keep the
+# same key forever, or updates won't install over the app):
+#   ANDROID_KEYSTORE_BASE64    the .jks file, base64-encoded
+#   ANDROID_KEYSTORE_PASSWORD  its password
+#   ANDROID_KEY_ALIAS          the key's alias
+#   ANDROID_KEY_PASSWORD       the key's password (if not the store's)
+# Without them the APK is signed with a throwaway debug key.
+name: Android APK
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      VITE_APP_NAME: ${{ vars.VITE_APP_NAME }}
+      # Secrets can't be read in `if:`, so whether there's a key is passed on.
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: 17
+
+      # The app reuses the web app's code (src/), so both installs are needed.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile
+        working-directory: mobile
+
+      - name: Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        if: env.HAS_KEYSTORE == 'true'
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Build
+        working-directory: mobile
+        env:
+          CI: 1
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          pnpm bundle-migrations
+          pnpm expo prebuild --platform android --no-install
+          cd android && ./gradlew assembleRelease --console=plain
+          version=$(node -p "require('../../package.json').version")
+          mv app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/essentials-$version.apk"
+          echo "APK=$RUNNER_TEMP/essentials-$version.apk" >> "$GITHUB_ENV"
+
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.APK }}
+
+      - if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: ${{ env.APK }}

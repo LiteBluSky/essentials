@@ -1,0 +1,28 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "paths": {
+      // The web app's code, shared as is (`@/` means the repo's src/ there).
+      // Its database module is swapped for the phone's (src/db.ts).
+      "@/db": ["./src/db.ts"],
+      "@/*": ["../src/*"],
+      // The phone app's own code.
+      "~/*": ["./src/*"],
+      // Packages the shared code imports: the app's copies, never the web
+      // app's node_modules next to it (as metro.config.js does).
+      "drizzle-orm": ["./node_modules/drizzle-orm"],
+      "drizzle-orm/*": ["./node_modules/drizzle-orm/*"],
+      "zod": ["./node_modules/zod"],
+      "date-fns": ["./node_modules/date-fns"],
+      // Swapped for the phone's own (as metro.config.js does).
+      "@tanstack/react-start": ["./src/shims/react-start.ts"],
+      "@tanstack/react-query": ["./node_modules/@tanstack/react-query"],
+      "node:crypto": ["./src/shims/node-crypto.ts"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],
+  "exclude": ["node_modules"]
+}

@@ -6,6 +6,7 @@
     "prettier.config.js",
     "vite.config.js"
   ],
+  "exclude": ["node_modules", "mobile"],
 
   "compilerOptions": {
     "target": "ES2022",

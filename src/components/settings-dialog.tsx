@@ -1,6 +1,6 @@
 import { useForm, useStore } from '@tanstack/react-form'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BellRingIcon, XIcon } from 'lucide-react'
+import { BellRingIcon, DownloadIcon, XIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { DatabaseSettings } from '@/components/database-settings'
@@ -43,11 +43,13 @@ import { SETTINGS, SETTING_KEYS } from '@/lib/settings'
 import type { SettingKey, SettingsInput, SettingsView } from '@/lib/settings'
 import { assistantEnabledQueryOptions } from '@/server/assistant.functions'
 import {
+  getSettingsFile,
   settingsQueryOptions,
   testReminder,
   updateSettings,
 } from '@/server/settings.functions'
 import { ASSISTANT_NAME } from '@/lib/assistant'
+import { APP_NAME } from '@/lib/config'
 import { submitOnModEnter } from '@/lib/submit-shortcut'
 
 const GROUPS: Array<{
@@ -93,6 +95,7 @@ export function SettingsDialog({
           </DialogDescription>
         </DialogHeader>
         <DatabaseSettings />
+        <ExportSettings />
         {settings.data ? (
           <SettingsForm
             // Fresh form state each time it opens with new data.
@@ -109,6 +112,65 @@ export function SettingsDialog({
         )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** "Export settings…": a file with everything Settings holds, secrets and
+ * database tokens included, for the phone app's "Import settings". */
+function ExportSettings() {
+  const exportFile = useMutation({
+    mutationFn: () => getSettingsFile(),
+    onSuccess: (file) => {
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(file, null, 2)], {
+          type: 'application/json',
+        }),
+      )
+      const slug =
+        APP_NAME.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'essentials'
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `${slug}-settings.json`
+      a.click()
+      URL.revokeObjectURL(url)
+      toast.add({
+        title: 'Settings exported',
+        description:
+          'Import the file in the phone app, then delete it: it holds your keys.',
+        type: 'success',
+      })
+    },
+    onError: (error) =>
+      toast.add({
+        title: "Couldn't export settings",
+        description: error.message,
+        type: 'error',
+      }),
+  })
+  return (
+    <FieldSet>
+      <FieldLegend>Phone app</FieldLegend>
+      <FieldDescription>
+        Downloads everything set here (API key, reminders, the databases and
+        their tokens) as a file for the Android app’s “Import settings”. It
+        holds your secrets: delete it once imported.
+      </FieldDescription>
+      <div>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={exportFile.isPending}
+          onClick={() => exportFile.mutate()}
+        >
+          {exportFile.isPending ? (
+            <Spinner data-icon="inline-start" />
+          ) : (
+            <DownloadIcon data-icon="inline-start" />
+          )}
+          Export settings…
+        </Button>
+      </div>
+    </FieldSet>
   )
 }
 

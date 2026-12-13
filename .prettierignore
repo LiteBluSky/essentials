@@ -4,3 +4,7 @@ yarn.lock
 src/components/ui/
 src/routeTree.gen.ts
 .output/
+mobile/.expo/
+mobile/android/
+mobile/ios/
+mobile/node_modules/

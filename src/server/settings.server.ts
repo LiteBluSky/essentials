@@ -1,9 +1,14 @@
 import { eq } from 'drizzle-orm'
 
-import { localDb as db } from '@/db'
-import { settings } from '@/db/schema'
+import { ACTIVE_DATABASE_KEY, localDb as db } from '@/db'
+import { databases, settings } from '@/db/schema'
 import { SETTINGS, SETTING_KEYS } from '@/lib/settings'
-import type { SettingKey, SettingsInput, SettingsView } from '@/lib/settings'
+import type {
+  SettingKey,
+  SettingsFile,
+  SettingsInput,
+  SettingsView,
+} from '@/lib/settings'
 
 // Server-only. Saved settings win over the env var of the same name. Always
 // the local file, whichever database the data comes from.
@@ -38,6 +43,38 @@ export async function viewSettings(): Promise<SettingsView> {
       ]
     }),
   ) as SettingsView
+}
+
+/** Settings → Export settings: every effective setting (secrets included),
+ * the remote databases with their tokens and the one in use, to set up
+ * another device (the phone app). */
+export async function exportSettings(): Promise<SettingsFile> {
+  const values = await readSettings()
+  const remotes = await db
+    .select({
+      id: databases.id,
+      name: databases.name,
+      url: databases.url,
+      authToken: databases.authToken,
+    })
+    .from(databases)
+    .orderBy(databases.createdAt)
+  const active = await db
+    .select()
+    .from(settings)
+    .where(eq(settings.key, ACTIVE_DATABASE_KEY))
+    .get()
+  return {
+    format: 1,
+    settings: Object.fromEntries(
+      SETTING_KEYS.filter((key) => values[key]).map((key) => [
+        key,
+        values[key],
+      ]),
+    ),
+    databases: remotes,
+    activeDatabase: active ? Number(active.value) : null,
+  }
 }
 
 export async function saveSettings(input: SettingsInput) {
