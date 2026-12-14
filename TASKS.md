@@ -923,3 +923,24 @@ big targets, sheets, no key hints. Every app built from the same parts.
 - [ ] Verify in a real browser: a custom category in the pickers, chart and
       budgets; deleting one; "spent 5 on a beer" during a Holiday strip;
       a chat answer with a table, a list and a code block (PC and phone)
+
+## 41. Android app (planned; design in [`ANDROID.md`](./ANDROID.md))
+
+A standalone Expo / React Native APK talking straight to Turso, no
+Essentials server needed. Each phase ends with an installable APK.
+
+- [ ] Phase 0 — foundation: `mobile/` Expo app in the workspace, Metro
+      aliases + shims (`@/db`, `node:*`), Turso connect + profiles, bundled
+      migrations (same `__drizzle_migrations` rows as the web), Settings,
+      tab shell, `android.yml` workflow building a signed APK on
+      `android-v*` tags (keystore in GitHub secrets)
+- [ ] Phase 1 — Tasks, Notes, Bookmarks: folder grid, search, autosaving
+      forms, bins, global search, `@` references, share target
+- [ ] Phase 2 — Contacts, Passwords (vault), Calendar (strips, tasks, day
+      planner)
+- [ ] Phase 3 — Finances, Jarvis field + Chat on the device (streaming,
+      Undo), voice messages, read aloud
+- [ ] Phase 4 — local notification reminders + background refresh, deep
+      links, offline cache indicator, icon / splash
+- [ ] Docs: CLAUDE.md "Android app" section, README install steps,
+      DEVELOPMENT.md build / keystore / release
