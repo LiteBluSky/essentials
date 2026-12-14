@@ -39,6 +39,7 @@ import { StripsDialog } from '@/components/calendar/strips-dialog'
 import { CalendarTaskDialog } from '@/components/calendar/task-dialog'
 import type { EditorState as TaskEditorState } from '@/components/tasks/editor'
 import { GlobalSearch } from '@/components/global-search'
+import { useGlobalSearchRequest } from '@/hooks/use-global-search'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useStripEdit } from '@/hooks/calendar/use-strip-edit'
@@ -166,6 +167,7 @@ function CalendarPage() {
   const [editorOpen, setEditorOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  useGlobalSearchRequest(() => setSearchOpen(true))
   const [settingsOpen, setSettingsOpen] = useState(false)
   // `i`: every strip in a list. Editing / deleting from it comes back to it.
   const [listOpen, setListOpen] = useState(false)

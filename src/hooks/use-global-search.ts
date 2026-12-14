@@ -1,10 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { onTarget, takeTarget } from '@/lib/global-search'
+import {
+  onOpenGlobalSearch,
+  onTarget,
+  takeTarget,
+} from '@/lib/global-search'
 import type { SearchApp } from '@/lib/global-search'
 import { isShortcut } from '@/lib/shortcuts'
 
 type FolderRow = { id: number; parentId: number | null }
+
+/** Opens the page's global search when asked from outside it
+ * (`openGlobalSearch`: the phone's swipe up on the bottom bar). */
+export function useGlobalSearchRequest(open: () => void) {
+  const latest = useRef(open)
+  latest.current = open
+  useEffect(() => onOpenGlobalSearch(() => latest.current()), [])
+}
 
 // Focus a folder's row once it has rendered (its ancestors were just opened).
 function focusFolderRow(id: number, tries = 5) {
@@ -48,6 +60,7 @@ export function useGlobalSearch({
   enabled: boolean
 }) {
   const [open, setOpen] = useState(false)
+  useGlobalSearchRequest(() => setOpen(true))
 
   useEffect(() => {
     if (!enabled) return

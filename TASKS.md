@@ -957,3 +957,5 @@ Essentials server needed. Each phase ends with an installable APK.
       find in the grid, `lib/grid-find.ts`, is gone)
 - [ ] Verify on a phone: the search drawer with the keyboard up (Android
       Chrome, iOS Safari); "tsak" / "dentst" style typos in each app
+- [x] Phones: a swipe up on the bottom bar, either side of the mic (not
+      on it), opens the global search (`openGlobalSearch`)

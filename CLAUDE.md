@@ -1592,7 +1592,12 @@ through), 4 left and 4 right of a **mic in the middle**: bigger
 the Jarvis mic on screen (the field's, or Chat's box) like that mic: a tap
 opens the mic overlay, a hold records and sends on letting go, a hold
 slid up to the lock goes hands free (the overlay); only there when a mic
-is (`useMicAvailable`).
+is (`useMicAvailable`). A quick **swipe up** on the bar either
+side of the mic (`useSwipeUp` in `app-nav.tsx`; not on the mic, whose
+slide up locks it) opens the global search: `openGlobalSearch`
+(`lib/global-search.ts`), answered by the page on screen
+(`useGlobalSearchRequest`, in `useGlobalSearch` and Calendar / Chat /
+Finances); the bar's sides are `touch-none`.
 
 ### Settings (every app's ⋮ menu)
 

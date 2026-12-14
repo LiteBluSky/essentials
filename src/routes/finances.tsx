@@ -26,6 +26,7 @@ import { ShortcutsDialog } from '@/components/finances/shortcuts-dialog'
 import { RecurringPanel } from '@/components/finances/recurring-panel'
 import { SavingsPanel } from '@/components/finances/savings-panel'
 import { GlobalSearch } from '@/components/global-search'
+import { useGlobalSearchRequest } from '@/hooks/use-global-search'
 import {
   Empty,
   EmptyDescription,
@@ -85,6 +86,7 @@ function FinancesPage() {
   const [adviceOpen, setAdviceOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  useGlobalSearchRequest(() => setSearchOpen(true))
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [closing, setClosing] = useState(false)
   // The amount pop-up: null = closed.

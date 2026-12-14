@@ -130,6 +130,9 @@ export function GlobalSearch({
   const picked = useRef<Entry | null>(null)
   const mention = useRef<string | null>(null)
   const returnFocus = useRef(true)
+  // The field gets the focus on open, touch too (Base UI focuses the popup
+  // itself for a touch open, e.g. the phone's swipe up on the bottom bar).
+  const inputRef = useRef<HTMLInputElement>(null)
   const mentionEntry = (entry: Entry) => {
     const text = mentionOf(entry)
     if (!jarvis || !text) return
@@ -200,6 +203,7 @@ export function GlobalSearch({
         }
         phoneClassName="h-[75dvh]"
         showCloseButton={false}
+        initialFocus={inputRef}
         finalFocus={() => returnFocus.current}
       >
         {/* The server filters and ranks; cmdk only handles the keys. */}
@@ -221,6 +225,7 @@ export function GlobalSearch({
           }}
         >
           <CommandInput
+            ref={inputRef}
             placeholder="Search bookmarks, notes, tasks, contacts and passwords…"
             value={query}
             onValueChange={setQuery}

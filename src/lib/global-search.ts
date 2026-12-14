@@ -95,3 +95,20 @@ export function onTarget(listener: () => void) {
     listeners.delete(listener)
   }
 }
+
+// Opening the global search from outside a page (the phone's swipe up on
+// the bottom bar, `PhoneNav`): the page on screen owns the dialog and
+// answers with `useGlobalSearchRequest`.
+const openListeners = new Set<() => void>()
+
+/** Asks the page on screen to open its global search. */
+export function openGlobalSearch() {
+  for (const listener of openListeners) listener()
+}
+
+export function onOpenGlobalSearch(listener: () => void) {
+  openListeners.add(listener)
+  return () => {
+    openListeners.delete(listener)
+  }
+}

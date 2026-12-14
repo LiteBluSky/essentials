@@ -27,6 +27,7 @@ import { lastConversation, rememberConversation } from '@/lib/chat'
 import type { Attachment } from '@/lib/attachments'
 import { cancelChat, chatDraftKey, sendChat, useJarvis } from '@/stores/jarvis'
 import { GlobalSearch } from '@/components/global-search'
+import { useGlobalSearchRequest } from '@/hooks/use-global-search'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -134,6 +135,7 @@ function ChatPage() {
   const pending = run?.pending ?? null
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  useGlobalSearchRequest(() => setSearchOpen(true))
   const [toDelete, setToDelete] = useState<ChatConversation | null>(null)
   const [helpOpen, setHelpOpen] = useState(false)
   const dialogOpen = settingsOpen || searchOpen || helpOpen || toDelete !== null

@@ -1,4 +1,5 @@
 import { Link, useLocation } from '@tanstack/react-router'
+import { useRef } from 'react'
 import { MicIcon } from 'lucide-react'
 
 import { Hint } from '@/components/hint'
@@ -10,7 +11,9 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { toast } from '@/components/ui/toast'
+import { overlayOpen } from '@/components/app-switcher'
 import { APPS } from '@/lib/apps'
+import { openGlobalSearch } from '@/lib/global-search'
 import { useVisibleApps } from '@/hooks/use-visible-apps'
 import { MicLockHint } from '@/components/dictate-button'
 import { pressMic, tapMic, useMicAvailable, useMicPress } from '@/lib/mic'
@@ -66,7 +69,9 @@ export function AppNav() {
  * colour, so inverted) works the Jarvis mic on screen (the field's, or
  * Chat's box on Chat) like that mic itself: a tap opens its full-screen
  * overlay, a hold records until let go and then sends (`pressMic`); only
- * there when a mic is (Jarvis on and the browser can listen).
+ * there when a mic is (Jarvis on and the browser can listen). A swipe up
+ * on either side of the mic (not on it: a hold slid up locks it) opens the
+ * global search (`useSwipeUp`).
  */
 export function PhoneNav() {
   const current = useCurrentApp()?.path ?? null
@@ -122,6 +127,70 @@ export function PhoneNav() {
   )
 }
 
+/** How far up (px), how fast (ms) and how much more up than sideways a
+ * swipe on the bar must go to open the global search. */
+const SWIPE_UP = 40
+const SWIPE_MS = 700
+const UPWARDS = 1.5
+
+/**
+ * A quick swipe up from the bar opens the global search (the page on
+ * screen opens it: `openGlobalSearch`). Touch only; the bar doesn't scroll
+ * the page under it (`touch-none`), so the swipe isn't eaten by a scroll.
+ * Taps still go to the app buttons; a sideways swipe still switches app.
+ */
+/**
+ * iOS only raises the keyboard for a field focused during the touch
+ * itself, and the search's field isn't there yet: focus a stand-in field
+ * now, so the keyboard comes up and stays as the focus moves to the real
+ * one; then drop it.
+ */
+function holdKeyboard() {
+  const input = document.createElement('input')
+  input.setAttribute('aria-hidden', 'true')
+  input.tabIndex = -1
+  input.style.cssText =
+    'position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;pointer-events:none'
+  document.body.append(input)
+  input.focus({ preventScroll: true })
+  setTimeout(() => input.remove(), 1000)
+}
+
+function useSwipeUp() {
+  const start = useRef<{ x: number; y: number; at: number } | null>(null)
+  return {
+    onTouchStart: (e: React.TouchEvent) => {
+      const touch = e.touches[0]
+      start.current =
+        e.touches.length === 1
+          ? { x: touch.clientX, y: touch.clientY, at: e.timeStamp }
+          : null
+    },
+    onTouchEnd: (e: React.TouchEvent) => {
+      const from = start.current
+      start.current = null
+      if (!from || e.changedTouches.length !== 1) return
+      const touch = e.changedTouches[0]
+      const dx = touch.clientX - from.x
+      const dy = from.y - touch.clientY
+      if (
+        dy < SWIPE_UP ||
+        dy < UPWARDS * Math.abs(dx) ||
+        e.timeStamp - from.at > SWIPE_MS ||
+        overlayOpen()
+      ) {
+        return
+      }
+      e.preventDefault() // No click on the button the swipe started on.
+      holdKeyboard()
+      openGlobalSearch()
+    },
+    onTouchCancel: () => {
+      start.current = null
+    },
+  }
+}
+
 function PhoneNavSide({
   apps,
   current,
@@ -129,8 +198,9 @@ function PhoneNavSide({
   apps: ReadonlyArray<(typeof APPS)[number]>
   current: string | null
 }) {
+  const swipe = useSwipeUp()
   return (
-    <div className="flex min-w-0 justify-around">
+    <div className="flex min-w-0 touch-none justify-around" {...swipe}>
       {apps.map(({ path, name, icon: Icon }) => {
         const active = path === current
         return (
