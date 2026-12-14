@@ -11,6 +11,7 @@ import { AppSwitcher } from '@/components/app-switcher'
 import { AssistantSidebar } from '@/components/assistant-sidebar'
 import { PhoneAssistant } from '@/components/assistant-box'
 import { JarvisActivity } from '@/components/jarvis-activity'
+import { SpeakingIndicator } from '@/components/speaking-indicator'
 import { ProfileSwitcher } from '@/components/profile-switcher'
 import { SwipeApps } from '@/components/swipe-apps'
 import { ToastEscape, ToastUndo } from '@/components/toast-escape'
@@ -97,6 +98,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
             <VimKeys />
             <SwipeApps />
             <JarvisActivity />
+            <SpeakingIndicator />
             {/* One Jarvis panel for the whole app (desktop): it never
                 unmounts when switching apps. */}
             <AssistantSidebar />

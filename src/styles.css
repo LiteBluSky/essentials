@@ -39,6 +39,10 @@ body {
   [data-slot='toast-viewport'] {
     bottom: calc(var(--dock-height, 0px) + 1rem);
   }
+  /* Jarvis's speaking pill (SpeakingIndicator) sits just above the dock. */
+  [data-speaking-indicator] {
+    bottom: calc(var(--dock-height, 0px) + 1rem);
+  }
   /* The footer is shown under the Jarvis field in the dock instead. */
   body:has([data-mobile-dock]) main [data-app-footer]:not([data-in-dock]) {
     display: none;
@@ -456,5 +460,25 @@ html {
   }
   100% {
     scale: 1;
+  }
+}
+
+/* Jarvis reading aloud (SpeakingIndicator): EQ bars bouncing out of step. */
+@keyframes eq-bar {
+  0%,
+  100% {
+    scale: 1 0.3;
+  }
+  50% {
+    scale: 1 1;
+  }
+}
+.eq-bar {
+  animation: eq-bar 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .eq-bar {
+    animation: none;
+    scale: 1 0.6;
   }
 }

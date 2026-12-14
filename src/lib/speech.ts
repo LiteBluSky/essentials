@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react'
+
 import { plainReferences } from '@/lib/references'
 
 // Jarvis reads its answer aloud, with the browser's own voice
@@ -79,6 +81,47 @@ export function stopSpeaking() {
   if (!speechSupported()) return
   current?.stop()
   speechSynthesis.cancel()
+  setQueued(null)
+}
+
+// What's being read right now, for the EQ pill (`SpeakingIndicator`): the
+// utterances queued and not finished (kept here too, so Chrome doesn't
+// garbage-collect one and never fire its `end`). Browsers don't reliably
+// fire `end` / `error` on a cancel, so stopping clears it, and a poll
+// clears it if the engine went quiet without saying so.
+const queued = new Set<SpeechSynthesisUtterance>()
+const speakingListeners = new Set<() => void>()
+let poll: ReturnType<typeof setInterval> | undefined
+
+function setQueued(utterance: SpeechSynthesisUtterance | null, add = false) {
+  const before = queued.size > 0
+  if (!utterance) queued.clear()
+  else if (add) queued.add(utterance)
+  else queued.delete(utterance)
+  const now = queued.size > 0
+  if (now && !poll) {
+    poll = setInterval(() => {
+      if (!speechSynthesis.speaking && !speechSynthesis.pending) setQueued(null)
+    }, 1000)
+  } else if (!now && poll) {
+    clearInterval(poll)
+    poll = undefined
+  }
+  if (before !== now) for (const listener of speakingListeners) listener()
+}
+
+function subscribeSpeaking(listener: () => void) {
+  speakingListeners.add(listener)
+  return () => speakingListeners.delete(listener)
+}
+
+/** Whether Jarvis is reading something aloud right now. */
+export function useSpeaking() {
+  return useSyncExternalStore(
+    subscribeSpeaking,
+    () => queued.size > 0,
+    () => false,
+  )
 }
 
 /** The languages answers are read in. */
@@ -211,6 +254,8 @@ export function createSpeaker(hint = ''): Speaker {
     utterance.lang = voice?.lang ?? regionOf(lang)
     utterance.rate = speechRate()
     if (voice) utterance.voice = voice
+    utterance.onend = utterance.onerror = () => setQueued(utterance)
+    setQueued(utterance, true)
     speechSynthesis.speak(utterance)
     watchEscape()
   }
@@ -259,6 +304,7 @@ export function createSpeaker(hint = ''): Speaker {
       stopped = true
       buffer = ''
       speechSynthesis.cancel()
+      setQueued(null)
       if (current === speaker) current = null
     },
   }

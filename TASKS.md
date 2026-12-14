@@ -959,3 +959,5 @@ Essentials server needed. Each phase ends with an installable APK.
       Chrome, iOS Safari); "tsak" / "dentst" style typos in each app
 - [x] Phones: a swipe up on the bottom bar, either side of the mic (not
       on it), opens the global search (`openGlobalSearch`)
+- [x] While Jarvis reads an answer aloud, an EQ pill at the bottom centre
+      (above the phones' dock) with Stop (`SpeakingIndicator`, `useSpeaking`)

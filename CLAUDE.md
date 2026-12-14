@@ -991,7 +991,10 @@ references as their name, at most `MAX_SPOKEN_CHARS`); the field reads
 its answer (or what was done, `spokenResult`) once it's in. The tap
 that sends a voice message calls `unlockSpeech` (iOS only lets speech
 start from a gesture). Esc (while it talks), Stop, a new recording,
-dictation or message stops it (`stopSpeaking`). On by default, **per
+dictation or message stops it (`stopSpeaking`). While it
+talks, a pill at the bottom centre (above the phones' dock) shows a
+bouncing EQ and **Stop** (`SpeakingIndicator`, mounted once in
+`__root.tsx`; `useSpeaking` tracks the queued utterances). On by default, **per
 browser** (localStorage `jarvis:speak`): Settings → Voice messages →
 "Read answers aloud" (`SpeakAnswersField`, outside the saved settings,
 applies at once), with a **Reading speed** `Slider` under it
