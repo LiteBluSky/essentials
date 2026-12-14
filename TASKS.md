@@ -948,11 +948,12 @@ Essentials server needed. Each phase ends with an installable APK.
 ## 42. Fuzzy search, global search drawer (Dec 2026)
 
 - [x] Every search box forgives typos (`searchWords` / `matchesAll` /
-      `matchWords` in `lib/fold.ts`): the trees, the grid's find, the
-      folder pickers, the strip list, the cmdk palettes (`foldFilter`) and
+      `matchWords` in `lib/fold.ts`): the trees, the folder pickers, the strip list, the cmdk palettes (`foldFilter`) and
       the global search (ranked in JS, fewest typos first); Jarvis's
       `open_item` ranks the same way
 - [x] Global search on phones: a drawer (75% high, bigger rows); drawers
       rise above the on-screen keyboard (`useKeyboardInset`)
+- [x] Desktop grid: searching shows the filtered tree, as on phones (the
+      find in the grid, `lib/grid-find.ts`, is gone)
 - [ ] Verify on a phone: the search drawer with the keyboard up (Android
       Chrome, iOS Safari); "tsak" / "dentst" style typos in each app

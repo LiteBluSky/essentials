@@ -471,13 +471,11 @@ Going into a folder focuses its first tile, going back up the folder just left (
 the app is entered again on a phone (`restoreFolder` in `beforeLoad`, only
 for `cause: 'enter'`). The header's New folder / New <item> create in the
 folder shown (`newIn()`, phones only); the quick lists (Favourites,
-Recent, Up next) hide inside a folder. On desktop the search is a **find in the grid**, like yazi's
-(`lib/grid-find.ts`): it doesn't filter, it rings the tiles of the folder
-shown whose name (`data-find`) has every word, the first as the current;
-Enter / ↓ / Esc leave the box onto it, `n` / `N` step through the matches
-(wrapping), and the search stays (entering a subfolder lands on its first
-match) until `q` clears it. On phones searching (and Tasks' day filter)
-shows the tree as before; the global search's folder pick opens it in the
+Recent, Up next) hide inside a folder. Searching (and Tasks' day filter) shows the **tree**
+instead, filtered, at every width (`treeClass` / `showGrid` in
+`useFolderGrid`): the matching folders and everything inside them, from
+the top level, whatever folder the grid was in; clearing it (`q`, Esc)
+brings the grid back; the global search's folder pick opens it in the
 grid (`revealFolder`). Both the tree and the grid are rendered and CSS
 picks one (`max-lg:hidden` / `lg:hidden`), so the server render is right
 at every width. No drag and drop or cut / paste in the grid: Edit or move.

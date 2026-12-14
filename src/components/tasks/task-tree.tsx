@@ -234,7 +234,7 @@ function TaskCard({
       <Card
         size="sm"
         data-undated={undated || undefined}
-        className="relative h-44 gap-2 transition-colors hover:bg-accent/50 active:bg-accent/50 max-sm:h-auto max-sm:min-h-24 has-[[data-tree-item]:focus-visible]:ring-2 has-[[data-tree-item]:focus-visible]:ring-ring has-[[data-find-match]]:ring-2 has-[[data-find-match]]:ring-primary/30 has-[[data-find-current]]:ring-primary data-undated:border data-undated:border-dashed data-undated:border-foreground/30 data-undated:ring-0"
+        className="relative h-44 gap-2 transition-colors hover:bg-accent/50 active:bg-accent/50 max-sm:h-auto max-sm:min-h-24 has-[[data-tree-item]:focus-visible]:ring-2 has-[[data-tree-item]:focus-visible]:ring-ring data-undated:border data-undated:border-dashed data-undated:border-foreground/30 data-undated:ring-0"
       >
         <CardHeader className="flex items-center gap-1">
           <span className="relative z-10 -ml-2 flex">
@@ -263,7 +263,6 @@ function TaskCard({
             data-kind="task"
             data-id={task.id}
             data-parent-id={task.folderId ?? ''}
-            data-find={task.title}
             variant="ghost"
             className="h-auto shrink-0 justify-start p-0 text-left whitespace-normal after:absolute after:inset-0 hover:bg-transparent focus-visible:border-transparent focus-visible:ring-0 dark:hover:bg-transparent"
             onClick={() =>

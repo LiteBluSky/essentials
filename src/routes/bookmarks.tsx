@@ -272,21 +272,13 @@ function Home() {
           onNew={() => openEditor({ kind: 'link', folderId: null })}
           onNewFolder={() => openEditor({ kind: 'folder', parentId: null })}
         />
-      ) : noMatches && !folderGrid.grid ? (
+      ) : noMatches ? (
         <NoMatches onClear={() => setQuery('')}>
           Nothing matches “{query.trim()}”.
         </NoMatches>
       ) : (
         <>
-          {/* Desktop grid: the search finds in the grid; phones filter. */}
-          {noMatches && (
-            <div className="lg:hidden">
-              <NoMatches onClear={() => setQuery('')}>
-                Nothing matches “{query.trim()}”.
-              </NoMatches>
-            </div>
-          )}
-          {/* Phones show the grid instead, but search results as a tree. */}
+          {/* The grid (phones, or picked), but search results as a tree. */}
           <div ref={treeRef} className={folderGrid.treeClass(searching)}>
             <TreeDndProvider
               tree={tree}
