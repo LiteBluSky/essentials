@@ -89,8 +89,10 @@ it. Add new tasks there rather than doing unplanned work.
   above one closes it (import `Dialog` / `DialogContent` & co. from
   `components/responsive-dialog.tsx`, never `ui/dialog`: a `Drawer`
   below `lg`, the usual dialog above), confirmations as bottom sheets
-  capped the same (`styles.css`, every `AlertDialogContent`); command
-  palettes keep `ui/dialog`, at the top), pressed states (`active:`) since there's no hover, and
+  capped the same (`styles.css`, every `AlertDialogContent`); the app /
+  profile switchers keep `ui/dialog`, at the top; the global search is a
+  drawer too, a fixed 75% high; a drawer rises above the phone's keyboard
+  while it's up, `useKeyboardInset`), pressed states (`active:`) since there's no hover, and
   hover-only controls shown on touch (`pointer-coarse:opacity-100`). Controls a
   thumb must reach go to the bottom: `DockActions` (`mobile-dock.tsx`)
   portals them into the dock's first row (above the Jarvis field), e.g.
@@ -128,7 +130,7 @@ Each app is self-contained and namespaced; only the shell is shared.
   (every changeable shortcut: see Keyboard), `components/shortcuts-dialog.tsx`,
   `components/shortcut-key.tsx`, `hooks/use-expanded-folders.ts`,
   `hooks/use-install-app.ts`, `hooks/use-hydrated.ts`,
-  `components/swipe-apps.tsx`,
+  `components/swipe-apps.tsx`, `hooks/use-keyboard-inset.ts`,
   `components/theme-toggle.tsx`, the global
   search (`components/global-search.tsx`, `hooks/use-global-search.ts`,
   `lib/global-search.ts`, `server/search.*.ts`), the assistant
@@ -563,12 +565,17 @@ the trees: each (debounced) search calls `globalSearch`
 which returns at most `SEARCH_LIMIT` (20) folders and 20 items per app, with
 their folder paths (no note bodies). Every search word must appear in the
 name or the item's other text (URL + description, note body, task
-description); name matches rank first, then the latest edited — which is
-also what an empty search lists. **Every search box ignores case and
-accents** ("cancion" finds "Canción"): compare with `fold` /
-`foldIncludes` (`src/lib/fold.ts`), in SQL with `foldGlob` (a `glob`
-class per letter; nested `replace()`s overflow SQLite's parser), and give
-a self-filtering `Command` `filter={foldFilter}`. **Ctrl+Enter** on an item (or its
+description), typos forgiven; fewest typos rank first, then name
+matches, then the latest edited — which is also what an empty search
+lists. It loads each app's rows and ranks them in JS (`best` in
+`search.server.ts`; SQL can't forgive a typo, and the data is small).
+**Every search box is fuzzy and ignores case and accents** ("cancion"
+finds "Canción", "dentst" "Dentist", "bokmarks" "Bookmarks"): split the
+query with `searchWords` and match with `matchesAll` / `matchWords`
+(`src/lib/fold.ts`: a word matches text containing it, or a word in it
+starting a typo or two away — swapped letters count as one; none under 4
+letters, one up to 6, two from 7), and give a self-filtering `Command`
+`filter={foldFilter}` (cmdk's own fuzzy score, then typo matches below). **Ctrl+Enter** on an item (or its
 row's @ button; with Jarvis on, not folders / passwords) mentions it in
 Jarvis instead: its `@reference` goes into the prompt on screen
 (`mentionInJarvis` in `lib/jarvis-mention.ts`: the field / Chat's box via

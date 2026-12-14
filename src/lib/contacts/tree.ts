@@ -5,7 +5,7 @@ import type {
   ExportFolder,
   ExportContact,
 } from '@/lib/contacts/schemas'
-import { fold, foldIncludes } from '@/lib/fold'
+import { matchesAll, searchWords } from '@/lib/fold'
 
 export type FolderNode = {
   folder: Folder
@@ -52,25 +52,28 @@ export function buildTree(
   return root
 }
 
-function contactMatches(contact: Contact, query: string) {
-  return [
-    contact.name,
-    contact.phone,
-    contact.email,
-    contact.address,
-    contact.knownFrom,
-    contact.description,
-  ].some((value) => foldIncludes(value, query))
+function contactMatches(contact: Contact, query: Array<string>) {
+  return matchesAll(
+    [
+      contact.name,
+      contact.phone,
+      contact.email,
+      contact.address,
+      contact.knownFrom,
+      contact.description,
+    ],
+    query,
+  )
 }
 
 // Keeps contacts that match, plus the folders leading to them. A folder whose own
 // name matches keeps all of its contents.
 export function filterTree(tree: Tree, rawQuery: string): Tree {
-  const query = fold(rawQuery.trim())
-  if (!query) return tree
+  const query = searchWords(rawQuery)
+  if (!query.length) return tree
 
   const filterNode = (node: FolderNode): FolderNode | null => {
-    if (foldIncludes(node.folder.name, query)) return node
+    if (matchesAll([node.folder.name], query)) return node
     const folders = node.folders
       .map(filterNode)
       .filter((n): n is FolderNode => n !== null)

@@ -18,7 +18,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@/components/ui/dialog'
+  usePhone,
+} from '@/components/responsive-dialog'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Spinner } from '@/components/ui/spinner'
@@ -77,6 +78,7 @@ export function GlobalSearch({
   onOpenChange: (open: boolean) => void
 }) {
   const navigate = useNavigate()
+  const phone = usePhone()
   // A hidden app's results aren't listed (Settings → Apps).
   const apps = useVisibleApps()
   const { data: jarvis = false } = useQuery(assistantEnabledQueryOptions)
@@ -189,13 +191,20 @@ export function GlobalSearch({
           Find any folder, bookmark, note, task, contact or password.
         </DialogDescription>
       </DialogHeader>
+      {/* On phones a drawer (easy to reach), its list filling it. */}
       <DialogContent
-        className="top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0 sm:max-w-lg"
+        className={
+          phone
+            ? 'flex flex-col gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)]'
+            : 'top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0 sm:max-w-lg'
+        }
+        phoneClassName="h-[75dvh]"
         showCloseButton={false}
         finalFocus={() => returnFocus.current}
       >
         {/* The server filters and ranks; cmdk only handles the keys. */}
         <Command
+          className="max-lg:min-h-0 max-lg:flex-1"
           shouldFilter={false}
           value={active}
           onValueChange={setActive}
@@ -216,7 +225,7 @@ export function GlobalSearch({
             value={query}
             onValueChange={setQuery}
           />
-          <CommandList className="max-h-96">
+          <CommandList className="max-h-96 max-lg:max-h-none max-lg:flex-1">
             <CommandEmpty>
               {results.isPending || query.trim() !== search ? (
                 <span className="flex items-center justify-center gap-2">
@@ -305,7 +314,11 @@ function SearchItem({
   onMention?: () => void
 }) {
   return (
-    <CommandItem value={value ?? entryValue(entry)} onSelect={onSelect}>
+    <CommandItem
+      value={value ?? entryValue(entry)}
+      onSelect={onSelect}
+      className="max-lg:min-h-11"
+    >
       <Icon />
       {/* One full-width row, so the path sits at the right edge (the item's
           hidden check icon would otherwise split the space with it). */}

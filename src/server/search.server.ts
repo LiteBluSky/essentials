@@ -1,6 +1,4 @@
-import { and, desc, eq, or, sql } from 'drizzle-orm'
-import type { SQL } from 'drizzle-orm'
-import type { AnySQLiteColumn } from 'drizzle-orm/sqlite-core'
+import { eq } from 'drizzle-orm'
 
 import { db, listProfiles, profileHandle, withDatabase } from '@/db'
 import {
@@ -15,7 +13,7 @@ import {
   taskFolders,
   tasks,
 } from '@/db/schema'
-import { fold, foldGlob } from '@/lib/fold'
+import { matchWords, searchWords } from '@/lib/fold'
 import { SEARCH_LIMIT } from '@/lib/global-search'
 import type {
   ReferenceInput,
@@ -27,26 +25,35 @@ import { noteLabel } from '@/lib/notes/tree'
 // Server-only DB helpers for the global search (shared by every app). Only
 // import from search.functions.ts.
 
-type Column = AnySQLiteColumn
-
-// Ignores case and accents (`foldGlob`; `word` is already folded).
-function contains(column: Column, word: string) {
-  return sql`${column} glob ${foldGlob(word)}`
-}
-
-/** Every word appears in at least one of `columns`. */
-function matchesAll(columns: Array<Column>, words: Array<string>) {
-  return and(...words.map((w) => or(...columns.map((c) => contains(c, w)))))
-}
-
-/** Rows whose name matches every word come first, then the rest; most
- * recently edited first within each. No words: the latest edited. */
-function ranking(name: Column, updatedAt: Column, words: Array<string>) {
-  const order: Array<SQL> = [desc(updatedAt)]
-  if (words.length) {
-    order.unshift(sql`case when ${matchesAll([name], words)} then 0 else 1 end`)
-  }
-  return order
+/** The rows having every word (or nearly: typos are forgiven, see
+ * `matchWords`) in their name or `other` text, best first: fewest typos,
+ * then those whose name has every word, then the latest edited; at most
+ * SEARCH_LIMIT. No words: the latest edited. Done here rather than in SQL
+ * (which can't forgive a typo): one person's data is small. */
+function best<T extends { updatedAt: Date }>(
+  rows: Array<T>,
+  words: Array<string>,
+  name: (row: T) => string,
+  other: (row: T) => Array<string | null> = () => [],
+) {
+  const latest = (a: T, b: T) => b.updatedAt.getTime() - a.updatedAt.getTime()
+  if (!words.length) return [...rows].sort(latest).slice(0, SEARCH_LIMIT)
+  return rows
+    .flatMap((row) => {
+      const typos = matchWords(
+        [name(row), ...other(row).map((t) => t ?? '')],
+        words,
+      )
+      if (typos === null) return []
+      const inName = matchWords([name(row)], words) !== null ? 0 : 1
+      return [{ row, typos, inName }]
+    })
+    .sort(
+      (a, b) =>
+        a.typos - b.typos || a.inName - b.inName || latest(a.row, b.row),
+    )
+    .slice(0, SEARCH_LIMIT)
+    .map((r) => r.row)
 }
 
 type FolderTable =
@@ -83,12 +90,14 @@ async function searchFolders(
   path: (id: number | null) => string,
 ): Promise<Array<SearchResult>> {
   const rows = await db
-    .select({ id: table.id, name: table.name, parentId: table.parentId })
+    .select({
+      id: table.id,
+      name: table.name,
+      parentId: table.parentId,
+      updatedAt: table.updatedAt,
+    })
     .from(table)
-    .where(words.length ? matchesAll([table.name], words) : undefined)
-    .orderBy(...ranking(table.name, table.updatedAt, words))
-    .limit(SEARCH_LIMIT)
-  return rows.map((f) => ({
+  return best(rows, words, (f) => f.name).map((f) => ({
     kind: 'folder',
     id: f.id,
     label: f.name,
@@ -106,15 +115,18 @@ async function searchBookmarks(words: Array<string>) {
         title: links.title,
         url: links.url,
         folderId: links.folderId,
+        description: links.description,
+        updatedAt: links.updatedAt,
       })
       .from(links)
-      .where(
-        words.length
-          ? matchesAll([links.title, links.url, links.description], words)
-          : undefined,
-      )
-      .orderBy(...ranking(links.title, links.updatedAt, words))
-      .limit(SEARCH_LIMIT),
+      .then((rows) =>
+        best(
+          rows,
+          words,
+          (r) => r.title,
+          (r) => [r.url, r.description],
+        ),
+      ),
   ])
   return [
     ...folders,
@@ -138,13 +150,17 @@ async function searchNotes(words: Array<string>) {
         title: notes.title,
         body: notes.body,
         folderId: notes.folderId,
+        updatedAt: notes.updatedAt,
       })
       .from(notes)
-      .where(
-        words.length ? matchesAll([notes.title, notes.body], words) : undefined,
-      )
-      .orderBy(...ranking(notes.title, notes.updatedAt, words))
-      .limit(SEARCH_LIMIT),
+      .then((rows) =>
+        best(
+          rows,
+          words,
+          (r) => r.title,
+          (r) => [r.body],
+        ),
+      ),
   ])
   return [
     ...folders,
@@ -168,15 +184,18 @@ async function searchTasks(words: Array<string>) {
         title: tasks.title,
         folderId: tasks.folderId,
         completedAt: tasks.completedAt,
+        description: tasks.description,
+        updatedAt: tasks.updatedAt,
       })
       .from(tasks)
-      .where(
-        words.length
-          ? matchesAll([tasks.title, tasks.description], words)
-          : undefined,
-      )
-      .orderBy(...ranking(tasks.title, tasks.updatedAt, words))
-      .limit(SEARCH_LIMIT),
+      .then((rows) =>
+        best(
+          rows,
+          words,
+          (r) => r.title,
+          (r) => [r.description],
+        ),
+      ),
   ])
   return [
     ...folders,
@@ -199,25 +218,22 @@ async function searchContacts(words: Array<string>) {
         id: contacts.id,
         name: contacts.name,
         folderId: contacts.folderId,
+        phone: contacts.phone,
+        email: contacts.email,
+        address: contacts.address,
+        knownFrom: contacts.knownFrom,
+        description: contacts.description,
+        updatedAt: contacts.updatedAt,
       })
       .from(contacts)
-      .where(
-        words.length
-          ? matchesAll(
-              [
-                contacts.name,
-                contacts.phone,
-                contacts.email,
-                contacts.address,
-                contacts.knownFrom,
-                contacts.description,
-              ],
-              words,
-            )
-          : undefined,
-      )
-      .orderBy(...ranking(contacts.name, contacts.updatedAt, words))
-      .limit(SEARCH_LIMIT),
+      .then((rows) =>
+        best(
+          rows,
+          words,
+          (r) => r.name,
+          (r) => [r.phone, r.email, r.address, r.knownFrom, r.description],
+        ),
+      ),
   ])
   return [
     ...folders,
@@ -240,18 +256,19 @@ async function searchPasswords(words: Array<string>) {
         id: passwords.id,
         name: passwords.name,
         folderId: passwords.folderId,
+        username: passwords.username,
+        url: passwords.url,
+        updatedAt: passwords.updatedAt,
       })
       .from(passwords)
-      .where(
-        words.length
-          ? matchesAll(
-              [passwords.name, passwords.username, passwords.url],
-              words,
-            )
-          : undefined,
-      )
-      .orderBy(...ranking(passwords.name, passwords.updatedAt, words))
-      .limit(SEARCH_LIMIT),
+      .then((rows) =>
+        best(
+          rows,
+          words,
+          (r) => r.name,
+          (r) => [r.username, r.url],
+        ),
+      ),
   ])
   return [
     ...folders,
@@ -265,13 +282,13 @@ async function searchPasswords(words: Array<string>) {
 }
 
 /** Up to SEARCH_LIMIT folders and items per app matching every word of
- * `query` (in a name, URL, description, note body or contact detail).
+ * `query`, typos forgiven (in a name, URL, description, note body or contact detail).
  * Passwords only for the person's own search (`z`), never for Jarvis. */
 export async function search(
   query: string,
   { withPasswords = false }: { withPasswords?: boolean } = {},
 ): Promise<SearchResults> {
-  const words = fold(query).split(/\s+/).filter(Boolean)
+  const words = searchWords(query)
   const [bookmarks, notesFound, tasksFound, contactsFound, passwordsFound] =
     await Promise.all([
       searchBookmarks(words),

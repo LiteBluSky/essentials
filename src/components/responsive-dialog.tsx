@@ -12,6 +12,7 @@ import {
   DrawerContent,
   DrawerSwipeHandle,
 } from '@/components/ui/drawer'
+import { useKeyboardInset } from '@/hooks/use-keyboard-inset'
 import { cn } from '@/lib/utils'
 
 export {
@@ -31,7 +32,8 @@ function subscribe(onChange: () => void) {
   return () => query.removeEventListener('change', onChange)
 }
 
-function usePhone() {
+/** Below `lg`, where dialogs are drawers. False on the server. */
+export function usePhone() {
   return React.useSyncExternalStore(
     subscribe,
     () => window.matchMedia(PHONE_QUERY).matches,
@@ -54,7 +56,9 @@ type DialogProps = Pick<
  * tapped to close it (or swipe it down). Title, Description and Close are
  * Base UI's dialog parts in both, so the usual `DialogHeader` /
  * `DialogTitle` / `DialogFooter` / `DialogClose` go inside either.
- * Command palettes keep `ui/dialog` (at the top, over the keyboard).
+ * The drawer rises above the phone's keyboard while one is up
+ * (`useKeyboardInset`), so a field in it and what's under it stay in view.
+ * The global search is one; the app / profile switchers keep `ui/dialog`.
  */
 export function Dialog(props: DialogProps) {
   const phone = usePhone()
@@ -68,13 +72,17 @@ export function Dialog(props: DialogProps) {
 export function DialogContent({
   className,
   children,
+  phoneClassName,
   showCloseButton = true,
   ...props
 }: Omit<DialogPrimitive.Popup.Props, 'render' | 'className' | 'style'> & {
   className?: string
+  /** The drawer's own classes on phones (e.g. a fixed height). */
+  phoneClassName?: string
   showCloseButton?: boolean
 }) {
   const phone = React.useContext(PhoneContext)
+  const keyboard = useKeyboardInset()
   if (!phone) {
     return (
       <DesktopDialogContent
@@ -87,7 +95,19 @@ export function DialogContent({
     )
   }
   return (
-    <DrawerContent className="max-h-[75dvh]" {...props}>
+    <DrawerContent
+      className={cn('max-h-[75dvh]', phoneClassName)}
+      style={
+        keyboard
+          ? {
+              bottom: keyboard,
+              // What's left above the keyboard, less a strip to tap out.
+              maxHeight: `calc(100dvh - ${keyboard}px - 3rem)`,
+            }
+          : undefined
+      }
+      {...props}
+    >
       <DrawerSwipeHandle className="pt-2" />
       <div
         data-slot="drawer-body"

@@ -2,7 +2,7 @@ import type { Folder, Note } from '@/db/schema'
 import { EXPORT_FORMAT } from '@/lib/notes/schemas'
 import { plainReferences } from '@/lib/references'
 import type { ExportFolder, ExportNote, NotesFile } from '@/lib/notes/schemas'
-import { fold, foldIncludes } from '@/lib/fold'
+import { matchesAll, searchWords } from '@/lib/fold'
 
 export type FolderNode = {
   folder: Folder
@@ -45,18 +45,18 @@ export function buildTree(folders: Array<Folder>, notes: Array<Note>): Tree {
   return root
 }
 
-function noteMatches(note: Note, query: string) {
-  return [note.title, note.body].some((value) => foldIncludes(value, query))
+function noteMatches(note: Note, query: Array<string>) {
+  return matchesAll([note.title, note.body], query)
 }
 
 // Keeps notes that match, plus the folders leading to them. A folder whose own
 // name matches keeps all of its contents.
 export function filterTree(tree: Tree, rawQuery: string): Tree {
-  const query = fold(rawQuery.trim())
-  if (!query) return tree
+  const query = searchWords(rawQuery)
+  if (!query.length) return tree
 
   const filterNode = (node: FolderNode): FolderNode | null => {
-    if (foldIncludes(node.folder.name, query)) return node
+    if (matchesAll([node.folder.name], query)) return node
     const folders = node.folders
       .map(filterNode)
       .filter((n): n is FolderNode => n !== null)

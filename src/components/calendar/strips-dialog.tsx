@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
 import { rangeLabel } from './event-dialog'
 import { shortcutKey } from '@/lib/shortcuts'
 import { ShortcutKey } from '@/components/shortcut-key'
-import { fold } from '@/lib/fold'
+import { matchesAll, searchWords } from '@/lib/fold'
 
 /**
  * `i` in the Calendar: every strip in one list, earliest first (those
@@ -70,12 +70,11 @@ export function StripsDialog({
     [events],
   )
   const shown = useMemo(() => {
-    const words = fold(query.trim()).split(/\s+/).filter(Boolean)
+    const words = searchWords(query)
     if (!words.length) return sorted
-    return sorted.filter((e) => {
-      const text = fold(`${e.title} ${rangeLabel(e.startDay, e.endDay)}`)
-      return words.every((w) => text.includes(w))
-    })
+    return sorted.filter((e) =>
+      matchesAll([e.title, rangeLabel(e.startDay, e.endDay)], words),
+    )
   }, [sorted, query])
 
   // Opening: keep the highlighted strip if it's still there (e.g. back from

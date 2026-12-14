@@ -3,7 +3,7 @@ import { addDays, differenceInCalendarDays, format } from 'date-fns'
 import type { Folder, Task } from '@/db/schema'
 import { EXPORT_FORMAT } from '@/lib/tasks/schemas'
 import type { ExportFolder, ExportTask, TasksFile } from '@/lib/tasks/schemas'
-import { fold, foldIncludes } from '@/lib/fold'
+import { matchesAll, searchWords } from '@/lib/fold'
 
 export type FolderNode = {
   folder: Folder
@@ -80,10 +80,8 @@ export function filterStatus(
   }
 }
 
-function taskMatches(task: Task, query: string) {
-  return [task.title, task.description].some((value) =>
-    foldIncludes(value, query),
-  )
+function taskMatches(task: Task, query: Array<string>) {
+  return matchesAll([task.title, task.description], query)
 }
 
 /** The day a task belongs to in the calendar: its due date, else the day it
@@ -117,11 +115,11 @@ export function filterDay(tree: Tree, day: string): Tree {
 // Keeps tasks that match, plus the folders leading to them. A folder whose own
 // name matches keeps all of its contents.
 export function filterTree(tree: Tree, rawQuery: string): Tree {
-  const query = fold(rawQuery.trim())
-  if (!query) return tree
+  const query = searchWords(rawQuery)
+  if (!query.length) return tree
 
   const filterNode = (node: FolderNode): FolderNode | null => {
-    if (foldIncludes(node.folder.name, query)) return node
+    if (matchesAll([node.folder.name], query)) return node
     const folders = node.folders
       .map(filterNode)
       .filter((n): n is FolderNode => n !== null)

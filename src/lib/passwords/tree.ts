@@ -11,7 +11,7 @@ import type {
 import type { Secret } from '@/lib/passwords/vault'
 import { splitReferences } from '@/lib/references'
 import type { Reference } from '@/lib/references'
-import { fold, foldIncludes } from '@/lib/fold'
+import { matchesAll, searchWords } from '@/lib/fold'
 
 export type FolderNode = {
   folder: Folder
@@ -63,20 +63,18 @@ export function buildTree(
   return root
 }
 
-function passwordMatches(password: Password, query: string) {
-  return [password.name, password.username, password.url].some((value) =>
-    foldIncludes(value, query),
-  )
+function passwordMatches(password: Password, query: Array<string>) {
+  return matchesAll([password.name, password.username, password.url], query)
 }
 
 // Keeps passwords that match, plus the folders leading to them. A folder whose own
 // name matches keeps all of its contents.
 export function filterTree(tree: Tree, rawQuery: string): Tree {
-  const query = fold(rawQuery.trim())
-  if (!query) return tree
+  const query = searchWords(rawQuery)
+  if (!query.length) return tree
 
   const filterNode = (node: FolderNode): FolderNode | null => {
-    if (foldIncludes(node.folder.name, query)) return node
+    if (matchesAll([node.folder.name], query)) return node
     const folders = node.folders
       .map(filterNode)
       .filter((n): n is FolderNode => n !== null)

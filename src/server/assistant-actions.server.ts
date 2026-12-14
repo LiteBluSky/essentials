@@ -11,7 +11,7 @@ import { zonedTime } from './llm.server'
 import { ensureTopFolder as ensureNoteFolder, insertNote } from './notes.server'
 import { search } from './search.server'
 import { ensureTopFolder as ensureTaskFolder, insertTask } from './tasks.server'
-import { fold, foldIncludes } from '@/lib/fold'
+import { matchesAll, searchWords } from '@/lib/fold'
 
 // Server-only: carrying out what the LLM asked for (Tell me and Chat alike).
 // New tasks / notes go to the folder the model picked (checked by the
@@ -32,11 +32,10 @@ export async function findOne(
   const results = await search(query, {
     withPasswords: app === 'passwords',
   })
-  const words = fold(query).split(/\s+/).filter(Boolean)
+  const words = searchWords(query)
   const wanted = folder ? 'folder' : 'item'
   const score = (r: { kind: string; label: string }) =>
-    (words.every((w) => foldIncludes(r.label, w)) ? 0 : 2) +
-    (r.kind === wanted ? 0 : 1)
+    (matchesAll([r.label], words) ? 0 : 2) + (r.kind === wanted ? 0 : 1)
   const pool = (app ? [app] : ALL_APPS)
     .flatMap((a) => results[a].map((r) => ({ ...r, app: a })))
     .sort((a, b) => score(a) - score(b))
@@ -62,7 +61,7 @@ async function partialMatch(
     }
   }
   const hits = (label: string) =>
-    words.filter((w) => foldIncludes(label, w)).length
+    words.filter((w) => matchesAll([label], [w])).length
   const best = [...seen.values()]
     .filter((r) => hits(r.label) > 0)
     .sort(

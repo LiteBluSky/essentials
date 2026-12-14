@@ -1,10 +1,10 @@
 import { isPhone } from '@/lib/explorer'
-import { fold } from '@/lib/fold'
+import { matchesAll, searchWords } from '@/lib/fold'
 import { useUi } from '@/stores/ui'
 
 // Find in the folder grid, like yazi's find: on desktop with the grid
 // picked, typing in an app's search box doesn't filter into a tree, it
-// marks the tiles of the folder shown whose name has every word
+// marks the tiles of the folder shown whose name has every word (or nearly: `matchesAll`)
 // (`data-find` on each tile: its name) and the first one is the current.
 // Enter / ↓ (or Esc) leaves the box onto it; `n` / `N` go to the next /
 // previous match (wrapping). The search stays — into subfolders too, whose
@@ -26,13 +26,12 @@ function shown(el: HTMLElement) {
 
 /** The tiles on screen whose name has every word of `query`, in order. */
 export function findMatches(query: string) {
-  const words = fold(query).split(/\s+/).filter(Boolean)
+  const words = searchWords(query)
   if (!words.length) return []
   return [...document.querySelectorAll<HTMLElement>('[data-find]')].filter(
     (el) => {
       if (!shown(el)) return false
-      const name = fold(el.dataset.find ?? '')
-      return words.every((w) => name.includes(w))
+      return matchesAll([el.dataset.find ?? ''], words)
     },
   )
 }

@@ -59,8 +59,9 @@ body {
   /* Dialogs are shadcn drawers on phones (components/responsive-dialog.tsx,
      at most 75% of the screen high); confirmations are sheets rising from
      the bottom like them, full width — not a box floating mid-screen.
-     Command palettes (search, app / profile switchers) stay at the top,
-     where the keyboard doesn't cover their results. Unlayered, so it wins
+     The app / profile switchers stay at the top, where the keyboard
+     doesn't cover their results (the global search is a drawer, lifted
+     above the keyboard). Unlayered, so it wins
      over each dialog's own width / position utilities. */
   [data-slot='alert-dialog-content'] {
     top: auto;

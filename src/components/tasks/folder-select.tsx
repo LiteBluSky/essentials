@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/popover'
 import type { TaskInput } from '@/lib/tasks/schemas'
 import type { FolderOption } from '@/lib/tasks/tree'
-import { fold, foldIncludes } from '@/lib/fold'
+import { matchWords, searchWords } from '@/lib/fold'
 
 const INDENT_PX = 12
 
@@ -55,7 +55,8 @@ function filterByName(
   search: string,
   keywords?: Array<string>,
 ) {
-  return foldIncludes(keywords?.[0] ?? '', fold(search.trim())) ? 1 : 0
+  const typos = matchWords([keywords?.[0] ?? ''], searchWords(search))
+  return typos === null ? 0 : 1 / (1 + typos)
 }
 
 /** Folder picker with type-to-filter (shadcn Command in a Popover). */
