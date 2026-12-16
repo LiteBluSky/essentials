@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import type { Folder } from '@/db/schema'
 import { findFolder, hostname } from '@/lib/bookmarks/tree'
 import type { Tree } from '@/lib/bookmarks/tree'
+import { imageUrl } from '@/lib/images'
 import type { OpenEditor } from './editor'
 import { FolderMenuItems, LinkMenuItems } from './bookmark-tree'
 
@@ -74,6 +75,8 @@ export function BookmarkExplorer({
             <ItemTile
               key={link.id}
               icon={GlobeIcon}
+              image={link.image ? imageUrl(link.image) : undefined}
+              linkId={link.id}
               label={link.title}
               detail={hostname(link.url)}
               href={link.url}

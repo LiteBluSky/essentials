@@ -14,11 +14,13 @@ project (`../notes`, port 8009); it was merged in here.
 
 Keep it **clean, minimal and to the point**. Each app does one thing with as
 little friction as possible. No accounts, no sync, no tags, no
-previews/favicon scraping, no analytics, no rich-text editor. The only
+automatic previews / favicon scraping (a link's picture is the user's own or
+fetched by pressing Get preview: see Images), no analytics, no rich-text editor. The only
 outside calls are opt-in and off until configured (Settings…, or env): the
 assistant's LLM (`LLM_API_KEY`), phone reminders via ntfy
 (`NTFY_TOPIC`) and a remote database (Turso, Settings → Database; the local
-file is the default); the app must work exactly as before without them. A new app must
+file is the default); apart from those, only what the user asks for leaves the
+machine (Get preview, a web picture in a note they open). The app must work exactly as before without them. A new app must
 be just as small: something to store, organise and open.
 
 Work is tracked in [`TASKS.md`](./TASKS.md) — read it first, pick the next
@@ -201,7 +203,12 @@ One SQLite file holds every app. Bookmark tables keep their original names.
   cascades to its subfolders and items. Same shape, so one `Folder` type.
 - `links` — `id`, `title`, `url`, `description?`, `folderId` (`null` =
   root), `position`, `favoritePosition?` (set = favourite; orders the
-  favourites), timestamps.
+  favourites), `image?` (its picture: an id in `images`; `links_bin` too),
+  timestamps.
+- `images` — pictures in notes and on links: `id` (SHA-256 of `data`, so the
+  same picture is one row and keeps its address in every database), `type`,
+  `size`, `data` (BLOB), `createdAt`. See Images. Never selected with the
+  trees; copied apart by Copy (`copyImages`), not in `TABLES`.
 - `notes` — `id`, `title` (`''` = untitled: lists show a snippet of the
   body via `noteLabel`), `body` (markdown), `folderId`, `position`,
   `viewCount` + `openedAt` (bumped by `viewNote` when a note's preview
@@ -586,10 +593,42 @@ preview / task details), a folder is revealed (search cleared, folder +
 ancestors expanded, row focused; Tasks also switches to the folders view).
 The app's own search box (`Ctrl+K`, `/`) still filters just its tree.
 
+### Images (notes and links)
+
+Pictures live **in the database**, compressed (`lib/images.ts`,
+`server/images.server.ts`). The browser shrinks them (1600 px, WebP from
+quality 0.8 down until ≤ 300 KB; JPEG where a canvas can't write WebP
+(Safari); a GIF ≤ 1 MB as is), which also drops EXIF, and posts the bytes
+to `/api/images` (type sniffed, never SVG; 2 MB cap), which answers with
+the id. The original is never kept. `/api/images/<id>` serves it (immutable;
+cache-first in `sw.js`). `useImageUpload` runs uploads for a form;
+`settled()` makes Done wait for them.
+
+- **Notes**: the toolbar's Image button (last in Ctrl+M's formats), a paste
+  or a drop puts `![name](/api/images/<id>)` at the caret. Pasting a picture's
+  web address puts `![](address)`: shown from the site, not stored.
+  `NoteImage` renders both (a click = full size). Searching skips the ids
+  (`withoutImageUrls`). Downloads carry the pictures: `.md` as `data:`
+  addresses, PDF as JPEG (pdfmake has no WebP); Print waits for them.
+- **Links**: `LinkImageField` in the form (choose, paste, drop, ✕) and **Get
+  preview** (`fetchLinkPreview` → `readLinkPreview` in
+  `web-page.server.ts`: the page's title / description into empty fields and
+  its `og:image`; public addresses only). Never fetched unless pressed. Shown
+  on the grid tile and in the link's preview (`LinkView`; menu → Preview…,
+  `i`, on a hovered / focused tile too).
+- **Unused ones** are deleted by `purgeImages` (after an upload, and with the
+  bins' purges) once a day old and in no note, link, bin or undoable assistant
+  change of the last 7 days. Anything new that can show a stored picture must
+  be added there, or its pictures get deleted.
+- **Across profiles**: `insertNote` / `editNote` / `insertLink` / `editLink`
+  call `ensureImages`, which fetches a missing picture from the profile that
+  has it. Exports carry an optional `images` map (id → `data:` address),
+  uploaded again on import.
+
 ### Bookmarks (`/bookmarks`)
 
 Links open in a new tab; the row menu has new link/subfolder here,
-edit/move, copy URL, favourite, move up/down, delete.
+preview, edit/move, copy URL, favourite, move up/down, delete.
 
 **Favourites**: at most 9 (`MAX_FAVORITES`, enforced server-side in
 `setFavorite`). Listed above the search (`favorites-list.tsx`), each row
@@ -598,7 +637,7 @@ with the same hover menu as in the tree (`LinkMenu`); toggled from the link's ro
 
 **Import/export** (`src/components/bookmarks/import-export-menu.tsx`): JSON
 file `{ format: 1, folders: [{ name, folders, links }], links: [{ title, url,
-description?, favorite? }] }` — nested, no ids; `favorite` is the 1–9 rank. Export is built client-side
+description?, favorite?, image? }], images? }` — nested, no ids; `favorite` is the 1–9 rank. Export is built client-side
 (`toBookmarksFile` in `src/lib/bookmarks/tree.ts`); import is validated by
 `bookmarksFile` (client and server) and **appended** after the existing
 top-level items in one transaction — it never replaces or dedupes.
@@ -654,7 +693,7 @@ through `openEditor` in `routes/notes.tsx`, which records the view; a new note
 starts with one view.
 
 **Import/export** (`src/components/notes/import-export-menu.tsx`, the ⋮ menu): JSON file
-`{ format: 1, folders: [{ name, folders, notes }], notes: [{ title?, body }] }`
+`{ format: 1, folders: [{ name, folders, notes }], notes: [{ title?, body }], images? }`
 — nested, no ids, no view counts. Export is built client-side
 (`toNotesFile` in `src/lib/notes/tree.ts`); import is validated by `notesFile`
 (client and server) and **appended** after the existing top-level items in

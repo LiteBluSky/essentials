@@ -98,6 +98,7 @@ export const SHORTCUT_DEFS = {
   // Passwords' `v` (show the password) only works in its details.
   'folders.layout': def('folders', 'v', 'Grid / tree'),
   'bookmarks.favorite': def('bookmarks', 'F', 'Add / remove favourite'),
+  'bookmarks.preview': def('bookmarks', 'i', 'Preview the link'),
   'tasks.complete': def('tasks', 'c', 'Complete / reopen'),
   'tasks.showDone': def('tasks', 't', 'Completed / open tasks'),
   'tasks.layout': def('tasks', 'v', 'Folders / one list'),

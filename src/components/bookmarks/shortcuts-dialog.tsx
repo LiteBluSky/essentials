@@ -70,6 +70,10 @@ const GROUPS: Array<ShortcutGroup> = [
       },
       { keys: [['Esc']], action: 'Cancel cut' },
       { id: 'bookmarks.favorite', action: 'Add / remove favourite' },
+      {
+        id: 'bookmarks.preview',
+        action: 'Preview hovered or focused link (grid too)',
+      },
       { id: 'tree.clearSearch', action: 'Clear search' },
       { id: 'tree.collapseAll', action: 'Collapse all folders' },
       { id: 'folders.layout', action: 'Grid / tree (desktop)' },

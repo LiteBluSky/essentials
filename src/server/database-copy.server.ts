@@ -3,11 +3,13 @@ import { getTableName } from 'drizzle-orm'
 
 import { activeDatabase, connectRemote, db, localDb } from '@/db'
 import * as schema from '@/db/schema'
+import { purgeImages } from './images.server'
 
 // Server-only. "Copy" in Settings → Database: replaces every app's data in
 // the database in use with another database's, ids and all (so references,
 // Undo and chats keep pointing at the right rows). `settings` and
-// `databases` aren't copied: they only matter in the local file.
+// `databases` aren't copied: they only matter in the local file. Pictures
+// (`images`) go apart: see `copyImages`.
 
 /** Parents before children (folders, then their items; conversations, then
  * messages). Cleared in the reverse order. */
@@ -45,6 +47,36 @@ const TABLES = [
 /** Rows per INSERT statement. */
 const CHUNK = 100
 
+/** Pictures per request. */
+const IMAGE_CHUNK = 5
+
+/** Copies the pictures missing here, a few at a time: together they could be
+ * too big for one request to a remote database. Done before the rest: their
+ * ids are their contents, so a picture too many does no harm if it stops
+ * half-way. */
+async function copyImages(source: Client) {
+  const ids = async (client: Client) =>
+    (await client.execute('select id from images')).rows.map(
+      (row) => row.id as string,
+    )
+  const here = new Set(await ids(db.$client))
+  const missing = (await ids(source)).filter((id) => !here.has(id))
+  for (let i = 0; i < missing.length; i += IMAGE_CHUNK) {
+    const chunk = missing.slice(i, i + IMAGE_CHUNK)
+    const { rows, columns } = await source.execute({
+      sql: `select * from images where id in (${chunk.map(() => '?').join(', ')})`,
+      args: chunk,
+    })
+    await db.$client.batch(
+      rows.map((row) => ({
+        sql: `insert or ignore into images (${columns.map((c) => `"${c}"`).join(', ')}) values (${columns.map(() => '?').join(', ')})`,
+        args: columns.map((c) => row[c] as InValue),
+      })),
+      'write',
+    )
+  }
+}
+
 /** Copies everything from a database (a remote one's id, or null for the
  * local file) into the one in use, replacing what's there, in one
  * all-or-nothing batch. Returns how many rows were copied. */
@@ -70,6 +102,7 @@ export async function copyFromDatabase(id: number | null) {
   }
 
   try {
+    await copyImages(source)
     const statements: Array<InStatement> = [...TABLES]
       .reverse()
       .map((table) => `delete from "${table}"`)
@@ -91,6 +124,7 @@ export async function copyFromDatabase(id: number | null) {
       }
     }
     await db.$client.batch(statements, 'write')
+    await purgeImages()
     return { copied }
   } finally {
     if (close) source.close()

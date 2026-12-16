@@ -1,5 +1,6 @@
 import { relations } from 'drizzle-orm'
 import {
+  blob,
   foreignKey,
   index,
   integer,
@@ -25,6 +26,24 @@ const timestamps = {
 // Each app (bookmarks, notes, …) has its own folder tree and items. The
 // bookmark tables keep their original names (`folders`, `links`) so existing
 // databases carry over; later apps prefix theirs (`note_folders`, `notes`).
+
+// ---- Images ---------------------------------------------------------------
+
+// Pictures shown in notes (`![name](/api/images/<id>)`) and on links
+// (`links.image`), compressed in the browser before they're sent
+// (lib/images.ts). The id is the SHA-256 of `data`: the same picture is
+// stored once and keeps its address in every database. Apart from the items,
+// so loading a tree never reads them. Unused ones are purged
+// (`purgeImages`).
+export const images = sqliteTable('images', {
+  id: text().primaryKey(),
+  /** One of `STORED_TYPES` (lib/images.ts). */
+  type: text().notNull(),
+  /** Bytes in `data`. */
+  size: integer().notNull(),
+  data: blob({ mode: 'buffer' }).notNull(),
+  createdAt: timestamps.createdAt,
+})
 
 // ---- Bookmarks ------------------------------------------------------------
 
@@ -65,6 +84,8 @@ export const links = sqliteTable(
     // Set when the link is a favourite; orders the favourites (shortcut
     // 1-9 = their rank by this). null = not a favourite.
     favoritePosition: integer('favorite_position'),
+    /** Its picture: an id in `images`; null = none. */
+    image: text(),
     ...timestamps,
   },
   (t) => [index('links_folder_idx').on(t.folderId)],
@@ -80,6 +101,7 @@ export const linksBin = sqliteTable(
     title: text().notNull(),
     url: text().notNull(),
     description: text(),
+    image: text(),
     folderId: integer('folder_id'),
     folderPath: text('folder_path').notNull().default(''),
     createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),

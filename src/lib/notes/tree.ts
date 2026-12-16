@@ -3,6 +3,7 @@ import { EXPORT_FORMAT } from '@/lib/notes/schemas'
 import { plainReferences } from '@/lib/references'
 import type { ExportFolder, ExportNote, NotesFile } from '@/lib/notes/schemas'
 import { matchesAll, searchWords } from '@/lib/fold'
+import { withoutImageUrls } from '@/lib/images'
 
 export type FolderNode = {
   folder: Folder
@@ -46,7 +47,7 @@ export function buildTree(folders: Array<Folder>, notes: Array<Note>): Tree {
 }
 
 function noteMatches(note: Note, query: Array<string>) {
-  return matchesAll([note.title, note.body], query)
+  return matchesAll([note.title, withoutImageUrls(note.body)], query)
 }
 
 // Keeps notes that match, plus the folders leading to them. A folder whose own
@@ -126,6 +127,7 @@ export function noteSnippet(body: string, max = 140) {
     )
     .filter((line) => line.trim() && !/^(?:[-*_]\s*){3,}$|^```/.test(line))
     .join(' · ')
+    .replace(/!\[\s*\]\([^)]*\)/g, 'Image')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/(\*\*|__|\*|_|~~|`)(.+?)\1/g, '$2')
     .replace(/\s+/g, ' ')

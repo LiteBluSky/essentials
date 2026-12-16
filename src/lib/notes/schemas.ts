@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { folderColor } from '@/lib/folder-colors'
+import { importedImages } from '@/lib/images'
 
 // Shared between TanStack Form validators and server-function validators.
 
@@ -67,5 +68,6 @@ export const notesFile = z.object({
   format: z.literal(EXPORT_FORMAT),
   folders: z.array(exportFolder).default([]),
   notes: z.array(exportNote).default([]),
+  images: importedImages,
 })
 export type NotesFile = z.infer<typeof notesFile>

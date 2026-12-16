@@ -413,6 +413,17 @@ html {
   text-decoration: line-through;
 }
 
+/* Pictures (components/notes/note-image.tsx); a click shows them whole. */
+.markdown img {
+  display: inline-block;
+  max-width: 100%;
+  max-height: 50vh;
+  width: auto;
+  margin: 0.25em 0;
+  border-radius: var(--radius-md);
+  cursor: zoom-in;
+}
+
 /* PDF export (components/notes/note-print.tsx): while a note is being
    printed, it's the only thing on the page. The dialog's scroll lock is
    undone so the note can run over several pages. */

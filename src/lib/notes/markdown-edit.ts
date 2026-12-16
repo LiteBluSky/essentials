@@ -83,6 +83,31 @@ export function insertLink({ value, start, end }: Sel): Edit {
   return { start, end, text, selStart: urlAt, selEnd: urlAt + 3 }
 }
 
+/** A picture at the caret (over the selection); `newLine` puts it on the
+ * next line (after another one). */
+export function insertImage(
+  { start, end }: Sel,
+  name: string,
+  url: string,
+  newLine = false,
+): Edit {
+  const alt = name.replace(/[[\]\\]/g, '')
+  const text = `${newLine ? '\n' : ''}![${alt}](${url})`
+  const at = start + text.length
+  return { start, end, text, selStart: at, selEnd: at }
+}
+
+/** Text that is just the address of a picture on the web (pasting it shows
+ * the picture), safe to put in `![](…)`; null = anything else. */
+export function pictureAddress(text: string): string | null {
+  const url = text.trim()
+  return /^https?:\/\/[^\s<>]+\.(?:png|jpe?g|gif|webp|avif|svg)(?:[?#][^\s<>]*)?$/i.test(
+    url,
+  )
+    ? url.replace(/\(/g, '%28').replace(/\)/g, '%29')
+    : null
+}
+
 export type LineStyle = 'bullet' | 'number' | 'task' | 'quote' | 'heading'
 
 const LINE_PREFIX: Record<LineStyle, RegExp> = {

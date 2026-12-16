@@ -27,9 +27,10 @@ import {
 import { toast } from '@/components/ui/toast'
 import { useInstallApp } from '@/hooks/use-install-app'
 import { APP_NAME } from '@/lib/config'
+import { imageDataUrls, importImages } from '@/lib/images'
 import { MAX_FAVORITES, bookmarksFile } from '@/lib/bookmarks/schemas'
 import type { BookmarksFile } from '@/lib/bookmarks/schemas'
-import { toBookmarksFile } from '@/lib/bookmarks/tree'
+import { toBookmarksFile, treeImages } from '@/lib/bookmarks/tree'
 import type { Tree } from '@/lib/bookmarks/tree'
 import {
   importBookmarks,
@@ -41,8 +42,15 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
-function download(tree: Tree) {
-  const json = JSON.stringify(toBookmarksFile(tree), null, 2)
+/** The pictures go in the file too. */
+async function download(tree: Tree) {
+  const file = toBookmarksFile(tree)
+  const images = await imageDataUrls(treeImages(tree))
+  const json = JSON.stringify(
+    Object.keys(images).length ? { ...file, images } : file,
+    null,
+    2,
+  )
   const url = URL.createObjectURL(
     new Blob([json], { type: 'application/json' }),
   )
@@ -101,8 +109,11 @@ export function ImportExportMenu({ tree }: { tree: Tree }) {
   }
 
   const importFile = useMutation({
-    mutationFn: async (file: File) =>
-      importBookmarks({ data: await readFile(file) }),
+    mutationFn: async (file: File) => {
+      const { images, ...data } = await readFile(file)
+      if (images) await importImages(images)
+      return importBookmarks({ data })
+    },
     onSuccess: async ({ folders, links, favorites, skippedFavorites }) => {
       await queryClient.invalidateQueries(bookmarksTreeQueryOptions)
       const notes = [
@@ -119,6 +130,16 @@ export function ImportExportMenu({ tree }: { tree: Tree }) {
     onError: (error) =>
       toast.add({
         title: "Couldn't import",
+        description: error.message,
+        type: 'error',
+      }),
+  })
+
+  const exportFile = useMutation({
+    mutationFn: () => download(tree),
+    onError: (error) =>
+      toast.add({
+        title: "Couldn't export",
         description: error.message,
         type: 'error',
       }),
@@ -144,7 +165,10 @@ export function ImportExportMenu({ tree }: { tree: Tree }) {
               <UploadIcon />
               Import JSON…
             </DropdownMenuItem>
-            <DropdownMenuItem disabled={isEmpty} onClick={() => download(tree)}>
+            <DropdownMenuItem
+              disabled={isEmpty || exportFile.isPending}
+              onClick={() => exportFile.mutate()}
+            >
               <DownloadIcon />
               Export JSON
             </DropdownMenuItem>

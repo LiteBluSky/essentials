@@ -1,12 +1,13 @@
 // Service worker: makes the app installable and readable offline.
-// - Hashed build assets (/assets/*): cache first (they never change).
+// - Hashed build assets (/assets/*) and stored pictures (/api/images/*, named
+//   after their contents): cache first (they never change).
 // - Everything else (the page, server-function reads, icons): network first,
 //   falling back to the last cached copy. Each app's page is server-rendered
 //   with all its data in it, so offline you get it as it was last loaded
 //   (read-only: saving needs the server).
 // `/` only redirects to the first app, so redirected responses aren't cached
 // (a browser refuses them for navigations) and pages are cached by app path.
-const CACHE = 'app-v9'
+const CACHE = 'app-v10'
 const PAGES = [
   '/bookmarks',
   '/notes',
@@ -46,7 +47,10 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
 
-  if (url.pathname.startsWith('/assets/')) {
+  if (
+    url.pathname.startsWith('/assets/') ||
+    url.pathname.startsWith('/api/images/')
+  ) {
     event.respondWith(
       caches.match(request).then(
         (hit) =>

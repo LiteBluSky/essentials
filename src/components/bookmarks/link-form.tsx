@@ -14,7 +14,12 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import type { Link } from '@/db/schema'
+import { toast } from '@/components/ui/toast'
+import { pastedFiles } from '@/hooks/use-attachments'
 import { useAutosave } from '@/hooks/use-autosave'
+import { useImageUpload } from '@/hooks/use-image-upload'
+import { fromBase64, uploadImage } from '@/lib/images'
+import { hostname } from '@/lib/bookmarks/tree'
 import { linkInput } from '@/lib/bookmarks/schemas'
 import type { LinkInput } from '@/lib/bookmarks/schemas'
 import type { FolderOption } from '@/lib/bookmarks/tree'
@@ -22,10 +27,12 @@ import type { LinkDraft } from '@/lib/share'
 import {
   createLink,
   bookmarksTreeQueryOptions,
+  fetchLinkPreview,
   updateLink,
 } from '@/server/bookmarks.functions'
 import { submitOnModEnter } from '@/lib/submit-shortcut'
 import { FolderSelect } from './folder-select'
+import { LinkImageField } from './link-image-field'
 
 // "example.com/page" -> "https://example.com/page"
 function withScheme(value: string) {
@@ -49,16 +56,21 @@ export function LinkForm({
 }) {
   const queryClient = useQueryClient()
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
+  const images = useImageUpload()
+  const defaultValues: LinkInput = {
+    title: link?.title ?? draft?.title ?? '',
+    url: link?.url ?? draft?.url ?? '',
+    description: link?.description ?? draft?.description ?? '',
+    folderId: link ? link.folderId : folderId,
+    image: link?.image ?? null,
+  }
   const form = useForm({
-    defaultValues: {
-      title: link?.title ?? draft?.title ?? '',
-      url: link?.url ?? draft?.url ?? '',
-      description: link?.description ?? draft?.description ?? '',
-      folderId: link ? link.folderId : folderId,
-    },
+    defaultValues,
     validators: { onSubmit: linkInput },
     onSubmit: async () => {
       try {
+        // A picture on its way is part of the link.
+        await images.settled()
         await autosave.flush()
         onDone()
       } catch {
@@ -89,9 +101,55 @@ export function LinkForm({
     onSaved: () => queryClient.invalidateQueries(bookmarksTreeQueryOptions),
   })
 
+  const addImage = async (files: Array<File>) => {
+    const file = files.at(0)
+    if (!file) return
+    const id = await images.upload(file)
+    if (id) form.setFieldValue('image', id)
+  }
+
+  /** Asks the site for its picture, title and description; what's already
+   * written stays. */
+  const getPreview = () =>
+    images.track(async () => {
+      const url = withScheme(form.state.values.url)
+      const found = await fetchLinkPreview({ data: { url } })
+      const { title, description } = form.state.values
+      // A link saved without a title is called after its site.
+      if (found.title && (!title.trim() || title === hostname(url))) {
+        form.setFieldValue('title', found.title.slice(0, 255))
+      }
+      if (found.description && !description.trim()) {
+        form.setFieldValue('description', found.description.slice(0, 1000))
+      }
+      if (!found.image) {
+        toast.add({ title: `${hostname(url)} has no preview picture` })
+        return
+      }
+      const { type, data } = found.image
+      form.setFieldValue(
+        'image',
+        await uploadImage(new Blob([fromBase64(data)], { type })),
+      )
+    })
+
   return (
     <form
       noValidate
+      onPaste={(e) => {
+        const files = pastedFiles(e)
+        if (!files) return
+        e.preventDefault()
+        void addImage(files)
+      }}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) e.preventDefault()
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return
+        e.preventDefault()
+        void addImage([...e.dataTransfer.files])
+      }}
       onSubmit={(e) => {
         e.preventDefault()
         void form.handleSubmit()
@@ -191,6 +249,21 @@ export function LinkForm({
               </Field>
             )
           }}
+        />
+        <form.Field
+          name="image"
+          children={(field) => (
+            <LinkImageField
+              image={field.state.value ?? null}
+              busy={images.uploading}
+              canPreview={
+                linkInput.shape.url.safeParse(withScheme(values.url)).success
+              }
+              onFiles={(files) => void addImage(files)}
+              onPreview={() => void getPreview()}
+              onClear={() => field.handleChange(null)}
+            />
+          )}
         />
       </FieldGroup>
       <AutosaveFooter status={autosave.status} invalid="Needs a full URL" />

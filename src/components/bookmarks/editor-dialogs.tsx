@@ -18,8 +18,9 @@ import {
 } from '@/components/responsive-dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { toast } from '@/components/ui/toast'
+import type { Link } from '@/db/schema'
 import { useConfirmKey } from '@/hooks/use-confirm-key'
-import { flattenFolders } from '@/lib/bookmarks/tree'
+import { flattenFolders, folderPath } from '@/lib/bookmarks/tree'
 import type { FolderNode, Tree } from '@/lib/bookmarks/tree'
 import {
   deleteFolder,
@@ -27,26 +28,36 @@ import {
   bookmarksBinQueryOptions,
   bookmarksTreeQueryOptions,
 } from '@/server/bookmarks.functions'
-import type { EditorState } from './editor'
+import type { EditorState, OpenEditor } from './editor'
 import { FolderForm } from './folder-form'
 import { LinkForm } from './link-form'
+import { LinkView } from './link-view'
 import { ShortcutKey } from '@/components/shortcut-key'
 
 // `state` is kept around after closing (only `open` flips) so the dialog
 // content doesn't blank out during its exit animation.
 export function EditorDialogs({
   tree,
+  links,
   state,
   open,
   onOpenChange,
+  onChange,
 }: {
   tree: Tree
+  links: Array<Link>
   state: EditorState | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Switch what the dialog shows (preview → edit / delete). */
+  onChange: OpenEditor
 }) {
+  const viewed =
+    state?.kind === 'view-link'
+      ? links.find((l) => l.id === state.linkId)
+      : undefined
   const close = () => onOpenChange(false)
-  const isForm = state?.kind === 'link' || state?.kind === 'folder'
+  const isForm = !!viewed || state?.kind === 'link' || state?.kind === 'folder'
   const isDelete =
     state?.kind === 'delete-link' || state?.kind === 'delete-folder'
 
@@ -54,6 +65,21 @@ export function EditorDialogs({
     <>
       <Dialog open={open && isForm} onOpenChange={onOpenChange}>
         <DialogContent>
+          {viewed && (
+            <LinkView
+              link={viewed}
+              path={folderPath(tree, viewed.folderId)}
+              onEdit={() =>
+                onChange({
+                  kind: 'link',
+                  link: viewed,
+                  folderId: viewed.folderId,
+                })
+              }
+              onDelete={() => onChange({ kind: 'delete-link', link: viewed })}
+              onOpened={close}
+            />
+          )}
           {state?.kind === 'link' && (
             <>
               <DialogHeader>

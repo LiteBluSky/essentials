@@ -11,6 +11,8 @@ export type EditorState =
       /** A new link filled in from the phone's Share sheet. */
       draft?: LinkDraft
     }
+  /** Its picture and details, without opening the site. */
+  | { kind: 'view-link'; linkId: number }
   | { kind: 'folder'; folder?: Folder; parentId: number | null }
   | { kind: 'delete-link'; link: Link }
   | { kind: 'delete-folder'; node: FolderNode }

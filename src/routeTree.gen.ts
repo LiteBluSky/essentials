@@ -22,6 +22,8 @@ import { Route as ShareRouteImport } from './routes/share'
 import { Route as TasksRouteImport } from './routes/tasks'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
 import { Route as ApiRemindersRouteImport } from './routes/api/reminders'
+import { Route as ApiImagesIndexRouteImport } from './routes/api/images/index'
+import { Route as ApiImagesIdRouteImport } from './routes/api/images/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -88,6 +90,16 @@ const ApiRemindersRoute = ApiRemindersRouteImport.update({
   path: '/api/reminders',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiImagesIndexRoute = ApiImagesIndexRouteImport.update({
+  id: '/api/images/',
+  path: '/api/images/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiImagesIdRoute = ApiImagesIdRouteImport.update({
+  id: '/api/images/$id',
+  path: '/api/images/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -103,6 +115,8 @@ export interface FileRoutesByFullPath {
   '/tasks': typeof TasksRoute
   '/api/chat': typeof ApiChatRoute
   '/api/reminders': typeof ApiRemindersRoute
+  '/api/images/$id': typeof ApiImagesIdRoute
+  '/api/images/': typeof ApiImagesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -118,6 +132,8 @@ export interface FileRoutesByTo {
   '/tasks': typeof TasksRoute
   '/api/chat': typeof ApiChatRoute
   '/api/reminders': typeof ApiRemindersRoute
+  '/api/images/$id': typeof ApiImagesIdRoute
+  '/api/images': typeof ApiImagesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -134,6 +150,8 @@ export interface FileRoutesById {
   '/tasks': typeof TasksRoute
   '/api/chat': typeof ApiChatRoute
   '/api/reminders': typeof ApiRemindersRoute
+  '/api/images/$id': typeof ApiImagesIdRoute
+  '/api/images/': typeof ApiImagesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -151,6 +169,8 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/api/chat'
     | '/api/reminders'
+    | '/api/images/$id'
+    | '/api/images/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -166,6 +186,8 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/api/chat'
     | '/api/reminders'
+    | '/api/images/$id'
+    | '/api/images'
   id:
     | '__root__'
     | '/'
@@ -181,6 +203,8 @@ export interface FileRouteTypes {
     | '/tasks'
     | '/api/chat'
     | '/api/reminders'
+    | '/api/images/$id'
+    | '/api/images/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -197,6 +221,8 @@ export interface RootRouteChildren {
   TasksRoute: typeof TasksRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiRemindersRoute: typeof ApiRemindersRoute
+  ApiImagesIdRoute: typeof ApiImagesIdRoute
+  ApiImagesIndexRoute: typeof ApiImagesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -292,6 +318,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiRemindersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/images/': {
+      id: '/api/images/'
+      path: '/api/images'
+      fullPath: '/api/images/'
+      preLoaderRoute: typeof ApiImagesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/images/$id': {
+      id: '/api/images/$id'
+      path: '/api/images/$id'
+      fullPath: '/api/images/$id'
+      preLoaderRoute: typeof ApiImagesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -309,6 +349,8 @@ const rootRouteChildren: RootRouteChildren = {
   TasksRoute: TasksRoute,
   ApiChatRoute: ApiChatRoute,
   ApiRemindersRoute: ApiRemindersRoute,
+  ApiImagesIdRoute: ApiImagesIdRoute,
+  ApiImagesIndexRoute: ApiImagesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -13,18 +13,39 @@ const edited = new Intl.DateTimeFormat(undefined, {
   timeStyle: 'short',
 })
 
+/** How long printing waits for a note's pictures. */
+const PICTURES_MS = 8000
+
+/** The printed copy's pictures, once they're all in (or can't be had, or
+ * take too long): hidden on screen, they'd never load by themselves. */
+async function picturesLoaded() {
+  const pictures = document.querySelectorAll<HTMLImageElement>(
+    '[data-note-print] img',
+  )
+  if (!pictures.length) return
+  const loads = [...pictures].map((picture) => {
+    picture.loading = 'eager'
+    return picture.decode()
+  })
+  await Promise.race([
+    Promise.allSettled(loads),
+    new Promise((resolve) => setTimeout(resolve, PICTURES_MS)),
+  ])
+}
+
 // Exports a note as a PDF through the browser's print dialog ("Save as
 // PDF"): the note is rendered into a print-only portal (`[data-note-print]`
 // in styles.css hides everything else) and the page is titled after it, which
 // browsers use as the default file name. Real, selectable text, no library.
 export function usePrintNote(): [
-  print: (note: Note, path: Array<string>) => void,
+  print: (note: Note, path: Array<string>) => Promise<void>,
   element: ReactNode,
 ] {
   const [job, setJob] = useState<Job | null>(null)
 
-  const print = (note: Note, path: Array<string>) => {
+  const print = async (note: Note, path: Array<string>) => {
     flushSync(() => setJob({ note, path }))
+    await picturesLoaded()
     const title = document.title
     document.title = noteLabel(note)
     window.addEventListener(

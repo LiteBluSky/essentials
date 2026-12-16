@@ -4,6 +4,7 @@ import {
   BoldIcon,
   CodeIcon,
   Heading2Icon,
+  ImageIcon,
   ItalicIcon,
   LinkIcon,
   ListChecksIcon,
@@ -13,7 +14,12 @@ import {
   StrikethroughIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { KeyboardEvent, RefObject } from 'react'
+import type {
+  ClipboardEvent,
+  ComponentType,
+  KeyboardEvent,
+  RefObject,
+} from 'react'
 
 import { ReferenceAutocomplete } from '@/components/reference-autocomplete'
 import { Button } from '@/components/ui/button'
@@ -28,15 +34,21 @@ import {
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Kbd } from '@/components/ui/kbd'
+import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import type { Note } from '@/db/schema'
+import { pastedFiles } from '@/hooks/use-attachments'
+import { useImageUpload } from '@/hooks/use-image-upload'
+import { imageUrl, uploadImage } from '@/lib/images'
 import type { NoteDraft } from '@/lib/share'
 import {
   applyEdit,
   continueList,
   indentLines,
+  insertImage,
   insertLink,
   lineContent,
+  pictureAddress,
   toggleLines,
   toggleWrap,
 } from '@/lib/notes/markdown-edit'
@@ -109,7 +121,11 @@ const LINE_TOOLS: Array<{
 
 /** Every toolbar option in order, for Ctrl+M's format mode. Inline styles
  * wrap the selection, or else the caret's line. */
-const FORMATS: Array<{ label: string; edit: (sel: Sel) => Edit }> = [
+const FORMATS: Array<{
+  label: string
+  /** null = Image: opens the file picker. */
+  edit: ((sel: Sel) => Edit) | null
+}> = [
   ...TOOLBAR.map((tool) => ({
     label: tool.label,
     edit: (sel: Sel) => tool.edit(lineContent(sel)),
@@ -118,6 +134,7 @@ const FORMATS: Array<{ label: string; edit: (sel: Sel) => Edit }> = [
     label: tool.label,
     edit: (sel: Sel) => toggleLines(sel, tool.style),
   })),
+  { label: 'Image', edit: null },
 ]
 
 export function NoteForm({
@@ -185,8 +202,12 @@ export function NoteForm({
     onSaved: () => queryClient.invalidateQueries(notesTreeQueryOptions),
   })
 
-  const submit = (then: AfterSave) => {
+  const images = useImageUpload()
+
+  const submit = async (then: AfterSave) => {
     afterSave.current = then
+    // Pictures on their way are part of the note.
+    await images.settled()
     return form.handleSubmit()
   }
   useEffect(() => {
@@ -212,6 +233,36 @@ export function NoteForm({
     if (!edit) return false
     applyEdit(el, edit)
     return true
+  }
+
+  // Pictures picked, pasted or dropped on the text: compressed, stored, then
+  // put at the caret.
+  const pickerRef = useRef<HTMLInputElement>(null)
+  const addImages = (files: Array<File>) =>
+    images.track(async () => {
+      const pictures = files.filter((file) => file.type.startsWith('image/'))
+      if (!pictures.length) throw new Error('Only pictures can go in a note')
+      for (const [i, file] of pictures.entries()) {
+        const url = imageUrl(await uploadImage(file))
+        const name = file.name.replace(/\.[^.]*$/, '')
+        runEdit((sel) => insertImage(sel, name, url, i > 0))
+      }
+    })
+
+  const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const files = pastedFiles(e)
+    if (files) {
+      e.preventDefault()
+      void addImages(files)
+      return
+    }
+    // A picture's address shows the picture, unless it's going into a
+    // link's or picture's own (…).
+    const url = pictureAddress(e.clipboardData.getData('text/plain'))
+    const el = e.currentTarget
+    if (!url || el.value[el.selectionStart - 1] === '(') return
+    e.preventDefault()
+    runEdit((sel) => insertImage(sel, '', url))
   }
 
   const onFormatKeyDown = (
@@ -252,7 +303,7 @@ export function NoteForm({
       case ' ':
         lastFormat.current = at
         setFormatAt(null)
-        runEdit(FORMATS[at].edit)
+        applyFormat(at)
         break
       case 'Escape':
         // Leave the mode, don't close (and save) the dialog.
@@ -260,6 +311,12 @@ export function NoteForm({
         setFormatAt(null)
         break
     }
+  }
+
+  const applyFormat = (at: number) => {
+    const { edit } = FORMATS[at]
+    if (edit) runEdit(edit)
+    else pickerRef.current?.click()
   }
 
   const onBodyKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -391,7 +448,28 @@ export function NoteForm({
                           }}
                         />
                       ))}
+                      <ToolButton
+                        label="Image"
+                        icon={images.uploading ? Spinner : ImageIcon}
+                        active={formatAt === FORMATS.length - 1}
+                        onClick={() => {
+                          setFormatAt(null)
+                          pickerRef.current?.click()
+                        }}
+                      />
                     </ButtonGroup>
+                    <input
+                      ref={pickerRef}
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      hidden
+                      onChange={(e) => {
+                        const files = [...(e.target.files ?? [])]
+                        e.target.value = ''
+                        if (files.length) void addImages(files)
+                      }}
+                    />
                   </div>
                 </div>
                 <Textarea
@@ -407,6 +485,17 @@ export function NoteForm({
                   }}
                   onChange={(e) => field.handleChange(e.target.value)}
                   onKeyDown={onBodyKeyDown}
+                  onPaste={onPaste}
+                  onDragOver={(e) => {
+                    if (e.dataTransfer.types.includes('Files'))
+                      e.preventDefault()
+                  }}
+                  onDrop={(e) => {
+                    const files = [...e.dataTransfer.files]
+                    if (!files.length) return
+                    e.preventDefault()
+                    void addImages(files)
+                  }}
                   aria-invalid={isInvalid}
                 />
                 <ReferenceAutocomplete target={bodyRef} />
@@ -414,8 +503,8 @@ export function NoteForm({
                   {formatAt === null ? (
                     <>
                       Lists continue on Enter, Tab indents,{' '}
-                      {keyLabel('editor.format')} formats the line. Saved as you
-                      type.
+                      {keyLabel('editor.format')} formats the line. Paste or
+                      drop pictures. Saved as you type.
                     </>
                   ) : (
                     <>
@@ -445,7 +534,7 @@ function ToolButton({
 }: {
   label: string
   shortcut?: ShortcutId
-  icon: typeof BoldIcon
+  icon: ComponentType
   /** Highlighted while choosing a format with Ctrl+M. */
   active?: boolean
   onClick: () => void

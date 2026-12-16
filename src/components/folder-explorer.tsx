@@ -1,6 +1,6 @@
 import { ArrowLeftIcon, FolderIcon, FolderOpenIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { Fragment, useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 
 import { Hint } from '@/components/hint'
 import { RowContextMenu } from '@/components/row-context-menu'
@@ -251,6 +251,8 @@ export function FolderTile({
 export function ItemTile({
   icon: Icon,
   iconClassName,
+  image,
+  linkId,
   label,
   detail,
   onClick,
@@ -260,6 +262,10 @@ export function ItemTile({
 }: {
   icon: LucideIcon
   iconClassName?: string
+  /** A picture's address, shown instead of the icon. */
+  image?: string
+  /** A bookmark's id, for its keys (`data-link-id`). */
+  linkId?: number
   label: string
   detail?: string
   onClick?: () => void
@@ -268,8 +274,9 @@ export function ItemTile({
   /** Cut (waiting to be pasted) or otherwise set aside. */
   dimmed?: boolean
 }) {
+  const [failed, setFailed] = useState<string | null>(null)
   return (
-    <li className={cn(dimmed && 'opacity-50')}>
+    <li className={cn(dimmed && 'opacity-50')} data-link-id={linkId}>
       <RowContextMenu
         menu={menu}
         render={
@@ -292,7 +299,18 @@ export function ItemTile({
           )
         }
       >
-        <Icon className={cn('size-8 text-muted-foreground', iconClassName)} />
+        {image && failed !== image ? (
+          <img
+            src={image}
+            alt=""
+            loading="lazy"
+            draggable={false}
+            onError={() => setFailed(image)}
+            className="h-20 w-full rounded-md object-cover"
+          />
+        ) : (
+          <Icon className={cn('size-8 text-muted-foreground', iconClassName)} />
+        )}
         <TileText label={label} detail={detail} />
       </RowContextMenu>
     </li>

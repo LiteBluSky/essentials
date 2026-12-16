@@ -14,6 +14,7 @@ import {
   tasks,
 } from '@/db/schema'
 import { matchWords, searchWords } from '@/lib/fold'
+import { withoutImageUrls } from '@/lib/images'
 import { SEARCH_LIMIT } from '@/lib/global-search'
 import type {
   ReferenceInput,
@@ -158,7 +159,7 @@ async function searchNotes(words: Array<string>) {
           rows,
           words,
           (r) => r.title,
-          (r) => [r.body],
+          (r) => [withoutImageUrls(r.body)],
         ),
       ),
   ])

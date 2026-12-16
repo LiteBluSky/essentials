@@ -103,6 +103,17 @@ export function favoriteLinks(links: Array<Link>): Array<Link> {
     .sort((a, b) => a.favoritePosition! - b.favoritePosition!)
 }
 
+/** The pictures of every link in the tree, each once. */
+export function treeImages(tree: Tree): Array<string> {
+  const ids = new Set<string>()
+  const walk = ({ folders, links }: Tree) => {
+    for (const link of links) if (link.image) ids.add(link.image)
+    folders.forEach(walk)
+  }
+  walk(tree)
+  return [...ids]
+}
+
 export function hostname(url: string) {
   try {
     return new URL(url).hostname.replace(/^www\./, '')
@@ -141,6 +152,19 @@ export function findFolder(tree: Tree, id: number): FolderNode | undefined {
   return undefined
 }
 
+/** Folder names from the top level down to `folderId` (empty at root). */
+export function folderPath(tree: Tree, folderId: number | null) {
+  const path: Array<string> = []
+  let current = folderId
+  while (current !== null) {
+    const node = findFolder(tree, current)
+    if (!node) break
+    path.unshift(node.folder.name)
+    current = node.folder.parentId
+  }
+  return path
+}
+
 /** True if `folderId` is `candidateId` or one of its ancestors. */
 export function isSelfOrAncestor(
   tree: Tree,
@@ -166,10 +190,11 @@ export function toBookmarksFile(tree: Tree): BookmarksFile {
   }
   const rank = new Map(favoriteLinks(all).map((l, i) => [l.id, i + 1]))
 
-  const link = ({ id, title, url, description }: Link): ExportLink => ({
+  const link = ({ id, title, url, description, image }: Link): ExportLink => ({
     title,
     url,
     ...(description && { description }),
+    ...(image && { image }),
     ...(rank.has(id) && { favorite: rank.get(id) }),
   })
   const folder = (node: FolderNode): ExportFolder => ({

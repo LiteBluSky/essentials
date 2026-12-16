@@ -27,6 +27,7 @@ import {
 import { toast } from '@/components/ui/toast'
 import { useInstallApp } from '@/hooks/use-install-app'
 import { APP_NAME } from '@/lib/config'
+import { imageDataUrls, imageIds, importImages } from '@/lib/images'
 import { notesFile } from '@/lib/notes/schemas'
 import type { NotesFile } from '@/lib/notes/schemas'
 import { toNotesFile } from '@/lib/notes/tree'
@@ -38,8 +39,15 @@ function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
 
-function download(tree: Tree) {
-  const json = JSON.stringify(toNotesFile(tree), null, 2)
+/** The pictures go in the file too. */
+async function download(tree: Tree) {
+  const file = toNotesFile(tree)
+  const images = await imageDataUrls(imageIds(JSON.stringify(file)))
+  const json = JSON.stringify(
+    Object.keys(images).length ? { ...file, images } : file,
+    null,
+    2,
+  )
   const url = URL.createObjectURL(
     new Blob([json], { type: 'application/json' }),
   )
@@ -98,8 +106,11 @@ export function ImportExportMenu({ tree }: { tree: Tree }) {
   }
 
   const importFile = useMutation({
-    mutationFn: async (file: File) =>
-      importNotes({ data: await readFile(file) }),
+    mutationFn: async (file: File) => {
+      const { images, ...data } = await readFile(file)
+      if (images) await importImages(images)
+      return importNotes({ data })
+    },
     onSuccess: async ({ folders, notes }) => {
       await queryClient.invalidateQueries(notesTreeQueryOptions)
       toast.add({
@@ -110,6 +121,16 @@ export function ImportExportMenu({ tree }: { tree: Tree }) {
     onError: (error) =>
       toast.add({
         title: "Couldn't import",
+        description: error.message,
+        type: 'error',
+      }),
+  })
+
+  const exportFile = useMutation({
+    mutationFn: () => download(tree),
+    onError: (error) =>
+      toast.add({
+        title: "Couldn't export",
         description: error.message,
         type: 'error',
       }),
@@ -135,7 +156,10 @@ export function ImportExportMenu({ tree }: { tree: Tree }) {
               <UploadIcon />
               Import JSON…
             </DropdownMenuItem>
-            <DropdownMenuItem disabled={isEmpty} onClick={() => download(tree)}>
+            <DropdownMenuItem
+              disabled={isEmpty || exportFile.isPending}
+              onClick={() => exportFile.mutate()}
+            >
               <DownloadIcon />
               Export JSON
             </DropdownMenuItem>

@@ -4,6 +4,7 @@ import { db } from '@/db'
 import { noteFolders as folders, notes, notesBin } from '@/db/schema'
 import type { Note } from '@/db/schema'
 import { binCutoff, folderPathOf } from '@/lib/bin'
+import { imageIds } from '@/lib/images'
 import type {
   ExportFolder,
   ExportNote,
@@ -13,6 +14,7 @@ import type {
   NotesFile,
 } from '@/lib/notes/schemas'
 import { reorderIds } from '@/lib/notes/tree'
+import { ensureImages, purgeImages } from './images.server'
 
 // Server-only DB helpers. Only import from *.functions.ts.
 
@@ -180,6 +182,7 @@ export async function removeFolder(id: number) {
 // A new note counts as opened, so it shows up under "Recent" straight away.
 export async function insertNote(input: NoteInput) {
   await assertFolderExists(input.folderId)
+  await ensureImages(imageIds(input.body))
   const position = await nextNotePosition(input.folderId)
   const [row] = await db
     .insert(notes)
@@ -192,11 +195,14 @@ export async function editNote(id: number, input: NoteInput) {
   await assertFolderExists(input.folderId)
   const existing = (
     await db
-      .select({ folderId: notes.folderId })
+      .select({ folderId: notes.folderId, body: notes.body })
       .from(notes)
       .where(eq(notes.id, id))
   ).at(0)
   if (!existing) throw new Error('Note not found')
+  await ensureImages(
+    imageIds(input.body).filter((image) => !existing.body.includes(image)),
+  )
 
   const moved = existing.folderId !== input.folderId
   await db
@@ -224,6 +230,7 @@ export async function removeNote(id: number) {
 
 async function purgeBin() {
   await db.delete(notesBin).where(lt(notesBin.deletedAt, binCutoff()))
+  await purgeImages()
 }
 
 export async function loadBin() {

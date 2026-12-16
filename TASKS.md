@@ -961,3 +961,17 @@ Essentials server needed. Each phase ends with an installable APK.
       on it), opens the global search (`openGlobalSearch`)
 - [x] While Jarvis reads an answer aloud, an EQ pill at the bottom centre
       (above the phones' dock) with Stop (`SpeakingIndicator`, `useSpeaking`)
+
+## 43. Images in notes and links (Dec 2026)
+
+- [x] Pictures stored compressed in the database (`images`, WebP ≤ 1600 px,
+      one row per picture), `/api/images`, unused ones purged
+- [x] Notes: Image button, paste, drop; web addresses shown, not stored;
+      full size on a click; in `.md`, PDF, Print and JSON exports
+- [x] Links: own picture or Get preview (on request); on the grid tile and
+      in the new preview (`i`)
+- [x] Pictures follow Copy between databases and notes / links Jarvis moves
+      to another profile
+- [ ] Verify on a phone: picking from the camera, Safari's JPEG fallback
+- [ ] Verify: Jarvis moving a note with a picture to another profile;
+      exporting and importing one as JSON

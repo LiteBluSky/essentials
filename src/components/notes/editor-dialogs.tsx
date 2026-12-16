@@ -273,12 +273,12 @@ function NoteView({
     }
   }
 
-  const savePdf = async () => {
+  const save = async (what: string, download: () => Promise<void>) => {
     try {
-      await downloadPdf(note, path)
+      await download()
     } catch (error) {
       toast.add({
-        title: "Couldn't create the PDF",
+        title: `Couldn't create the ${what}`,
         description: error instanceof Error ? error.message : undefined,
         type: 'error',
       })
@@ -291,9 +291,11 @@ function NoteView({
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
           e.preventDefault()
-          printNote(note, path)
+          void printNote(note, path)
           return
         }
+        // A picture shown full size (a dialog over this one) has its own keys.
+        if (!e.currentTarget.contains(e.target as Node)) return
         if ((e.target as Element).closest('input, textarea')) return
         // The keys can be changed: `key` is the shortcut's default key.
         const key = shortcutKey(e, ['viewer'])
@@ -384,17 +386,21 @@ function NoteView({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => downloadMarkdown(note)}>
+              <DropdownMenuItem
+                onClick={() => save('file', () => downloadMarkdown(note))}
+              >
                 <FileTextIcon />
                 Markdown (.md)
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={savePdf}>
+              <DropdownMenuItem
+                onClick={() => save('PDF', () => downloadPdf(note, path))}
+              >
                 <FileDownIcon />
                 PDF
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => printNote(note, path)}>
+            <DropdownMenuItem onClick={() => void printNote(note, path)}>
               <PrinterIcon />
               Print…
               <DropdownMenuShortcut>{MOD_LABEL}+P</DropdownMenuShortcut>

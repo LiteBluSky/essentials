@@ -19,6 +19,8 @@ import type {
 } from 'pdfmake/interfaces'
 
 import type { Note } from '@/db/schema'
+import { imageIdOf } from '@/lib/images'
+import type { JpegImage } from '@/lib/images'
 import { plainReferences } from '@/lib/references'
 import { noteLabel } from './tree'
 
@@ -53,7 +55,13 @@ const PAGE_MARGIN = 56
 const CONTENT_WIDTH = 595.28 - 2 * PAGE_MARGIN // A4
 const HEADING_SIZES = [18, 15, 13, 12, 11, 11]
 
-type Ctx = { tight: boolean }
+// Pictures: 96 px to the inch, at most this big (points).
+const PX_TO_PT = 0.75
+const IMAGE_WIDTH = 440
+const IMAGE_HEIGHT = 560
+
+/** `images`: the note's stored pictures, by id. */
+type Ctx = { tight: boolean; images: Map<string, JpegImage> }
 
 type Run = ContentText
 type RunStyle = Omit<ContentText, 'text'>
@@ -84,6 +92,10 @@ function inline(node: PhrasingContent, style: RunStyle): Array<Run> {
     case 'linkReference':
       return runs(node.children, style)
     case 'image':
+      // A stored picture's address means nothing outside the app.
+      if (imageIdOf(node.url)) {
+        return [{ ...style, text: node.alt || 'Image' }]
+      }
       return [{ ...style, ...linkStyle(node.url), text: node.alt || node.url }]
     case 'imageReference':
       return [{ ...style, text: node.alt ?? '' }]
@@ -102,10 +114,40 @@ function linkStyle(url: string): RunStyle {
 }
 
 function paragraph(children: Array<PhrasingContent>, ctx: Ctx): Content {
-  return {
-    text: runs(children),
-    margin: [0, 0, 0, ctx.tight ? 2 : 8],
+  const margin: [number, number, number, number] = [0, 0, 0, ctx.tight ? 2 : 8]
+  // pdfmake can't put a picture inside text: the paragraph is cut around its
+  // stored ones. Those on the web stay links.
+  const parts: Array<Content> = []
+  let text: Array<PhrasingContent> = []
+  const endText = () => {
+    const isBlank = text.every(
+      (n) => n.type === 'break' || (n.type === 'text' && !n.value.trim()),
+    )
+    if (!isBlank) parts.push({ text: runs(text), margin })
+    text = []
   }
+  for (const node of children) {
+    const id = node.type === 'image' ? imageIdOf(node.url) : null
+    const image = id ? ctx.images.get(id) : undefined
+    if (!image) {
+      text.push(node)
+      continue
+    }
+    endText()
+    const scale = Math.min(
+      PX_TO_PT,
+      IMAGE_WIDTH / image.width,
+      IMAGE_HEIGHT / image.height,
+    )
+    parts.push({
+      image: image.data,
+      width: image.width * scale,
+      height: image.height * scale,
+      margin: [0, 2, 0, 8],
+    })
+  }
+  endText()
+  return parts
 }
 
 function checkbox(checked: boolean): Column {
@@ -141,8 +183,13 @@ function checkbox(checked: boolean): Column {
   }
 }
 
-function listItem(item: ListItem, parent: List, hasTasks: boolean): Content {
-  const ctx = { tight: parent.spread !== true && item.spread !== true }
+function listItem(
+  item: ListItem,
+  parent: List,
+  hasTasks: boolean,
+  { images }: Ctx,
+): Content {
+  const ctx = { images, tight: parent.spread !== true && item.spread !== true }
   const body = item.children.map((child) => block(child, ctx))
   if (!hasTasks) return body
   if (item.checked === null || item.checked === undefined) {
@@ -167,11 +214,11 @@ function listItem(item: ListItem, parent: List, hasTasks: boolean): Content {
   }
 }
 
-function list(node: List): Content {
+function list(node: List, ctx: Ctx): Content {
   const hasTasks = node.children.some(
     (item) => item.checked !== null && item.checked !== undefined,
   )
-  const items = node.children.map((item) => listItem(item, node, hasTasks))
+  const items = node.children.map((item) => listItem(item, node, hasTasks, ctx))
   const margin: [number, number, number, number] = [0, 0, 0, 8]
   if (node.ordered) {
     return { ol: items, start: node.start ?? 1, margin }
@@ -224,7 +271,7 @@ function block(
         outline: true,
       }
     case 'list':
-      return list(node)
+      return list(node, ctx)
     case 'blockquote':
       return {
         table: {
@@ -322,6 +369,7 @@ const edited = new Intl.DateTimeFormat(undefined, {
 export function notePdfDefinition(
   note: Note,
   path: Array<string>,
+  images: Map<string, JpegImage>,
 ): TDocumentDefinitions {
   const tree = fromMarkdown(plainReferences(note.body), {
     extensions: [gfm()],
@@ -353,7 +401,7 @@ export function notePdfDefinition(
             margin: [0, 0, 0, 18],
           }
         : [],
-      tree.children.map((node) => block(node, { tight: false })),
+      tree.children.map((node) => block(node, { tight: false, images })),
     ],
     footer: (page, pages) =>
       pages > 1

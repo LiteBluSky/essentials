@@ -186,6 +186,7 @@ function Home() {
     onPaste: clipboard.paste,
     onCancelCut: clipboard.cancel,
     onToggleFavorite: toggleFavorite,
+    onPreview: (linkId) => openEditor({ kind: 'view-link', linkId }),
     onOpenFavorite: (index) => {
       const link = favorites.at(index)
       if (!link) return
@@ -316,9 +317,11 @@ function Home() {
 
       <EditorDialogs
         tree={tree}
+        links={data.links}
         state={editor}
         open={editorOpen}
         onOpenChange={setEditorOpen}
+        onChange={openEditor}
       />
       <GlobalSearch
         open={globalSearch.open}

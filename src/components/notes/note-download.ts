@@ -4,6 +4,7 @@ import {
   noteMarkdown,
   notePdfDefinition,
 } from '@/lib/notes/note-file'
+import { imageDataUrls, imageIds, imageJpegs, imageUrl } from '@/lib/images'
 
 function save(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob)
@@ -14,9 +15,15 @@ function save(blob: Blob, fileName: string) {
   URL.revokeObjectURL(url)
 }
 
-export function downloadMarkdown(note: Note) {
+/** Its stored pictures go inside the file, so it stands on its own. */
+export async function downloadMarkdown(note: Note) {
+  let text = noteMarkdown(note)
+  const images = await imageDataUrls(imageIds(note.body))
+  for (const [id, dataUrl] of Object.entries(images)) {
+    text = text.replaceAll(imageUrl(id), dataUrl)
+  }
   save(
-    new Blob([noteMarkdown(note)], { type: 'text/markdown;charset=utf-8' }),
+    new Blob([text], { type: 'text/markdown;charset=utf-8' }),
     `${noteFileName(note)}.md`,
   )
 }
@@ -46,6 +53,9 @@ export async function downloadPdf(note: Note, path: Array<string>) {
     throw error
   })
   const pdfMake = await pdfMakeReady
-  const blob = await pdfMake.createPdf(notePdfDefinition(note, path)).getBlob()
+  const images = await imageJpegs(imageIds(note.body))
+  const blob = await pdfMake
+    .createPdf(notePdfDefinition(note, path, images))
+    .getBlob()
   save(blob, `${noteFileName(note)}.pdf`)
 }

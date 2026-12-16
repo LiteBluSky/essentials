@@ -1,6 +1,7 @@
 import {
   ChevronDownIcon,
   ExternalLinkIcon,
+  EyeIcon,
   ChevronRightIcon,
   CopyIcon,
   FolderIcon,
@@ -434,6 +435,13 @@ export function LinkMenuItems({
           <ExternalLinkIcon />
           Open link
           <MenuShortcut id="tree.open" />
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => onEdit({ kind: 'view-link', linkId: link.id })}
+        >
+          <EyeIcon />
+          Preview…
+          <MenuShortcut id="bookmarks.preview" />
         </DropdownMenuItem>
         <DropdownMenuItem
           onClick={() =>

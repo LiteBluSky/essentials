@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { scaledCanvas, toBlob } from '@/lib/canvas'
+
 // Files given to Jarvis (dropped on, pasted into or picked from the chat box
 // / Ask Jarvis field) as context for this one request: a receipt, a PDF, a
 // photo of a business card, a CSV… Jarvis reads them and puts what's in them
@@ -170,20 +172,10 @@ async function readImage(
     bitmap.close()
     return { mediaType: file.type, data: base64(await file.arrayBuffer()) }
   }
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error("Couldn't read the image")
   // JPEG has no transparency: white behind it, like paper.
-  context.fillStyle = '#fff'
-  context.fillRect(0, 0, canvas.width, canvas.height)
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  const canvas = scaledCanvas(bitmap, MAX_IMAGE_EDGE, '#fff')
   bitmap.close()
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, 'image/jpeg', 0.85),
-  )
-  if (!blob) throw new Error("Couldn't read the image")
+  const blob = await toBlob(canvas, 'image/jpeg', 0.85)
   return { mediaType: 'image/jpeg', data: base64(await blob.arrayBuffer()) }
 }
 

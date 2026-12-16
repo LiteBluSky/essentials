@@ -26,6 +26,7 @@ import type {
   MoveInput,
 } from '@/lib/bookmarks/schemas'
 import { reorderIds } from '@/lib/bookmarks/tree'
+import { ensureImages, purgeImages } from './images.server'
 
 // Server-only DB helpers. Only import from *.functions.ts.
 
@@ -143,6 +144,7 @@ async function binnedLinks(rows: Array<Link>) {
     title: link.title,
     url: link.url,
     description: link.description,
+    image: link.image,
     folderId: link.folderId,
     folderPath: pathOf(link.folderId),
     createdAt: link.createdAt,
@@ -178,6 +180,7 @@ export async function removeFolder(id: number) {
 
 export async function insertLink(input: LinkInput) {
   await assertFolderExists(input.folderId)
+  if (input.image) await ensureImages([input.image])
   const position = await nextLinkPosition(input.folderId)
   const [row] = await db
     .insert(links)
@@ -200,6 +203,7 @@ export async function editLink(id: number, input: LinkInput) {
       .where(eq(links.id, id))
   ).at(0)
   if (!existing) throw new Error('Link not found')
+  if (input.image) await ensureImages([input.image])
 
   const moved = existing.folderId !== input.folderId
   await db
@@ -229,6 +233,7 @@ export async function removeLink(id: number) {
 
 async function purgeBin() {
   await db.delete(linksBin).where(lt(linksBin.deletedAt, binCutoff()))
+  await purgeImages()
 }
 
 export async function loadBin() {
@@ -264,6 +269,7 @@ export async function restoreLink(id: number) {
         title: row.title,
         url: row.url,
         description: row.description,
+        image: row.image,
         folderId,
         position,
         createdAt: row.createdAt,
@@ -421,6 +427,7 @@ export async function importFile(file: BookmarksFile) {
           title: link.title || titleFromUrl(link.url),
           url: link.url,
           description: link.description || null,
+          image: link.image ?? null,
           folderId,
           position: start + i,
           favoritePosition: favorites.positions.get(link) ?? null,

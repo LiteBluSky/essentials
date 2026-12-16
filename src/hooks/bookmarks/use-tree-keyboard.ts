@@ -17,6 +17,7 @@ import { isShortcut, shortcutKey } from '@/lib/shortcuts'
 //   d      delete the hovered row (or the focused one), after confirming
 //   x      cut the focused link   p  paste it here   Esc  cancel the cut
 //   F      add/remove the hovered (or focused) link as a favourite
+//   i      preview the hovered (or focused) link, in the grid too
 //   1-9    open that favourite in a new tab
 //   /      focus search       q  clear the search
 //   ?      show keyboard shortcuts
@@ -32,6 +33,8 @@ const HELP = 'help'
 
 const ITEM = '[data-tree-item]'
 const HOVERED_ROW = '[data-tree-row]:hover'
+/** A link's tile in the grid (components/folder-explorer.tsx). */
+const TILE = '[data-link-id]'
 const GG_TIMEOUT_MS = 500
 
 function isTyping(target: EventTarget | null) {
@@ -56,6 +59,7 @@ export function useTreeKeyboard({
   onPaste,
   onCancelCut,
   onToggleFavorite,
+  onPreview,
   onOpenFavorite,
   enabled,
 }: {
@@ -77,6 +81,7 @@ export function useTreeKeyboard({
   /** Returns whether there was a cut to cancel. */
   onCancelCut: () => boolean
   onToggleFavorite: (linkId: number) => void
+  onPreview: (linkId: number) => void
   /** `index` is 0-based (key 1 = 0). */
   onOpenFavorite: (index: number) => void
   enabled: boolean
@@ -95,6 +100,7 @@ export function useTreeKeyboard({
     onPaste,
     onCancelCut,
     onToggleFavorite,
+    onPreview,
     onOpenFavorite,
   }
   const latest = useRef(callbacks)
@@ -292,6 +298,19 @@ export function useTreeKeyboard({
           if (target?.dataset.kind !== 'link') return
           handled()
           cb.onToggleFavorite(Number(target.dataset.id))
+          return
+        }
+        case 'i': {
+          const tile =
+            document.querySelector<HTMLElement>(`${TILE}:hover`) ??
+            active?.closest<HTMLElement>(TILE)
+          const row = pointed()
+          const linkId =
+            tile?.dataset.linkId ??
+            (row?.dataset.kind === 'link' ? row.dataset.id : undefined)
+          if (!linkId) return
+          handled()
+          cb.onPreview(Number(linkId))
           return
         }
         case 'p':

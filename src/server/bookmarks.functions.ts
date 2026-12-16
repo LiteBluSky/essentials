@@ -27,6 +27,7 @@ import {
   restoreLink,
   setFavorite,
 } from './bookmarks.server'
+import { readLinkPreview } from './web-page.server'
 
 // No auth by design: the app only listens on localhost (see CLAUDE.md).
 
@@ -70,6 +71,12 @@ export const deleteLink = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     await removeLink(data.id)
   })
+
+/** "Get preview" in the link form: the site's title, description and
+ * picture, fetched once, only when asked. */
+export const fetchLinkPreview = createServerFn({ method: 'POST' })
+  .validator(linkInput.pick({ url: true }))
+  .handler(({ data }) => readLinkPreview(data.url))
 
 export const favoriteLink = createServerFn({ method: 'POST' })
   .validator(favoriteInput)

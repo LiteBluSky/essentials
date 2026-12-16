@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { folderColor } from '@/lib/folder-colors'
+import { IMAGE_ID, importedImages } from '@/lib/images'
 
 // Shared between TanStack Form validators and server-function validators.
 
@@ -28,6 +29,8 @@ export const linkInput = z.object({
     .max(2048, 'URL is too long'),
   description: z.string().trim().max(1000, 'Keep it under 1000 characters'),
   folderId: id.nullable(),
+  // Its picture's id (lib/images.ts); null = none, left out = as it was.
+  image: z.string().regex(IMAGE_ID).nullable().optional(),
 })
 export type LinkInput = z.infer<typeof linkInput>
 
@@ -56,6 +59,7 @@ export const EXPORT_FORMAT = 1
 
 const exportLink = linkInput.pick({ title: true, url: true }).extend({
   description: linkInput.shape.description.optional(),
+  image: z.string().regex(IMAGE_ID).optional(),
   // Favourite rank (1 = key 1). Imported ones go after existing favourites.
   favorite: z.number().int().min(1).max(MAX_FAVORITES).optional(),
 })
@@ -78,5 +82,6 @@ export const bookmarksFile = z.object({
   format: z.literal(EXPORT_FORMAT),
   folders: z.array(exportFolder).default([]),
   links: z.array(exportLink).default([]),
+  images: importedImages,
 })
 export type BookmarksFile = z.infer<typeof bookmarksFile>

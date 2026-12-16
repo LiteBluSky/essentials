@@ -6,10 +6,13 @@ import { isIP } from 'node:net'
 // it's no background outside call. Fetched once, with no cookies, turned
 // into plain text for the model. Addresses on this machine or the LAN are
 // refused, so a page (or a prompt it contains) can't make the server probe
-// the home network.
+// the home network. Also a link's "Get preview" (`readLinkPreview`), just as
+// much on request only.
 
 const TIMEOUT_MS = 15_000
 const MAX_BYTES = 3_000_000
+/** A preview picture bigger than this isn't taken. */
+const MAX_IMAGE_BYTES = 10_000_000
 const MAX_TEXT_CHARS = 20_000
 const MAX_LINKS = 40
 const MAX_REDIRECTS = 5
@@ -66,9 +69,9 @@ async function assertPublic(url: URL) {
     throw new Error('Pages on this machine or the local network are not read')
 }
 
-/** The body as text, at most MAX_BYTES of it. */
-async function readCapped(res: Response) {
-  if (!res.body) return ''
+/** The body's bytes, stopping once there are `max` of them. */
+async function readBytes(res: Response, max: number) {
+  if (!res.body) return Buffer.alloc(0)
   const reader = res.body.getReader()
   const chunks: Array<Uint8Array> = []
   let size = 0
@@ -77,11 +80,17 @@ async function readCapped(res: Response) {
     if (done) break
     chunks.push(value)
     size += value.byteLength
-    if (size >= MAX_BYTES) {
+    if (size >= max) {
       await reader.cancel()
       break
     }
   }
+  return Buffer.concat(chunks)
+}
+
+/** The body as text, at most MAX_BYTES of it. */
+async function readCapped(res: Response) {
+  const bytes = await readBytes(res, MAX_BYTES)
   const charset = /charset=([\w-]+)/i.exec(
     res.headers.get('content-type') ?? '',
   )?.[1]
@@ -91,7 +100,7 @@ async function readCapped(res: Response) {
   } catch {
     decoder = new TextDecoder('utf-8')
   }
-  return decoder.decode(Buffer.concat(chunks))
+  return decoder.decode(bytes)
 }
 
 const ENTITIES: Record<string, string> = {
@@ -129,17 +138,21 @@ function decode(text: string) {
 
 const clean = (text: string) => decode(text).replace(/\s+/g, ' ').trim()
 
+/** What a page's `<meta>` tag called `name` says ('' = not there). */
+function metaContent(html: string, name: string) {
+  const tag = new RegExp(
+    `<meta[^>]+(?:name|property)=["']${name}["'][^>]*>`,
+    'i',
+  ).exec(html)?.[0]
+  const content = /content=(?:"([^"]*)"|'([^']*)')/i.exec(tag ?? '')
+  return clean(content?.[1] || content?.[2] || '')
+}
+
 /** Title, description, readable text and links of an HTML page. */
 export function htmlToPage(html: string, base: URL): Omit<WebPage, 'url'> {
   const title = clean(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '')
-  const meta = (name: string) =>
-    new RegExp(`<meta[^>]+(?:name|property)=["']${name}["'][^>]*>`, 'i').exec(
-      html,
-    )?.[0]
-  const metaTag = meta('description') ?? meta('og:description') ?? ''
-  const description = clean(
-    /content=["']([^"']*)["']/i.exec(metaTag)?.[1] ?? '',
-  )
+  const description =
+    metaContent(html, 'description') || metaContent(html, 'og:description')
 
   let body = html
     .replace(/<!--[\s\S]*?-->/g, ' ')
@@ -188,10 +201,10 @@ export function htmlToPage(html: string, base: URL): Omit<WebPage, 'url'> {
   return { title, description, text, links }
 }
 
-/** Fetch `raw` and return it as text for the model. Throws a readable
- * error (bad URL, a local address, not a page, HTTP error, timeout). */
-export async function readWebPage(raw: string): Promise<WebPage> {
-  let url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`)
+/** Fetches a public address (no cookies, every redirect checked too).
+ * Throws a readable error (a local address, HTTP error, timeout). */
+async function fetchPublic(start: URL, accept: string) {
+  let url = start
   let res: Response | undefined
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     await assertPublic(url)
@@ -201,7 +214,7 @@ export async function readWebPage(raw: string): Promise<WebPage> {
       headers: {
         'user-agent':
           'Mozilla/5.0 (compatible; personal-assistant page reader)',
-        accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5',
+        accept,
       },
     })
     const location = res.headers.get('location')
@@ -218,6 +231,51 @@ export async function readWebPage(raw: string): Promise<WebPage> {
     await res.body?.cancel()
     throw new Error(`The site answered ${res.status} ${res.statusText}`.trim())
   }
+  return { res, url }
+}
+
+const PAGE_TYPES = 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5'
+
+/** A link's "Get preview": what its page says about itself and the picture
+ * it offers for previews (as base64; the browser compresses it). Null
+ * picture: it has none, or it couldn't be fetched. */
+export async function readLinkPreview(raw: string) {
+  const { res, url } = await fetchPublic(new URL(raw), PAGE_TYPES)
+  const html = await readCapped(res)
+  const { title, description } = htmlToPage(html, url)
+  const address =
+    metaContent(html, 'og:image') ||
+    metaContent(html, 'og:image:url') ||
+    metaContent(html, 'twitter:image')
+  let image: { type: string; data: string } | null = null
+  if (address) {
+    try {
+      const picture = await fetchPublic(new URL(address, url), 'image/*')
+      const bytes = await readBytes(picture.res, MAX_IMAGE_BYTES)
+      if (bytes.length && bytes.length < MAX_IMAGE_BYTES) {
+        image = {
+          type: picture.res.headers.get('content-type')?.split(';')[0] ?? '',
+          data: bytes.toString('base64'),
+        }
+      }
+    } catch (error) {
+      console.error(`Couldn't fetch the picture of ${url.href}:`, error)
+    }
+  }
+  return {
+    title: title || metaContent(html, 'og:title'),
+    description,
+    image,
+  }
+}
+
+/** Fetch `raw` and return it as text for the model. Throws a readable
+ * error (bad URL, a local address, not a page, HTTP error, timeout). */
+export async function readWebPage(raw: string): Promise<WebPage> {
+  const { res, url } = await fetchPublic(
+    new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`),
+    PAGE_TYPES,
+  )
   const type = (res.headers.get('content-type') ?? '').toLowerCase()
   const body = await readCapped(res)
   const cut = (text: string) =>
