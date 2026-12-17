@@ -233,10 +233,11 @@ function CalendarBody({
             variant="ghost"
             size="icon"
             aria-label="Open in Calendar"
-            className="sm:mr-auto"
+            className="max-sm:w-full max-sm:gap-1.5 sm:mr-auto"
             onClick={() => onOpenCalendar(date)}
           >
             <CalendarDaysIcon />
+            <span className="sm:hidden">Open in Calendar</span>
           </Button>
         </Hint>
         <Button variant="outline" onClick={() => onShowDay(date)}>

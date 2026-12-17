@@ -1,5 +1,4 @@
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
-import { useState } from 'react'
 
 import { Hint } from '@/components/hint'
 import { DockActions } from '@/components/mobile-dock'
@@ -17,6 +16,7 @@ import type { ShortcutId } from '@/lib/shortcuts'
  */
 export function MonthSwitcher({
   label,
+  shortLabel,
   onPrev,
   onNext,
   onToday,
@@ -27,6 +27,8 @@ export function MonthSwitcher({
   after,
 }: {
   label: string
+  /** Phones, where it's the page's title (Calendar): "Dec 2026". */
+  shortLabel?: string
   onPrev: () => void
   onNext: () => void
   onToday: () => void
@@ -40,18 +42,12 @@ export function MonthSwitcher({
   after?: React.ReactNode
 }) {
   const keyLabel = useShortcutLabels()
-  // One height for all three, on phones finger-sized (h-9) with the arrows
+  // One height for all three, on phones finger-sized (h-10) with the arrows
   // a little wider than tall, so ‹ Today › reads as one even control.
-  const arrow = 'h-8 w-9 max-lg:h-9! max-lg:w-11!'
-  // Once the dock has the phones' copy, the header's is for desktop only.
-  const [docked, setDocked] = useState(false)
+  const arrow = 'h-8 w-9 max-lg:h-10! max-lg:w-12!'
+  // The dock has the phones' copy; the page's is for desktop only.
   const buttons = (inDock: boolean) => (
-    <div
-      className={cn(
-        'flex items-center gap-2',
-        !inDock && docked && 'max-lg:hidden',
-      )}
-    >
+    <div className={cn('flex items-center gap-2', !inDock && 'max-lg:hidden')}>
       <ButtonGroup aria-label={unit === 'day' ? 'Day' : 'Month'}>
         <Hint label={`Previous ${unit} (${keyLabel(keys.prev)})`}>
           <Button
@@ -67,7 +63,7 @@ export function MonthSwitcher({
         <Button
           variant="outline"
           disabled={todayDisabled}
-          className="h-8 max-lg:h-9! max-lg:px-3"
+          className="h-8 max-lg:h-10! max-lg:px-4"
           onClick={onToday}
         >
           {todayLabel}
@@ -89,9 +85,25 @@ export function MonthSwitcher({
   )
   return (
     <>
-      <h1 className="min-w-0 truncate text-lg font-medium">{label}</h1>
+      <h1
+        className={cn(
+          'min-w-0 truncate text-lg font-medium',
+          // A page's title looks like every other app's (AppHeader).
+          shortLabel !== undefined &&
+            'max-lg:text-2xl max-lg:font-semibold max-lg:tracking-tight',
+        )}
+      >
+        {shortLabel === undefined ? (
+          label
+        ) : (
+          <>
+            <span className="sm:hidden">{shortLabel}</span>
+            <span className="max-sm:hidden">{label}</span>
+          </>
+        )}
+      </h1>
       {buttons(false)}
-      <DockActions onReady={setDocked}>{buttons(true)}</DockActions>
+      <DockActions>{buttons(true)}</DockActions>
     </>
   )
 }

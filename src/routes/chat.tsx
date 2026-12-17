@@ -360,7 +360,12 @@ function ChatPage() {
   const empty = !shown.length && !pending
 
   return (
-    <main className="mx-auto flex h-dvh w-full max-w-5xl flex-col gap-4 px-4 pt-8 pb-4 lg:pb-8">
+    // `data-chat`: above the phone's keyboard while typing (styles.css).
+    <main
+      data-chat
+      data-fit
+      className="mx-auto flex h-dvh w-full max-w-5xl flex-col gap-4 px-4 pt-8 pb-4 lg:pb-8"
+    >
       <AppHeader
         actions={
           <HeaderButton

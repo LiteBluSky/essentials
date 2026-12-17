@@ -279,7 +279,7 @@ function TaskView({
         <Button
           variant="destructive"
           aria-label="Delete"
-          className="mr-auto max-lg:w-8 max-lg:p-0!"
+          className="mr-auto max-lg:w-10 max-lg:p-0!"
           onClick={() => onDelete(task)}
         >
           <Trash2Icon data-icon="inline-start" />

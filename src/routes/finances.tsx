@@ -42,6 +42,7 @@ import { UNCATEGORIZED } from '@/lib/finances/categories'
 import { addMonth, monthLabel, monthOf } from '@/lib/finances/money'
 import { monthTotals } from '@/lib/finances/summary'
 import { assistantEnabledQueryOptions } from '@/server/assistant.functions'
+import { databasesQueryOptions } from '@/server/databases.functions'
 import {
   categorizeFinanceEntries,
   financesQueryOptions,
@@ -60,6 +61,8 @@ export const Route = createFileRoute('/finances')({
     Promise.all([
       context.queryClient.ensureQueryData(financesQueryOptions),
       context.queryClient.ensureQueryData(assistantEnabledQueryOptions),
+      // The phones' dock shows the database in use on every page.
+      context.queryClient.ensureQueryData(databasesQueryOptions),
     ]),
   head: () => ({ meta: [{ title: `Finances · ${APP_NAME}` }] }),
   component: FinancesPage,
@@ -287,7 +290,7 @@ function FinancesPage() {
                 <EmptyDescription>
                   {past && month !== data.openMonth
                     ? 'Nothing was recorded that month.'
-                    : 'Press Add (or a) to note what you spend, or what comes in.'}
+                    : 'Add what you spend, or what comes in.'}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>

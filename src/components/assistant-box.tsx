@@ -7,7 +7,7 @@ import {
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { format } from 'date-fns'
 import { ArrowUpIcon, SquareIcon } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import {
   useDesktopAssistant,
@@ -40,6 +40,7 @@ import type {
   ChangeSummary,
 } from '@/lib/assistant'
 import { requestOpen } from '@/lib/global-search'
+import { cn } from '@/lib/utils'
 import type { SearchTarget } from '@/lib/global-search'
 import { useMentionTarget } from '@/lib/jarvis-mention'
 import {
@@ -114,17 +115,27 @@ export function PhoneAssistant() {
   return (
     <div className="lg:hidden">
       <MobileDock>
-        {available && !onChat && <AssistantField enabled={phone} />}
+        {available && !onChat ? (
+          <AssistantField enabled={phone} inDock />
+        ) : null}
       </MobileDock>
     </div>
   )
 }
 
-function AssistantField({ enabled }: { enabled: boolean }) {
+function AssistantField({
+  enabled,
+  inDock = false,
+}: {
+  enabled: boolean
+  /** Phones' dock: one line until it's used. */
+  inDock?: boolean
+}) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const openInProfile = useOpenInProfile()
   const ref = useRef<HTMLTextAreaElement>(null)
+  const focus = useHeldFocus()
   // The draft and the running request are in Jarvis's store
   // (stores/jarvis.ts): switching apps remounts this field, and it comes
   // back as it was (text, files, still thinking).
@@ -454,9 +465,23 @@ function AssistantField({ enabled }: { enabled: boolean }) {
   // Laid out exactly like Chat's box (ChatComposer): the field, then a row
   // with the mic and the send button. On phones it floats at the bottom
   // (in PhoneAssistant's MobileDock).
+  // There it rests as a single line, to leave the page its room, and opens
+  // (its buttons show) once it's tapped or has something going on.
+  const open =
+    !inDock ||
+    focus.within ||
+    !!text ||
+    webSearch ||
+    pending ||
+    attachments.files.length > 0 ||
+    attachments.reading ||
+    dictation.listening ||
+    voice.state !== 'idle'
   const field = (
     <form
       className="relative"
+      data-jarvis-typing={(inDock && focus.within) || undefined}
+      {...focus.props}
       onSubmit={(e) => {
         e.preventDefault()
         send()
@@ -466,9 +491,13 @@ function AssistantField({ enabled }: { enabled: boolean }) {
         <InputGroupTextarea
           ref={ref}
           rows={1}
-          className="max-h-48 min-h-10 overflow-y-auto"
+          className="max-h-48 min-h-10 overflow-y-auto max-lg:min-h-11 max-lg:px-3.5 max-lg:py-2.5"
           aria-label={`Ask ${ASSISTANT_NAME}: a task, a reminder, a note or a question`}
-          placeholder={`Ask ${ASSISTANT_NAME} anything… (@ links to an item)`}
+          placeholder={
+            open
+              ? `Ask ${ASSISTANT_NAME} anything… (@ links to an item)`
+              : `Ask ${ASSISTANT_NAME} anything…`
+          }
           enterKeyHint="send"
           value={text}
           disabled={pending}
@@ -535,7 +564,12 @@ function AssistantField({ enabled }: { enabled: boolean }) {
         {/* The same bottom row as Chat's box. */}
         <InputGroupAddon
           align="block-end"
-          className="p-2 max-lg:[&_button]:size-9"
+          // Closed, it keeps its place in the page (no height), so the
+          // bottom bar's mic still finds the one in it (lib/mic.ts).
+          className={cn(
+            'p-2 max-lg:[&_button]:size-10',
+            !open && 'invisible h-0 overflow-hidden p-0',
+          )}
         >
           {!text &&
             !pending &&
@@ -598,6 +632,28 @@ function AssistantField({ enabled }: { enabled: boolean }) {
     </form>
   )
   return field
+}
+
+/** Whether the focus is inside, letting go a moment late: a tap on one of
+ * the field's buttons may take the focus off the text first, and the row
+ * must still be there when the tap lands. */
+function useHeldFocus() {
+  const [within, setWithin] = useState(false)
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  return {
+    within,
+    props: {
+      onFocus: () => {
+        window.clearTimeout(timer.current)
+        setWithin(true)
+      },
+      onBlur: () => {
+        window.clearTimeout(timer.current)
+        timer.current = window.setTimeout(() => setWithin(false), 250)
+      },
+    },
+  }
 }
 
 /** "Deleted note “X”", "Changed task “Y” · renamed", at most 5 lines. */

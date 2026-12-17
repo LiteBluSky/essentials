@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 
 import { ReferenceAutocomplete } from '@/components/reference-autocomplete'
+import { useFocusFirst } from '@/components/responsive-dialog'
 import { AutosaveFooter } from '@/components/autosave-status'
 import {
   Field,
@@ -54,6 +55,7 @@ export function LinkForm({
   folderOptions: Array<FolderOption>
   onDone: () => void
 }) {
+  const focusFirst = useFocusFirst(!!link)
   const queryClient = useQueryClient()
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
   const images = useImageUpload()
@@ -171,7 +173,7 @@ export function LinkForm({
                   id={field.name}
                   name={field.name}
                   type="url"
-                  autoFocus
+                  autoFocus={focusFirst}
                   autoComplete="off"
                   placeholder="https://"
                   value={field.state.value}

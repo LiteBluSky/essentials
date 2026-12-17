@@ -336,7 +336,10 @@ function NoteRow({
         onClick={() => onEdit({ kind: 'note', mode: 'view', noteId: note.id })}
       >
         <FileTextIcon data-icon="inline-start" />
-        <span className="truncate">{noteLabel(note)}</span>
+        {/* Phones: the name first, what's left for the rest. */}
+        <span className="truncate max-lg:max-w-full max-lg:shrink-0">
+          {noteLabel(note)}
+        </span>
         {note.title && (
           <span className="truncate text-muted-foreground">
             {noteSnippet(note.body, 80)}

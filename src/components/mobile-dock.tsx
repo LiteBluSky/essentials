@@ -18,7 +18,10 @@ import { cn } from '@/lib/utils'
  * __root.tsx), then the apps (`PhoneNav`: icons in `APPS` order, a big mic in the middle)
  * and the app footer (database in use, version), so they're always in view.
  * A page's own controls that the thumb should reach (‹ Today › in Calendar
- * and Finances) go in its first row through `DockActions`.
+ * and Finances) go in its first row through `DockActions`, its New button
+ * next to the field through `DockNew` (without a field it floats just above
+ * the dock). While the field is typed in, the dock sits on the phone's
+ * keyboard with just the field in it (`data-keyboard`, styles.css).
  */
 export function MobileDock({ children }: { children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -33,7 +36,10 @@ export function MobileDock({ children }: { children: React.ReactNode }) {
       el.toggleAttribute('data-covering', below > 1)
     }
     const update = () => {
-      root.style.setProperty('--dock-height', `${el.offsetHeight}px`)
+      // On the keyboard it's only the field: the page behind keeps its room.
+      if (!root.hasAttribute('data-keyboard')) {
+        root.style.setProperty('--dock-height', `${el.offsetHeight}px`)
+      }
       covering()
     }
     const observer = new ResizeObserver(update)
@@ -71,7 +77,22 @@ export function MobileDock({ children }: { children: React.ReactNode }) {
         data-dock-actions
         className="mb-2 flex items-center justify-center gap-2 empty:hidden lg:hidden"
       />
-      {children}
+      {/* The field, and the page's New button beside it: out of the way
+          while the field is typed in (`data-jarvis-typing`). */}
+      <div
+        data-dock-row
+        className="group/dock-row flex items-end gap-2 max-lg:empty:hidden"
+      >
+        {children && <div className="min-w-0 flex-1">{children}</div>}
+        <div
+          data-dock-new
+          data-floating={!children || undefined}
+          className={cn(
+            'shrink-0 empty:hidden group-has-data-jarvis-typing/dock-row:hidden lg:hidden',
+            !children && 'absolute right-4 bottom-full mb-3',
+          )}
+        />
+      </div>
       <PhoneNav />
       <AppFooter inDock />
     </div>
@@ -81,23 +102,22 @@ export function MobileDock({ children }: { children: React.ReactNode }) {
 /**
  * Puts a page's controls at the bottom of the screen on phones, in the
  * dock's first row (above the Jarvis field), where the thumb reaches them.
- * Renders nothing until the dock is there (`ready` tells the page, so it
- * can keep its own copy shown meanwhile, e.g. while server-rendered).
+ * Renders nothing until the dock is there (after hydration).
  */
-export function DockActions({
-  children,
-  onReady,
-}: {
-  children: React.ReactNode
-  onReady?: (ready: boolean) => void
-}) {
+export function DockActions({ children }: { children: React.ReactNode }) {
+  return useDockSlot('[data-dock-actions]', children)
+}
+
+/** Puts a page's New button in the dock on phones, next to the Jarvis
+ * field, in the thumb's reach (`NewItemButton` does it). */
+export function DockNew({ children }: { children: React.ReactNode }) {
+  return useDockSlot('[data-dock-new]', children)
+}
+
+function useDockSlot(selector: string, children: React.ReactNode) {
   const [target, setTarget] = useState<Element | null>(null)
   useEffect(() => {
-    const found = document.querySelector('[data-dock-actions]')
-    setTarget(found)
-    onReady?.(!!found)
-    return () => onReady?.(false)
-    // Once, on mount.
-  }, [])
+    setTarget(document.querySelector(selector))
+  }, [selector])
   return target ? createPortal(children, target) : null
 }

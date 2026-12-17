@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 
 import { ReferenceAutocomplete } from '@/components/reference-autocomplete'
+import { useFocusFirst } from '@/components/responsive-dialog'
 import { AutosaveFooter } from '@/components/autosave-status'
 import {
   Field,
@@ -70,6 +71,7 @@ export function ContactForm({
   folderOptions: Array<FolderOption>
   onDone: (contactId: number) => void
 }) {
+  const focusFirst = useFocusFirst(!!contact)
   const queryClient = useQueryClient()
   const contextRef = useRef<HTMLTextAreaElement>(null)
   const defaultValues: ContactInput = {
@@ -139,8 +141,9 @@ export function ContactForm({
                     name={field.name}
                     type={spec.type}
                     inputMode={spec.inputMode}
-                    autoFocus={spec.name === 'name'}
+                    autoFocus={focusFirst && spec.name === 'name'}
                     autoComplete={spec.autoComplete}
+                    autoCapitalize={spec.name === 'name' ? 'words' : undefined}
                     placeholder={spec.placeholder}
                     value={field.state.value}
                     onBlur={field.handleBlur}

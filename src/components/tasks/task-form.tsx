@@ -6,6 +6,7 @@ import { useRef, useState } from 'react'
 
 import { ReferenceAutocomplete } from '@/components/reference-autocomplete'
 import { Button } from '@/components/ui/button'
+import { useFocusFirst } from '@/components/responsive-dialog'
 import { AutosaveFooter } from '@/components/autosave-status'
 import {
   Field,
@@ -61,6 +62,7 @@ export function TaskForm({
   /** Called with the saved task's id. */
   onDone: (id: number) => void
 }) {
+  const focusFirst = useFocusFirst(!!task)
   const descriptionRef = useRef<HTMLTextAreaElement>(null)
   const queryClient = useQueryClient()
   // Due: a day (none = not due) and an optional time (else 09:00).
@@ -134,7 +136,7 @@ export function TaskForm({
                 <Input
                   id={field.name}
                   name={field.name}
-                  autoFocus
+                  autoFocus={focusFirst}
                   autoComplete="off"
                   placeholder="What needs doing?"
                   value={field.state.value}

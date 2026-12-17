@@ -7,6 +7,7 @@ import { toast } from '@/components/ui/toast'
 import type { CalendarEvent } from '@/db/schema'
 import type { CalendarColor } from '@/lib/calendar/colors'
 import { isoDay, parseDay } from '@/lib/calendar/layout'
+import { dropTouchClick } from '@/lib/touch-click'
 import { calendarQueryOptions, updateEvent } from '@/server/calendar.functions'
 
 // Moving and resizing the Calendar's strips with the pointer. A task's
@@ -327,7 +328,7 @@ export function useStripEdit({
     id: number,
   ) => {
     if (e.pointerType !== 'touch') return
-    const { clientX: x, clientY: y } = e
+    const { clientX: x, clientY: y, target } = e
     timers.current = [
       setTimeout(() => {
         const p = press.current
@@ -342,6 +343,7 @@ export function useStripEdit({
         if (!p || p.moved) return
         end()
         if (kind === 'event') setSelectedId(id)
+        dropTouchClick(target)
         setMenu({ kind, id, x, y })
         buzz(15)
       }, MENU_MS),

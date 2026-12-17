@@ -14,6 +14,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  useFocusFirst,
 } from '@/components/responsive-dialog'
 import { AlertDialog, AlertDialogContent } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
@@ -156,6 +157,7 @@ function BlockForm({
 }) {
   const queryClient = useQueryClient()
   const block = editor.mode === 'edit' ? editor.block : null
+  const focusFirst = useFocusFirst(block !== null)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const form = useForm({
@@ -233,7 +235,7 @@ function BlockForm({
                 <Input
                   id={field.name}
                   name={field.name}
-                  autoFocus
+                  autoFocus={focusFirst}
                   autoComplete="off"
                   placeholder="What’s it for?"
                   value={field.state.value}

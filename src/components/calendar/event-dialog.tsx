@@ -16,6 +16,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  useFocusFirst,
 } from '@/components/responsive-dialog'
 import {
   Field,
@@ -132,6 +133,7 @@ function EventForm({
 }) {
   const queryClient = useQueryClient()
   const event = editor.mode === 'edit' ? editor.event : null
+  const focusFirst = useFocusFirst(event !== null)
   const profile = editor.mode === 'edit' ? editor.profile : undefined
   const [confirmDelete, setConfirmDelete] = useState(false)
 
@@ -208,7 +210,7 @@ function EventForm({
                 <Input
                   id={field.name}
                   name={field.name}
-                  autoFocus
+                  autoFocus={focusFirst}
                   autoComplete="off"
                   placeholder="Optional"
                   value={field.state.value}

@@ -14,6 +14,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  useFocusFirst,
 } from '@/components/responsive-dialog'
 import {
   Field,
@@ -74,6 +75,7 @@ function EntryForm({
 }) {
   const queryClient = useQueryClient()
   const custom = useCategories()
+  const focusFirst = useFocusFirst(true)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const save = useMutation({
@@ -188,7 +190,7 @@ function EntryForm({
                       name={field.name}
                       inputMode="decimal"
                       autoComplete="off"
-                      autoFocus
+                      autoFocus={focusFirst}
                       value={field.state.value}
                       onBlur={field.handleBlur}
                       onChange={(e) => field.handleChange(e.target.value)}

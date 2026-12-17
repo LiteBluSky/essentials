@@ -226,7 +226,12 @@ export function GlobalSearch({
         >
           <CommandInput
             ref={inputRef}
-            placeholder="Search bookmarks, notes, tasks, contacts and passwords…"
+            placeholder={
+              phone
+                ? 'Search everything…'
+                : 'Search bookmarks, notes, tasks, contacts and passwords…'
+            }
+            enterKeyHint="go"
             value={query}
             onValueChange={setQuery}
           />

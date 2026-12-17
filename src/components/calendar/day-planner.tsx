@@ -21,6 +21,7 @@ import {
 import { colorClass } from '@/lib/calendar/colors'
 import { isoDay } from '@/lib/calendar/layout'
 import { taskTone } from '@/lib/tasks/tree'
+import { dropTouchClick } from '@/lib/touch-click'
 import { cn } from '@/lib/utils'
 import { HOLD_MS, HOLD_SLOP, setHoldDragging } from '@/hooks/use-hold-to-drag'
 
@@ -575,14 +576,14 @@ export function DayPlanner({
                         )
                       }
                       // Held still long enough: its menu instead.
-                      const { clientX: x, clientY: y } = e
+                      const { clientX: x, clientY: y, target } = e
                       g.timers.push(
                         setTimeout(() => {
                           if (gesture.current !== g || g.moved) return
                           g.timers.forEach(clearTimeout)
                           gesture.current = null
                           setBusy(false)
-                          suppressClick.current = true
+                          dropTouchClick(target)
                           buzz(20)
                           onBlockMenu(block, x, y)
                         }, MENU_MS),

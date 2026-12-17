@@ -197,7 +197,9 @@ export function ProfileSwitcher() {
                       ) : (
                         <CloudIcon />
                       )}
-                      <span className="truncate">{profile.name}</span>
+                      <span className="truncate max-lg:max-w-full max-lg:shrink-0">
+                        {profile.name}
+                      </span>
                       {profile.id === view.activeId && (
                         <span className="text-xs text-muted-foreground">
                           current
@@ -206,7 +208,7 @@ export function ProfileSwitcher() {
                       <span className="ml-auto truncate text-xs text-muted-foreground">
                         {profile.detail}
                       </span>
-                      <CommandShortcut className="ml-0">
+                      <CommandShortcut className="ml-0 max-lg:hidden">
                         {i + 1}
                       </CommandShortcut>
                     </CommandItem>

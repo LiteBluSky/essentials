@@ -20,6 +20,9 @@ export type CalendarView = 'month' | 'day'
  * (the default, like phones), or the whole tree. Phones always grid. */
 export type FolderLayout = 'grid' | 'tree'
 
+/** Notes' quick lists: on a phone one at a time. */
+export type QuickNotesList = 'recent' | 'popular'
+
 type SetStateAction<T> = T | ((prev: T) => T)
 
 type UiState = {
@@ -38,6 +41,7 @@ type UiState = {
   /** The planner's step in minutes (15 by default). */
   calendarStep: number
   folderLayout: FolderLayout
+  quickNotes: QuickNotesList
   setQuery: (app: string, query: string) => void
   setExplorerFolder: (app: string, folder: number | null) => void
   setCalendarMonth: (month: string) => void
@@ -46,6 +50,7 @@ type UiState = {
   setCalendarDay: (day: string | null) => void
   setCalendarStep: (step: number) => void
   setFolderLayout: (layout: FolderLayout) => void
+  setQuickNotes: (list: QuickNotesList) => void
 }
 
 export const useUi = create<UiState>()(
@@ -59,6 +64,7 @@ export const useUi = create<UiState>()(
       calendarDay: null,
       calendarStep: 15,
       folderLayout: 'grid',
+      quickNotes: 'recent',
       setQuery: (app, query) =>
         set((s) => ({ queries: { ...s.queries, [app]: query } })),
       setExplorerFolder: (app, folder) =>
@@ -73,6 +79,7 @@ export const useUi = create<UiState>()(
       setCalendarDay: (calendarDay) => set({ calendarDay }),
       setCalendarStep: (calendarStep) => set({ calendarStep }),
       setFolderLayout: (folderLayout) => set({ folderLayout }),
+      setQuickNotes: (quickNotes) => set({ quickNotes }),
     }),
     {
       name: 'ui',

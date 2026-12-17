@@ -2,6 +2,8 @@
 // cents; there's no conversion between currencies (that would need an
 // outside call), so totals are kept per currency.
 
+import { format } from 'date-fns'
+
 export const DEFAULT_CURRENCY = 'EUR'
 
 export const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF'] as const
@@ -57,8 +59,7 @@ export function addMonth(month: string, n: number) {
 /** "November 2026". */
 export function monthLabel(month: string) {
   const [y, m] = month.split('-').map(Number)
-  return new Date(y, m - 1, 1).toLocaleDateString(undefined, {
-    month: 'long',
-    year: 'numeric',
-  })
+  // date-fns, not the locale's: the same on the server and in the browser,
+  // and in English like the rest of the app.
+  return format(new Date(y, m - 1, 1), 'MMMM yyyy')
 }

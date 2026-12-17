@@ -80,7 +80,7 @@ export function ExplorerPath({
   const crumb = (label: string, id: number | null) => (
     <BreadcrumbItem className="min-w-0">
       <BreadcrumbLink
-        className="truncate"
+        className="truncate max-lg:py-2.5"
         render={<button type="button" onClick={() => onOpen(id)} />}
       >
         {label}

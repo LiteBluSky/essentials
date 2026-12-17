@@ -987,3 +987,22 @@ Essentials server needed. Each phase ends with an installable APK.
       (`fetch_link_previews`), some, a folder or all, with Undo
 - [ ] Verify on a phone (Android Chrome, iOS Safari, installed): the editor
       with the real keyboard, long notes, the back button / gesture
+
+## 45. Phones: the best it can be (Dec 2026)
+
+- [x] Header in one row; New <item> in the dock by the thumb, next to the
+      Jarvis field, which rests as one line
+- [x] Finger-sized controls everywhere ("Touch sizes" in `styles.css`), 16px
+      fields, bigger menus, tabs and date picker
+- [x] The dock, Chat's box and the toasts sit right above the keyboard
+      (`useKeyboardVars`); Done stays in view in every form; editing
+      something doesn't open the keyboard (`useFocusFirst`)
+- [x] Favourites as a grid, Recent / Most viewed as tabs, names before
+      snippets in the trees, a clear button in search
+- [x] Sideways: the dock in one row
+- [x] Fix: Calendar's menus (a day tapped twice or held, a strip or a block
+      held) closed as the finger lifted (`dropTouchClick`)
+- [x] Fix: Finances and Calendar sometimes failed to hydrate (the footer's
+      databases weren't prefetched); month names follow the app's language
+- [ ] Verify on a real phone (Android Chrome, iOS Safari, installed): the
+      keyboard with the dock, Chat and forms; Calendar's holds; sideways

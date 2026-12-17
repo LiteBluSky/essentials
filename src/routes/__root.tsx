@@ -18,6 +18,7 @@ import { ToastEscape, ToastUndo } from '@/components/toast-escape'
 import { Toaster } from '@/components/ui/toast'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useAppTransitions } from '@/hooks/use-app-switch'
+import { useKeyboardVars } from '@/hooks/use-keyboard-inset'
 import { registerServiceWorker } from '@/hooks/use-install-app'
 import { APP_NAME } from '@/lib/config'
 import { THEME_SCRIPT, applyThemeColor } from '@/lib/theme'
@@ -137,5 +138,6 @@ function AppShell() {
     applyThemeColor(document.documentElement.classList.contains('dark'))
   }, [])
   useAppTransitions()
+  useKeyboardVars()
   return null
 }

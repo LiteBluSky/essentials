@@ -352,7 +352,10 @@ function PasswordRow({
         }
       >
         <KeyRoundIcon data-icon="inline-start" />
-        <span className="truncate">{password.name}</span>
+        {/* Phones: the name first, what's left for the rest. */}
+        <span className="truncate max-lg:max-w-full max-lg:shrink-0">
+          {password.name}
+        </span>
         <span className="truncate text-muted-foreground">
           {password.username || siteLabel(password.url)}
         </span>

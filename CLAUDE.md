@@ -86,7 +86,10 @@ it. Add new tasks there rather than doing unplanned work.
   (`ShortcutKey`, `MenuShortcut`), tooltips, the keyboard-help button.
   Phones (below `lg`) are touch-first: no key hints anywhere (give each
   `ShortcutKey` / `Kbd` `className="max-lg:hidden"`), finger-sized
-  targets (h-9 / size-9 and up), the app's name as a large title,
+  targets (the "Touch sizes" block in `styles.css` makes every shadcn
+  button, field, menu row and tab big enough below `lg`, and fields 16px so
+  iOS doesn't zoom: don't size them one by one), the app's name as a large
+  title,
   dialogs as shadcn **drawers** at most 75% of the screen high, so a tap
   above one closes it (import `Dialog` / `DialogContent` & co. from
   `components/responsive-dialog.tsx`, never `ui/dialog`: a `Drawer`
@@ -94,16 +97,24 @@ it. Add new tasks there rather than doing unplanned work.
   capped the same (`styles.css`, every `AlertDialogContent`); the app /
   profile switchers keep `ui/dialog`, at the top; the global search is a
   drawer too, a fixed 75% high; a drawer rises above the phone's keyboard
-  while it's up, `useKeyboardInset`; **writing a note is the exception**,
+  while it's up, `useKeyboardInset`, and its footer (Done) stays in view
+  while the form scrolls; a form that edits something existing doesn't open
+  the keyboard: `autoFocus={useFocusFirst(editing)}`; **writing a note is the exception**,
   the whole screen: `DialogContent`'s `full`, see Notes), pressed states (`active:`) since there's no hover, and
   hover-only controls shown on touch (`pointer-coarse:opacity-100`). Controls a
   thumb must reach go to the bottom: `DockActions` (`mobile-dock.tsx`)
   portals them into the dock's first row (above the Jarvis field), e.g.
   `MonthSwitcher`'s ‹ Today › in Calendar and Finances (the header keeps
-  the title; its own copy is desktop-only once docked), with Calendar's
-  month / day planner toggle next to it (`after`). A page that fills the
+  the title, `shortLabel` on phones), with Calendar's
+  month / day planner toggle next to it (`after`); `NewItemButton` puts
+  itself next to the field (`DockNew`). A page that fills the
   screen without scrolling (Calendar) marks its `<main>` `data-fit`: only
-  a small gap above the dock (no fade there).
+  a small gap above the dock (no fade there). A menu or dialog opened from
+  a touch by our own code (a hold's timer, a `pointerup`) calls
+  `dropTouchClick(target)` (`lib/touch-click.ts`) first, or the click made
+  up when the finger lifts closes it again. While the keyboard is up
+  `<html>` has `data-keyboard`, `--keyboard` and `--visible-top`
+  (`useKeyboardVars`): the dock and the toasts sit right above it.
 - Wording, the same in every app: dialog titles "New X" / "Edit X";
   items that open a dialog end with "…"; delete confirms `Delete “X”?`
   with "This can’t be undone." where there's no bin; done toasts name the
@@ -165,7 +176,8 @@ Each app is self-contained and namespaced; only the shell is shared.
   with its own actions and ⋮ menu; call `useGlobalSearch`,
   render `<GlobalSearch>`, and add its folders
   and items to `search.server.ts`; render `<AssistantBox>` under the header
-  and prefetch `assistantEnabledQueryOptions` in its loader; add its page to
+  and prefetch `assistantEnabledQueryOptions` and `databasesQueryOptions`
+  (the footer's; without it the page hydrates wrong) in its loader; add its page to
   `PAGES` in `public/sw.js` (bump the cache name).
 
 ## One app, not pages
@@ -422,14 +434,14 @@ highlighted — then New
 folder, New <item>, and a `ButtonGroup` of global search, the ⋮
 import/export menu, shortcuts help, theme menu and the profile switcher
 (user icon, `ProfileButton`); on phones (below `lg` (1024px; phones, a Z Fold opened, tablets upright), every app) the
-header stacks (every page has the same space above it: `pt-8`, Calendar
-and Chat included; no app select: the apps are in the bottom dock, see
-Navbar): the buttons spread edge to edge (`justify-between`; Calendar adds its month row the
-same way, and Tasks' view toggles spread too), and New folder (and Chat's New chat) are icon-only
+header is one row: the app's name as a large `h1` on the left (Calendar:
+the month, short) and the buttons on the right (every page has the same
+space above it: `pt-8`, Calendar and Chat included; no app select: the apps
+are in the bottom dock, see Navbar). New folder (and Chat's New chat) are icon-only
 (`ICON_ON_PHONES`, label in `aria-label`)); New <item> (Finances' Add too) is
-a + icon at every width, its name and key in a `Hint`; on phones the
-buttons are h-9, the keyboard-help button is hidden and the app's name
-follows as a large `h1`, but not on Calendar, whose month is its title), the app's quick list, search box, then the tree. Folders are
+a + icon at every width, its name and key in a `Hint`; on phones it's in
+the dock, right of the Jarvis field, and the keyboard-help button is
+hidden), the app's quick list, search box, then the tree. Folders are
 `Collapsible` rows (expanded state persisted in localStorage per app), each
 row has a hover `DropdownMenu`, and the same actions on **right click /
 long press** (on touch, in the trees: hold still and let go; see Drag and drop): `RowContextMenu`
@@ -637,7 +649,9 @@ preview, edit/move, copy URL, favourite, move up/down, delete.
 **Favourites**: at most 9 (`MAX_FAVORITES`, enforced server-side in
 `setFavorite`). Listed above the search (`favorites-list.tsx`), each row
 with the same hover menu as in the tree (`LinkMenu`); toggled from the link's row menu or `F`
-(`src/hooks/bookmarks/use-favorite.ts`, optimistic).
+(`src/hooks/bookmarks/use-favorite.ts`, optimistic). On phones they're a
+grid of buttons (2 columns, 3 from `sm`), names only, the menu on a long
+press.
 
 **Import/export** (`src/components/bookmarks/import-export-menu.tsx`): JSON
 file `{ format: 1, folders: [{ name, folders, links }], links: [{ title, url,
@@ -702,7 +716,8 @@ copy text, move up/down, delete.
 **Recent / Most viewed** (`quick-notes.tsx`, `quickNotes` in `src/lib/notes/tree.ts`):
 4 most recently opened notes (keys `1`–`4`), then the 4 most opened ones not
 already in Recent (`5`–`8`). Each row shows the title or a snippet, with the
-same hover menu as the tree (`NoteMenu`). Opening a preview anywhere goes
+same hover menu as the tree (`NoteMenu`). Below `sm` they're two tabs, one
+list at a time (`quickNotes` in `stores/ui.ts`). Opening a preview anywhere goes
 through `openEditor` in `routes/notes.tsx`, which records the view; a new note
 starts with one view.
 
@@ -966,13 +981,15 @@ The field is laid out exactly like Chat's box (`ChatComposer`) at every
 width: the textarea (same placeholder), then a bottom row with the Ctrl+`
 hint (desktop), the mic (leftmost on phones), the paperclip and the web
 search globe, and the filled ↑ send button on the right. Keep the two
-alike.
+alike. In the phones' dock it rests as **one line** and opens to that once
+focused or holding something (text, files, a request; `inDock`).
 
 **On phones** (below `lg`) the field is
 floating at the bottom of the screen in a `MobileDock`
 (`components/mobile-dock.tsx`, mounted once by `PhoneAssistant`; always
-there on phones, with the field only when Jarvis is on and not on Chat,
-then the apps (`PhoneNav`) and the footer), like Chat's box: a solid band in the
+there on phones, with the field only when Jarvis is on and not on Chat, the page's New
+button next to it (hidden while typing there; without the field it floats
+above the dock), then the apps (`PhoneNav`) and the footer), like Chat's box: a solid band in the
 page's colour (`bg-background`) with a short fade above it (a `before:`
 gradient, taps pass through it) only while there's page behind it
 (`data-covering`: it scrolls and isn't at its end), so the page goes
@@ -984,7 +1001,8 @@ only) as the `<main>`'s bottom padding (`body:has([data-mobile-dock]) main`;
 plus 2rem, the fade's height, so the page's end clears the fade),
 inside its `min-h-dvh`: a short page fits the screen with no scroll, a
 long one scrolls clear of it, and
-to lift the toasts above it.
+to lift the toasts above it. On a phone on its side (under 30rem high) the
+dock is a single row, without the footer.
 
 `AssistantBox` (`src/components/assistant-box.tsx`) is a field right under
 each app's header (not focused on load: Ctrl+` or a tap goes in): type or

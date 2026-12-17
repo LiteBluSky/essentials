@@ -355,7 +355,7 @@ function NoteView({
         <Button
           variant="destructive"
           aria-label="Delete"
-          className="mr-auto max-lg:w-8 max-lg:p-0!"
+          className="mr-auto max-lg:w-10 max-lg:p-0!"
           onClick={() => onDelete(note)}
         >
           <Trash2Icon data-icon="inline-start" />
@@ -365,7 +365,7 @@ function NoteView({
         <Button
           variant="outline"
           aria-label="Copy text"
-          className="max-lg:w-8 max-lg:p-0!"
+          className="max-lg:w-10 max-lg:p-0!"
           onClick={copy}
           disabled={!note.body}
         >
@@ -378,7 +378,7 @@ function NoteView({
               <Button
                 variant="outline"
                 aria-label="Download"
-                className="max-lg:w-8 max-lg:p-0!"
+                className="max-lg:w-10 max-lg:p-0!"
               />
             }
           >

@@ -1,6 +1,7 @@
 import { useForm, useStore } from '@tanstack/react-form'
 import { useQueryClient } from '@tanstack/react-query'
 
+import { useFocusFirst } from '@/components/responsive-dialog'
 import { AutosaveFooter } from '@/components/autosave-status'
 import {
   Field,
@@ -36,6 +37,7 @@ export function FolderForm({
   folderOptions: Array<FolderOption>
   onDone: () => void
 }) {
+  const focusFirst = useFocusFirst(!!folder)
   const queryClient = useQueryClient()
   const form = useForm({
     defaultValues: {
@@ -97,7 +99,7 @@ export function FolderForm({
                 <Input
                   id={field.name}
                   name={field.name}
-                  autoFocus
+                  autoFocus={focusFirst}
                   autoComplete="off"
                   value={field.state.value}
                   onBlur={field.handleBlur}

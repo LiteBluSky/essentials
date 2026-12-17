@@ -350,7 +350,10 @@ function ContactRow({
         }
       >
         <UserIcon data-icon="inline-start" />
-        <span className="truncate">{contact.name}</span>
+        {/* Phones: the name first, what's left for the rest. */}
+        <span className="truncate max-lg:max-w-full max-lg:shrink-0">
+          {contact.name}
+        </span>
         <span className="truncate text-muted-foreground">
           {contact.knownFrom || contact.phone || contact.email}
         </span>

@@ -77,7 +77,7 @@ function QuickList({
   if (!tasks.length) return null
   return (
     <section aria-labelledby={id} className="flex flex-col">
-      <div className="flex items-center gap-3 px-2.5 pb-1">
+      <div className="flex items-center gap-3 px-2.5 pb-1 max-lg:px-1">
         <h2 id={id} className="text-sm font-medium text-muted-foreground">
           {title}
         </h2>
@@ -108,7 +108,7 @@ function QuickList({
             <Button
               data-nav-item
               variant="ghost"
-              className="min-w-0 flex-1 justify-start"
+              className="min-w-0 flex-1 justify-start max-lg:px-1"
               onClick={() =>
                 onEdit({ kind: 'task', mode: 'view', taskId: task.id })
               }

@@ -625,7 +625,7 @@ export function ChatComposer({
         <InputGroupTextarea
           ref={ref}
           rows={1}
-          className="max-h-48 min-h-10 overflow-y-auto"
+          className="max-h-48 min-h-10 overflow-y-auto max-lg:min-h-11 max-lg:px-3.5 max-lg:py-2.5"
           aria-label={`Message ${ASSISTANT_NAME}`}
           placeholder={`Ask ${ASSISTANT_NAME} anything… (@ links to an item)`}
           enterKeyHint="send"
@@ -675,7 +675,7 @@ export function ChatComposer({
         />
         <InputGroupAddon
           align="block-end"
-          className="p-2 max-lg:[&_button]:size-9"
+          className="p-2 max-lg:[&_button]:size-10"
         >
           {!text && !dictation.listening && voice.state === 'idle' && (
             <ShortcutKey id="global.assistant" className="max-lg:hidden" />

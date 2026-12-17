@@ -41,6 +41,15 @@ export function usePhone() {
   )
 }
 
+/**
+ * Whether a form's first field takes the focus as it opens: always for a
+ * new item; on a phone not when editing one, where the keyboard would cover
+ * half of what it was opened to look at or change.
+ */
+export function useFocusFirst(editing: boolean) {
+  return !usePhone() || !editing
+}
+
 const PhoneContext = React.createContext(false)
 
 type DialogProps = Pick<

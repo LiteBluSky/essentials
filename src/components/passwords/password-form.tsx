@@ -4,6 +4,7 @@ import { EyeIcon, EyeOffIcon, RefreshCwIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 
 import { ReferenceAutocomplete } from '@/components/reference-autocomplete'
+import { useFocusFirst } from '@/components/responsive-dialog'
 import { AutosaveFooter } from '@/components/autosave-status'
 import {
   Field,
@@ -65,6 +66,7 @@ export function PasswordForm({
   folderOptions: Array<FolderOption>
   onDone: (passwordId: number) => void
 }) {
+  const focusFirst = useFocusFirst(!!password)
   const queryClient = useQueryClient()
   const [shown, setShown] = useState(!password)
   // The website can be a bookmark instead: `@` suggests them.
@@ -140,7 +142,7 @@ export function PasswordForm({
                     id={field.name}
                     name={field.name}
                     inputMode={spec.inputMode}
-                    autoFocus={spec.name === 'name'}
+                    autoFocus={focusFirst && spec.name === 'name'}
                     autoComplete="off"
                     autoCapitalize="none"
                     spellCheck={false}

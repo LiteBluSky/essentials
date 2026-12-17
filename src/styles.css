@@ -31,13 +31,18 @@ body {
   body:has([data-mobile-dock]) main {
     padding-bottom: calc(var(--dock-height, 0px) + 2rem);
   }
+  /* Without the Jarvis field the New button floats over the page: its end
+     clears that too. */
+  body:has([data-dock-new][data-floating]:not(:empty)) main {
+    padding-bottom: calc(var(--dock-height, 0px) + 4.5rem);
+  }
   /* A page that fills the screen and doesn't scroll (Calendar): no fade
      shows above the box, so only a small gap. */
   body:has([data-mobile-dock]) main[data-fit] {
     padding-bottom: calc(var(--dock-height, 0px) + 0.5rem);
   }
   [data-slot='toast-viewport'] {
-    bottom: calc(var(--dock-height, 0px) + 1rem);
+    bottom: calc(var(--dock-height, 0px) + var(--keyboard, 0px) + 1rem);
   }
   /* Jarvis's speaking pill (SpeakingIndicator) sits just above the dock. */
   [data-speaking-indicator] {
@@ -89,14 +94,156 @@ body {
   }
   /* A finger-sized close button. */
   [data-slot='dialog-close'] {
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  /* A form longer than its drawer: the footer (Saved, Done) stays in view
+     at the bottom, right above the keyboard while one is up. */
+  [data-slot='drawer-body'] [data-slot='dialog-footer'] {
+    position: sticky;
+    bottom: calc(-1 * max(1rem, env(safe-area-inset-bottom)));
+    z-index: 10;
+    background: color-mix(in oklch, var(--muted) 50%, var(--popover));
   }
   [data-slot='dialog-content']:has([data-slot='command']) {
     top: max(0.75rem, env(safe-area-inset-top));
   }
   [data-slot='dialog-content'] [data-slot='command-list'] {
     max-height: min(24rem, 50dvh);
+  }
+}
+
+/* Phones: the on-screen keyboard (`data-keyboard`, `--keyboard`,
+   `--visible-top`: useKeyboardVars). It covers the bottom of the page, so
+   what's being typed in moves up onto it. */
+@media (width < 64rem) {
+  /* The Jarvis field: just the field, right on top of the keyboard. */
+  html[data-keyboard] [data-mobile-dock]:focus-within {
+    bottom: var(--keyboard);
+    padding-bottom: 0.5rem;
+  }
+  html[data-keyboard]
+    [data-mobile-dock]:focus-within
+    :is(nav, [data-app-footer], [data-dock-actions]) {
+    display: none;
+  }
+  /* Chat: the conversation and its box fill what's left above it. */
+  html[data-keyboard] main[data-chat]:focus-within {
+    position: fixed;
+    inset: var(--visible-top) 0 var(--keyboard);
+    height: auto;
+    padding-top: max(0.5rem, env(safe-area-inset-top));
+    padding-bottom: 0.5rem;
+  }
+  html[data-keyboard] main[data-chat]:focus-within > header {
+    display: none;
+  }
+}
+
+/* A phone on its side: every line counts. */
+@media (width < 64rem) and (height < 30rem) {
+  main {
+    padding-top: max(1rem, env(safe-area-inset-top));
+  }
+  [data-mobile-dock] [data-app-footer] {
+    display: none;
+  }
+  /* The dock is one row: the page's controls, the field, the apps. */
+  [data-mobile-dock] {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+  [data-mobile-dock] > [data-dock-actions] {
+    margin-bottom: 0.125rem;
+  }
+  [data-mobile-dock] > [data-dock-row],
+  [data-mobile-dock] > nav {
+    flex: 1;
+    min-width: 0;
+    padding-top: 0;
+  }
+}
+
+/* Touch sizes: on phones every control is finger-sized, in one place
+   instead of a class on each. `min-*`, so what's bigger already stays so.
+   Buttons are matched by shadcn's size classes, not by `data-slot`: a
+   tooltip, menu or popover trigger renames its button's slot. A button
+   that sets its own size (`size-9`, `h-auto`…) is left alone. */
+@media (width < 64rem) {
+  [class~='group/button'][class~='h-8'],
+  [class~='group/toggle'][class~='h-8'],
+  [data-slot='input'],
+  [data-slot='select-trigger'],
+  [data-slot='input-group']:not(:has(textarea)) {
+    min-height: 2.5rem;
+  }
+  [class~='group/button'][class~='h-7'],
+  [class~='group/toggle'][class~='h-7'] {
+    min-height: 2.25rem;
+  }
+  [class~='group/button']:is([class~='size-8'], [class~='size-7']) {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
+  [class~='group/button'][class~='size-6'] {
+    min-width: 2rem;
+    min-height: 2rem;
+  }
+  /* A page's header is one row of 36px buttons. */
+  main > header [class~='group/button'][class~='h-8'] {
+    min-height: 2.25rem;
+  }
+  /* Inside its group the field fills it, border and all. */
+  [data-slot='input-group'] > input {
+    min-height: 2.375rem;
+  }
+  [data-slot='tabs-list'] {
+    height: 2.75rem;
+  }
+  [data-slot='checkbox'] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  /* Menus and lists: rows of 44px, wide enough to keep a label on one
+     line. */
+  [data-slot='dropdown-menu-content'],
+  [data-slot='context-menu-content'] {
+    min-width: 14rem;
+  }
+  :is([data-slot^='dropdown-menu-'], [data-slot^='context-menu-']):is(
+    [data-slot$='-item'],
+    [data-slot$='-sub-trigger']
+  ),
+  [data-slot='select-item'],
+  [data-slot='command-item'] {
+    min-height: 2.75rem;
+    padding-left: 0.75rem;
+    gap: 0.75rem;
+    font-size: 0.9375rem;
+  }
+  /* A swatch on its own, in the middle of its item. */
+  [data-slot='dropdown-menu-item'][class~='justify-center'] {
+    padding-inline: 0;
+  }
+  [data-slot='dropdown-menu-label'],
+  [data-slot='context-menu-label'],
+  [data-slot='select-label'] {
+    padding-left: 0.75rem;
+  }
+
+  /* Under 16px iOS zooms the page into a field that's tapped (shadcn's go
+     down to 14px from `md`: a fold, an upright tablet). */
+  [class~='text-base'][class~='md:text-sm'],
+  [data-slot='command-input'] {
+    font-size: 1rem;
+  }
+
+  /* A date picker's days. */
+  [data-slot='popover-content'] [data-slot='calendar'] {
+    --cell-size: min(2.5rem, (100vw - 4rem) / 7);
   }
 }
 
@@ -248,6 +395,15 @@ html {
   }
   html {
     @apply font-sans;
+  }
+  /* No waiting for a double tap (which would zoom). */
+  a,
+  button,
+  input,
+  textarea,
+  label,
+  [role='button'] {
+    touch-action: manipulation;
   }
 }
 

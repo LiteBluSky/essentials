@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 
 import { AppNav, useCurrentApp } from '@/components/app-nav'
 import { Hint } from '@/components/hint'
+import { DockNew } from '@/components/mobile-dock'
 import { ProfileButton } from '@/components/profile-switcher'
 import { ShortcutKey } from '@/components/shortcut-key'
 import { ThemeToggle } from '@/components/theme-toggle'
@@ -18,18 +19,18 @@ import type { ShortcutId } from '@/lib/shortcuts'
 import { cn } from '@/lib/utils'
 
 /** Header buttons that show only their icon below `lg` (phones, folds, upright tablets). */
-export const ICON_ON_PHONES = 'max-lg:w-8 max-lg:p-0!'
+export const ICON_ON_PHONES = 'max-lg:h-9 max-lg:w-9 max-lg:p-0!'
 
 /**
  * Every app's header, so they all look and sit alike: the app navbar
  * (desktop; on phones the apps are at the bottom), the app's own actions
  * (`actions`: New folder, New <item>, …), then the shared tools — the
  * global search, any app tools (`tools`), the app's ⋮ `menu`, shortcuts
- * help, theme and profile — as one `ButtonGroup`. On phones it stacks:
- * the actions and the tools spread edge to edge, and `children` (a row of
- * its own, like Calendar's month) goes under them. Phones also get the
- * app's name as a large title under the buttons, like a phone app's
- * (`title={false}` where the page has its own, e.g. Calendar's month).
+ * help, theme and profile — as one `ButtonGroup`. On phones it's one row,
+ * like a phone app's: the app's name as a large title at the left (or
+ * `children` as the title, with `title={false}`: Calendar's month), then
+ * the buttons. New <item> isn't in it there: it's at the bottom, in the
+ * thumb's reach (`NewItemButton`).
  */
 export function AppHeader({
   actions,
@@ -53,7 +54,7 @@ export function AppHeader({
   onHelp: () => void
   /** The app's name as a title on phones (false: the page has its own). */
   title?: boolean
-  /** A row of its own: between the navbar and the actions on desktop, last on phones. */
+  /** Between the navbar and the actions on desktop, the title on phones. */
   children?: ReactNode
 }) {
   const app = useCurrentApp()
@@ -61,21 +62,19 @@ export function AppHeader({
   const helpKey = useShortcutLabel('global.help')
 
   return (
-    // On phones every button is finger-sized (h-9, at least as wide).
-    <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 max-lg:flex-col max-lg:items-stretch max-lg:[&_[data-slot=button]]:h-9 max-lg:[&_[data-slot=button]]:min-w-9">
+    // On phones every button is finger-sized (styles.css, "Touch sizes").
+    <header className="flex items-center justify-between gap-x-4 gap-y-2 max-lg:gap-x-2 lg:flex-wrap">
       <AppNav />
       {title && app && (
-        <h1 className="order-1 text-2xl font-semibold tracking-tight lg:hidden">
+        <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight max-[22rem]:text-lg lg:hidden">
           {app.name}
         </h1>
       )}
       {children && (
-        <div className="flex items-center gap-3 max-lg:order-last max-lg:justify-between">
-          {children}
-        </div>
+        <div className="flex min-w-0 items-center gap-3">{children}</div>
       )}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">{actions}</div>
+      <div className="flex shrink-0 items-center justify-between gap-2">
+        <div className="flex items-center gap-2 empty:hidden">{actions}</div>
         <div className="flex items-center gap-2">
           {extra}
           <ButtonGroup aria-label="Tools">
@@ -136,8 +135,9 @@ export function NewFolderButton({
 }
 
 /**
- * The header's New <item> (Add in Finances): a filled + at every width,
- * its name and key in a hint.
+ * The header's New <item> (Add in Finances): a filled +, its name and key
+ * in a hint. On phones it's at the bottom instead, beside the Jarvis field
+ * (`DockNew`), where the thumb is.
  */
 export function NewItemButton({
   label,
@@ -152,16 +152,30 @@ export function NewItemButton({
 }) {
   const key = useShortcutLabel(shortcut)
   return (
-    <Hint label={`${label} (${key})`}>
-      <Button
-        aria-label={label}
-        size="icon"
-        disabled={disabled}
-        onClick={onClick}
-      >
-        <PlusIcon />
-      </Button>
-    </Hint>
+    <>
+      <Hint label={`${label} (${key})`}>
+        <Button
+          aria-label={label}
+          size="icon"
+          className="max-lg:hidden"
+          disabled={disabled}
+          onClick={onClick}
+        >
+          <PlusIcon />
+        </Button>
+      </Hint>
+      <DockNew>
+        <Button
+          aria-label={label}
+          // As tall as the field at rest beside it.
+          className="size-11.5 rounded-xl active:scale-95 [&_svg:not([class*='size-'])]:size-5"
+          disabled={disabled}
+          onClick={onClick}
+        >
+          <PlusIcon />
+        </Button>
+      </DockNew>
+    </>
   )
 }
 

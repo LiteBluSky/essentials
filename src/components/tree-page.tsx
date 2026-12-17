@@ -5,6 +5,7 @@ import {
   PlusIcon,
   SearchIcon,
   SearchXIcon,
+  XIcon,
 } from 'lucide-react'
 import { useEffect } from 'react'
 import type { ReactNode, RefObject } from 'react'
@@ -27,6 +28,7 @@ import {
 import {
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   InputGroupInput,
 } from '@/components/ui/input-group'
 import { cn } from '@/lib/utils'
@@ -60,6 +62,9 @@ export function TreeSearch({
       <InputGroupInput
         ref={inputRef}
         type="search"
+        enterKeyHint="search"
+        // Phones have their own ✕ below (not every browser shows one).
+        className="max-lg:[&::-webkit-search-cancel-button]:hidden"
         aria-label={placeholder.replace(/…$/, '')}
         placeholder={placeholder}
         value={value}
@@ -80,9 +85,19 @@ export function TreeSearch({
           }
         }}
       />
-      {!value.trim() && (
-        <InputGroupAddon align="inline-end">
-          <ShortcutKey id="global.search" className="max-lg:hidden" />
+      {value ? (
+        <InputGroupAddon align="inline-end" className="lg:hidden">
+          <InputGroupButton
+            size="icon-sm"
+            aria-label="Clear search"
+            onClick={() => onChange('')}
+          >
+            <XIcon />
+          </InputGroupButton>
+        </InputGroupAddon>
+      ) : (
+        <InputGroupAddon align="inline-end" className="max-lg:hidden">
+          <ShortcutKey id="global.search" />
         </InputGroupAddon>
       )}
     </InputGroup>

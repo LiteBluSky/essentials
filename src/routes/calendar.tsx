@@ -64,6 +64,7 @@ import { useOpenInProfile } from '@/hooks/use-open-in-profile'
 import { useUi } from '@/stores/ui'
 import { tasksTreeQueryOptions } from '@/server/tasks.functions'
 import { isShortcut, shortcutKey, useShortcutLabels } from '@/lib/shortcuts'
+import { dropTouchClick } from '@/lib/touch-click'
 import { Hint } from '@/components/hint'
 import { cn } from '@/lib/utils'
 
@@ -90,6 +91,8 @@ export const Route = createFileRoute('/calendar')({
     Promise.all([
       context.queryClient.ensureQueryData(calendarQueryOptions),
       context.queryClient.ensureQueryData(assistantEnabledQueryOptions),
+      // The phones' dock shows the database in use on every page.
+      context.queryClient.ensureQueryData(databasesQueryOptions),
     ]),
   head: () => ({ meta: [{ title: `Calendar · ${APP_NAME}` }] }),
   component: CalendarPage,
@@ -737,7 +740,12 @@ function CalendarPage() {
   // taps the first day, then the last (the same one again for one day): a
   // swipe switches app / month instead.
   const dragging = useRef(false)
-  const tapped = useRef<{ day: string; x: number; y: number } | null>(null)
+  const tapped = useRef<{
+    day: string
+    target: EventTarget
+    x: number
+    y: number
+  } | null>(null)
   // A finger held on a day (DAY_HOLD_MS, without moving) opens its menu.
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastPointer = useRef('')
@@ -768,6 +776,7 @@ function CalendarPage() {
       if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10) {
         const s = selectionRef.current
         if (s?.by === 'touch') {
+          dropTouchClick(tap.target)
           pick(s.anchor, tap.day, { x: e.clientX, y: e.clientY })
         } else setSelection({ anchor: tap.day, focus: tap.day, by: 'touch' })
         return
@@ -803,8 +812,8 @@ function CalendarPage() {
       return
     }
     if (e.pointerType === 'touch') {
-      tapped.current = { day, x: e.clientX, y: e.clientY }
-      const { clientX: x, clientY: y } = e
+      const { clientX: x, clientY: y, target } = e
+      tapped.current = { day, target, x, y }
       stopHold()
       holdTimer.current = setTimeout(() => {
         holdTimer.current = null
@@ -813,6 +822,7 @@ function CalendarPage() {
         tapped.current = null
         setSelection(null)
         if ('vibrate' in navigator) navigator.vibrate(15) // Not on iOS.
+        dropTouchClick(target)
         openDayMenu(day, { x, y })
       }, DAY_HOLD_MS)
       return
@@ -1007,7 +1017,7 @@ function CalendarPage() {
         size="icon"
         aria-label="Day planner"
         aria-pressed={view === 'day'}
-        className="max-lg:size-9"
+        className="max-lg:size-10"
         onClick={toggleView}
       >
         <CalendarClockIcon />
@@ -1056,6 +1066,9 @@ function CalendarPage() {
             after={viewToggle}
             unit="day"
             label={hydrated ? format(parseDay(plannerDay), 'EEEE d MMMM') : ''}
+            shortLabel={
+              hydrated ? format(parseDay(plannerDay), 'EEE d MMM') : ''
+            }
             onPrev={() => plannerStep(-1)}
             onNext={() => plannerStep(1)}
             onToday={() => useUi.getState().setCalendarDay(null)}
@@ -1070,6 +1083,7 @@ function CalendarPage() {
           <MonthSwitcher
             after={viewToggle}
             label={hydrated ? format(month, 'MMMM yyyy') : ''}
+            shortLabel={hydrated ? format(month, 'MMM yyyy') : ''}
             onPrev={() => setMonth((m) => addMonths(m, -1))}
             onNext={() => setMonth((m) => addMonths(m, 1))}
             onToday={() => goToDay(isoDay(new Date()))}

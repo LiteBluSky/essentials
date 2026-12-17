@@ -358,7 +358,10 @@ function LinkRow({
         onClick={() => recordLink(link)}
       >
         <GlobeIcon data-icon="inline-start" />
-        <span className="truncate">{link.title}</span>
+        {/* Phones: the name first, what's left for the rest. */}
+        <span className="truncate max-lg:max-w-full max-lg:shrink-0">
+          {link.title}
+        </span>
         <span className="truncate text-muted-foreground">
           {hostname(link.url)}
         </span>

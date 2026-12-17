@@ -3,14 +3,19 @@ import { FileTextIcon } from 'lucide-react'
 import { RowContextMenu } from '@/components/row-context-menu'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Note } from '@/db/schema'
 import { QUICK_COUNT, noteLabel } from '@/lib/notes/tree'
+import { cn } from '@/lib/utils'
+import { useUi } from '@/stores/ui'
+import type { QuickNotesList } from '@/stores/ui'
 import type { OpenEditor } from './editor'
 import { NoteMenu, NoteMenuItems } from './note-tree'
 
 // "Recent" (keys 1-4) and "Most viewed" (keys 5-8) above the tree. Each row
 // shows the note's title, or the start of its text, and has the same hover
-// menu as the note in the tree.
+// menu as the note in the tree. On a phone they'd push the folders off the
+// screen, so there it's one list at a time, its name a tab.
 export function QuickNotes({
   recent,
   popular,
@@ -20,16 +25,41 @@ export function QuickNotes({
   popular: Array<Note>
   onEdit: OpenEditor
 }) {
+  const picked = useUi((s) => s.quickNotes)
+  const setPicked = useUi((s) => s.setQuickNotes)
   if (!recent.length) return null
+  const tabs = popular.length > 0
+  const shown = tabs ? picked : 'recent'
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <QuickList title="Recent" notes={recent} firstKey={1} onEdit={onEdit} />
-      {popular.length > 0 && (
+    <div className="grid gap-4 max-sm:gap-1 sm:grid-cols-2">
+      {tabs && (
+        <Tabs
+          value={shown}
+          onValueChange={(value: QuickNotesList) => setPicked(value)}
+          className="sm:hidden"
+        >
+          <TabsList className="w-full">
+            <TabsTrigger value="recent">Recent</TabsTrigger>
+            <TabsTrigger value="popular">Most viewed</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      )}
+      <QuickList
+        title="Recent"
+        notes={recent}
+        firstKey={1}
+        onEdit={onEdit}
+        tab={tabs}
+        className={cn(shown !== 'recent' && 'max-sm:hidden')}
+      />
+      {tabs && (
         <QuickList
           title="Most viewed"
           notes={popular}
           firstKey={QUICK_COUNT + 1}
           onEdit={onEdit}
+          tab
+          className={cn(shown !== 'popular' && 'max-sm:hidden')}
         />
       )}
     </div>
@@ -41,18 +71,29 @@ function QuickList({
   notes,
   firstKey,
   onEdit,
+  tab,
+  className,
 }: {
   title: string
   notes: Array<Note>
   firstKey: number
   onEdit: OpenEditor
+  /** Named by its tab on phones, not a heading. */
+  tab: boolean
+  className?: string
 }) {
   const id = `quick-${title.toLowerCase().replace(/\s+/g, '-')}`
   return (
-    <section aria-labelledby={id} className="flex min-w-0 flex-col">
+    <section
+      aria-labelledby={id}
+      className={cn('flex min-w-0 flex-col', className)}
+    >
       <h2
         id={id}
-        className="px-2.5 pb-1 text-sm font-medium text-muted-foreground"
+        className={cn(
+          'px-2.5 pb-1 text-sm font-medium text-muted-foreground',
+          tab && 'max-sm:sr-only',
+        )}
       >
         {title}
       </h2>
