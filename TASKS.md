@@ -975,3 +975,15 @@ Essentials server needed. Each phase ends with an installable APK.
 - [ ] Verify on a phone: picking from the camera, Safari's JPEG fallback
 - [ ] Verify: Jarvis moving a note with a picture to another profile;
       exporting and importing one as JSON
+
+## 44. Writing notes on a phone, link previews by Jarvis (Dec 2026)
+
+- [x] Phones: writing a note fills the screen down to the keyboard (top bar,
+      bare title and text, toolbar above the keyboard) instead of a drawer
+      whose footer ended up over the text; back saves and closes
+- [x] Desktop: on a short window the note form scrolls instead of its footer
+      covering the text
+- [x] Jarvis fetches bookmarks' pictures and descriptions
+      (`fetch_link_previews`), some, a folder or all, with Undo
+- [ ] Verify on a phone (Android Chrome, iOS Safari, installed): the editor
+      with the real keyboard, long notes, the back button / gesture

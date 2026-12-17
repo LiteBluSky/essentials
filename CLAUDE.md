@@ -94,7 +94,8 @@ it. Add new tasks there rather than doing unplanned work.
   capped the same (`styles.css`, every `AlertDialogContent`); the app /
   profile switchers keep `ui/dialog`, at the top; the global search is a
   drawer too, a fixed 75% high; a drawer rises above the phone's keyboard
-  while it's up, `useKeyboardInset`), pressed states (`active:`) since there's no hover, and
+  while it's up, `useKeyboardInset`; **writing a note is the exception**,
+  the whole screen: `DialogContent`'s `full`, see Notes), pressed states (`active:`) since there's no hover, and
   hover-only controls shown on touch (`pointer-coarse:opacity-100`). Controls a
   thumb must reach go to the bottom: `DockActions` (`mobile-dock.tsx`)
   portals them into the dock's first row (above the Jarvis field), e.g.
@@ -610,6 +611,9 @@ cache-first in `sw.js`). `useImageUpload` runs uploads for a form;
   `NoteImage` renders both (a click = full size). Searching skips the ids
   (`withoutImageUrls`). Downloads carry the pictures: `.md` as `data:`
   addresses, PDF as JPEG (pdfmake has no WebP); Print waits for them.
+- **Jarvis**: `fetch_link_previews` (see Assistant) does Get preview for
+  saved links. No browser there to compress: the site's picture is stored
+  as it is, at most `MAX_STORED_BYTES` (2 MB).
 - **Links**: `LinkImageField` in the form (choose, paste, drop, ✕) and **Get
   preview** (`fetchLinkPreview` → `readLinkPreview` in
   `web-page.server.ts`: the page's title / description into empty fields and
@@ -670,7 +674,17 @@ copy text, move up/down, delete.
   Its "Print…" / Ctrl+P prints just the note via the browser
   (`note-print.tsx`: a print-only portal, always light, page titled after
   the note so it's the default file name).
-- `mode: 'edit'` — `note-form.tsx`, the bookmarks link form scaled up
+- `mode: 'edit'` **on phones** (`usePhone` in `note-form.tsx`) fills the
+  screen, down to the keyboard (`full` on the responsive `DialogContent`:
+  top / bottom from the visual viewport, no swipe to close, no 75% cap): a
+  top bar (back = save and close, the folder, the saved icon, Done = the
+  preview), title and text without boxes, and the toolbar as one
+  sideways-scrolling row right above the keyboard, lists first. Only the
+  textarea scrolls; the bars never move. When the keyboard shrinks it, the
+  caret's line is kept in view (`revealCaret`, `lib/caret.ts`). The
+  phone's back button saves and closes (`useBlocker`). A new note focuses
+  the title; an existing one opens without the keyboard.
+- `mode: 'edit'` on desktop — `note-form.tsx`, the bookmarks link form scaled up
   (`sm:max-w-3xl`): Title (optional, focused first; Enter moves to the note) + Folder, a formatting toolbar and a
   monospace textarea. Enter continues lists/checklists (Enter on an empty
   item ends the list), Tab/Shift+Tab indent, Ctrl+B/I/K bold/italic/link,
@@ -853,7 +867,9 @@ Both run the same **tool loop** (`runAgent` in `agent.server.ts`, at most
 `MAX_STEPS` = 12 model calls per request) with every tool
 (`agent-tools.server.ts`): **look-ups** `search` (the global search),
 `read_item` (a bookmark / note / task in full, note text capped at 20k
-chars), `read_url` (a web page: a URL the user pasted or a bookmark's,
+chars), `fetch_link_previews` (Get preview for saved bookmarks: ids, a
+folder or all; fills in what's empty, `replace` to overwrite; 24 per call,
+6 at a time, `next_after_id` to go on; recorded, so Undo works), `read_url` (a web page: a URL the user pasted or a bookmark's,
 `web-page.server.ts`: fetched once on request, no cookies, HTML turned
 into title / description / text (20k chars) / 40 links; only public
 addresses: localhost and private / LAN IPs refused, each redirect

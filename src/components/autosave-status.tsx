@@ -12,11 +12,15 @@ import type { AutosaveStatus as Status } from '@/hooks/use-autosave'
 export function AutosaveStatus({
   status,
   invalid = 'Not saved yet',
+  compact = false,
 }: {
   status: Status
   /** Shown while the values can't be saved (e.g. "Needs a name"). */
   invalid?: string
+  /** Just the icon (a phone's top bar); nothing while there's nothing to say. */
+  compact?: boolean
 }) {
+  const word = compact ? 'sr-only' : undefined
   return (
     <p
       role="status"
@@ -27,23 +31,23 @@ export function AutosaveStatus({
       {(status === 'pending' || status === 'saving') && (
         <>
           <Spinner />
-          Saving…
+          <span className={word}>Saving…</span>
         </>
       )}
       {status === 'saved' && (
         <>
           <CheckIcon className="size-4 text-success" />
-          Saved
+          <span className={word}>Saved</span>
         </>
       )}
-      {status === 'invalid' && invalid}
+      {status === 'invalid' && !compact && invalid}
       {status === 'error' && (
         <>
           <CircleAlertIcon className="size-4" />
           Not saved
         </>
       )}
-      {status === 'idle' && 'Saves as you type'}
+      {status === 'idle' && !compact && 'Saves as you type'}
     </p>
   )
 }

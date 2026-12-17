@@ -6,8 +6,8 @@ import { isIP } from 'node:net'
 // it's no background outside call. Fetched once, with no cookies, turned
 // into plain text for the model. Addresses on this machine or the LAN are
 // refused, so a page (or a prompt it contains) can't make the server probe
-// the home network. Also a link's "Get preview" (`readLinkPreview`), just as
-// much on request only.
+// the home network. Also a link's "Get preview" (`readLinkPreview`; Jarvis's
+// `fetch_link_previews` too), just as much on request only.
 
 const TIMEOUT_MS = 15_000
 const MAX_BYTES = 3_000_000
@@ -203,14 +203,17 @@ export function htmlToPage(html: string, base: URL): Omit<WebPage, 'url'> {
 
 /** Fetches a public address (no cookies, every redirect checked too).
  * Throws a readable error (a local address, HTTP error, timeout). */
-async function fetchPublic(start: URL, accept: string) {
+async function fetchPublic(start: URL, accept: string, signal?: AbortSignal) {
   let url = start
   let res: Response | undefined
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     await assertPublic(url)
     res = await fetch(url, {
       redirect: 'manual',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.any([
+        AbortSignal.timeout(TIMEOUT_MS),
+        ...(signal ? [signal] : []),
+      ]),
       headers: {
         'user-agent':
           'Mozilla/5.0 (compatible; personal-assistant page reader)',
@@ -236,26 +239,29 @@ async function fetchPublic(start: URL, accept: string) {
 
 const PAGE_TYPES = 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5'
 
-/** A link's "Get preview": what its page says about itself and the picture
- * it offers for previews (as base64; the browser compresses it). Null
- * picture: it has none, or it couldn't be fetched. */
-export async function readLinkPreview(raw: string) {
-  const { res, url } = await fetchPublic(new URL(raw), PAGE_TYPES)
+/** What a link's page says about itself and the picture it offers for
+ * previews. Null picture: it has none, or it couldn't be fetched. */
+export async function readPreview(raw: string, signal?: AbortSignal) {
+  const { res, url } = await fetchPublic(new URL(raw), PAGE_TYPES, signal)
   const html = await readCapped(res)
   const { title, description } = htmlToPage(html, url)
   const address =
     metaContent(html, 'og:image') ||
     metaContent(html, 'og:image:url') ||
     metaContent(html, 'twitter:image')
-  let image: { type: string; data: string } | null = null
+  let image: { type: string; data: Buffer } | null = null
   if (address) {
     try {
-      const picture = await fetchPublic(new URL(address, url), 'image/*')
+      const picture = await fetchPublic(
+        new URL(address, url),
+        'image/*',
+        signal,
+      )
       const bytes = await readBytes(picture.res, MAX_IMAGE_BYTES)
       if (bytes.length && bytes.length < MAX_IMAGE_BYTES) {
         image = {
           type: picture.res.headers.get('content-type')?.split(';')[0] ?? '',
-          data: bytes.toString('base64'),
+          data: bytes,
         }
       }
     } catch (error) {
@@ -266,6 +272,16 @@ export async function readLinkPreview(raw: string) {
     title: title || metaContent(html, 'og:title'),
     description,
     image,
+  }
+}
+
+/** A link's "Get preview": `readPreview` for the browser, which compresses
+ * the picture (base64 here). */
+export async function readLinkPreview(raw: string) {
+  const { image, ...found } = await readPreview(raw)
+  return {
+    ...found,
+    image: image && { type: image.type, data: image.data.toString('base64') },
   }
 }
 

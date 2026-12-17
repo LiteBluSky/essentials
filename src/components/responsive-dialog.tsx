@@ -12,7 +12,7 @@ import {
   DrawerContent,
   DrawerSwipeHandle,
 } from '@/components/ui/drawer'
-import { useKeyboardInset } from '@/hooks/use-keyboard-inset'
+import { useKeyboardInset, useVisibleTop } from '@/hooks/use-keyboard-inset'
 import { cn } from '@/lib/utils'
 
 export {
@@ -58,6 +58,7 @@ type DialogProps = Pick<
  * `DialogTitle` / `DialogFooter` / `DialogClose` go inside either.
  * The drawer rises above the phone's keyboard while one is up
  * (`useKeyboardInset`), so a field in it and what's under it stay in view.
+ * Writing a note is the exception: `full`, the whole screen.
  * The global search is one; the app / profile switchers keep `ui/dialog`.
  */
 export function Dialog(props: DialogProps) {
@@ -73,16 +74,23 @@ export function DialogContent({
   className,
   children,
   phoneClassName,
+  full = false,
   showCloseButton = true,
   ...props
 }: Omit<DialogPrimitive.Popup.Props, 'render' | 'className' | 'style'> & {
   className?: string
   /** The drawer's own classes on phones (e.g. a fixed height). */
   phoneClassName?: string
+  /** Phones: fill the screen, down to the keyboard, instead of a drawer (for
+   * writing). It can't be swiped away, has no handle or ✕ and no padding
+   * (`className` is the desktop dialog's only): the content is a flex
+   * column that brings its own bars. */
+  full?: boolean
   showCloseButton?: boolean
 }) {
   const phone = React.useContext(PhoneContext)
   const keyboard = useKeyboardInset()
+  const visibleTop = useVisibleTop()
   if (!phone) {
     return (
       <DesktopDialogContent
@@ -92,6 +100,33 @@ export function DialogContent({
       >
         {children}
       </DesktopDialogContent>
+    )
+  }
+  if (full) {
+    return (
+      <DrawerContent
+        // Selecting or scrolling text is never a swipe that closes it.
+        data-base-ui-swipe-ignore=""
+        className="rounded-none! border-t-0! transition-transform!"
+        // Exactly what's visible: it ends where the keyboard starts.
+        style={{
+          top: visibleTop,
+          bottom: keyboard,
+          height: 'auto',
+          maxHeight: 'none',
+        }}
+        {...props}
+      >
+        <div
+          data-slot="drawer-body"
+          className={cn(
+            'flex min-h-0 flex-1 flex-col pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]',
+            !keyboard && 'pb-[env(safe-area-inset-bottom)]',
+          )}
+        >
+          {children}
+        </div>
+      </DrawerContent>
     )
   }
   return (

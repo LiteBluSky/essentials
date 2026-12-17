@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/popover'
 import type { FolderOption } from '@/lib/notes/tree'
 import { matchWords, searchWords } from '@/lib/fold'
+import { cn } from '@/lib/utils'
 
 const INDENT_PX = 12
 
@@ -63,12 +64,15 @@ export function FolderSelect({
   onChange,
   options,
   invalid,
+  compact = false,
 }: {
   id?: string
   value: number | null
   onChange: (value: number | null) => void
   options: Array<FolderOption>
   invalid?: boolean
+  /** As wide as the folder's name and without a border (a phone's top bar). */
+  compact?: boolean
 }) {
   const items = toItems(options)
   const selected = items.find((i) => i.value === value) ?? items[0]
@@ -87,11 +91,19 @@ export function FolderSelect({
       <PopoverTrigger
         id={id}
         aria-invalid={invalid}
+        aria-label={compact ? `Folder: ${selected.label}` : undefined}
         render={
-          <Button
-            variant="outline"
-            className="w-full justify-between font-normal"
-          />
+          compact ? (
+            <Button
+              variant="ghost"
+              className="h-10 max-w-full min-w-0 font-normal text-muted-foreground"
+            />
+          ) : (
+            <Button
+              variant="outline"
+              className="w-full justify-between font-normal"
+            />
+          )
         }
       >
         <span className="flex min-w-0 items-center gap-2">
@@ -100,7 +112,10 @@ export function FolderSelect({
         </span>
         <ChevronDownIcon data-icon="inline-end" />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-(--anchor-width) p-0">
+      <PopoverContent
+        align="start"
+        className={cn('p-0', compact ? 'w-72' : 'w-(--anchor-width)')}
+      >
         <Command filter={filterByName}>
           <CommandInput
             placeholder="Search folders…"

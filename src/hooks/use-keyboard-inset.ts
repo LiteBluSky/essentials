@@ -28,3 +28,13 @@ function inset() {
 export function useKeyboardInset() {
   return useSyncExternalStore(subscribe, inset, () => 0)
 }
+
+/** How far the visible part of the page starts below the top: a phone may
+ * pan it to show a field while its keyboard is up. */
+export function useVisibleTop() {
+  return useSyncExternalStore(
+    subscribe,
+    () => Math.round(window.visualViewport?.offsetTop ?? 0),
+    () => 0,
+  )
+}

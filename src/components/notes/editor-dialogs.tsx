@@ -124,6 +124,8 @@ export function EditorDialogs({
         }}
       >
         <DialogContent
+          // Phones: writing takes the whole screen (note-form.tsx).
+          full={isNote && state.mode === 'edit'}
           className={cn(
             isNote && 'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl',
             // The preview: header and buttons stay put, the note scrolls.
@@ -147,7 +149,7 @@ export function EditorDialogs({
           )}
           {state?.kind === 'note' && state.mode === 'edit' && (
             <>
-              <DialogHeader>
+              <DialogHeader className="max-lg:sr-only">
                 <DialogTitle>
                   {state.note ? 'Edit note' : 'New note'}
                 </DialogTitle>

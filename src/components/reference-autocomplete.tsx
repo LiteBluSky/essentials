@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/command'
 import { Spinner } from '@/components/ui/spinner'
 import { APPS } from '@/lib/apps'
+import { caretCoords } from '@/lib/caret'
 import {
   REFERENCE_TYPES,
   formatReference,
@@ -26,72 +27,6 @@ type Field = HTMLTextAreaElement | HTMLInputElement
 const POPUP_MAX_HEIGHT = 280
 const MAX_ITEMS = 8
 const DEBOUNCE_MS = 150
-
-// Copied onto the hidden mirror that measures where the caret is.
-const MIRROR_STYLES = [
-  'direction',
-  'boxSizing',
-  'width',
-  'height',
-  'overflowX',
-  'overflowY',
-  'borderTopWidth',
-  'borderRightWidth',
-  'borderBottomWidth',
-  'borderLeftWidth',
-  'borderStyle',
-  'paddingTop',
-  'paddingRight',
-  'paddingBottom',
-  'paddingLeft',
-  'fontStyle',
-  'fontVariant',
-  'fontWeight',
-  'fontStretch',
-  'fontSize',
-  'lineHeight',
-  'fontFamily',
-  'textAlign',
-  'textTransform',
-  'textIndent',
-  'letterSpacing',
-  'wordSpacing',
-  'tabSize',
-] as const
-
-/** The caret's position inside the field (from its border box, ignoring
- * scrolling) and the line height, measured with a hidden copy of it. */
-function caretCoords(el: Field, index: number) {
-  const computed = getComputedStyle(el)
-  const mirror = document.createElement('div')
-  const style = mirror.style as unknown as Record<string, string>
-  const source = computed as unknown as Record<string, string>
-  for (const name of MIRROR_STYLES) style[name] = source[name]
-  const isInput = el instanceof HTMLInputElement
-  Object.assign(mirror.style, {
-    position: 'absolute',
-    visibility: 'hidden',
-    top: '0',
-    left: '-9999px',
-    overflow: 'hidden',
-    whiteSpace: isInput ? 'pre' : 'pre-wrap',
-    overflowWrap: 'break-word',
-  })
-  mirror.textContent = el.value.slice(0, index)
-  const marker = document.createElement('span')
-  marker.textContent = el.value.slice(index) || '.'
-  mirror.appendChild(marker)
-  document.body.appendChild(mirror)
-  const lineHeight =
-    parseFloat(computed.lineHeight) || parseFloat(computed.fontSize) * 1.4
-  const coords = {
-    top: marker.offsetTop + parseFloat(computed.borderTopWidth),
-    left: marker.offsetLeft + parseFloat(computed.borderLeftWidth),
-    height: lineHeight,
-  }
-  mirror.remove()
-  return coords
-}
 
 /** Replaces `start`–`end` of the field with `text` as if typed, so the
  * field's own undo and change handling keep working. */

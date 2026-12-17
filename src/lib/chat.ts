@@ -104,9 +104,11 @@ export function toolActivity(name: string | null) {
                 ? 'making changes'
                 : name.startsWith('delete_')
                   ? 'deleting'
-                  : name === 'use_database'
-                    ? 'switching profile'
-                    : 'working'
+                  : name === 'fetch_link_previews'
+                    ? 'fetching previews'
+                    : name === 'use_database'
+                      ? 'switching profile'
+                      : 'working'
   return `${ASSISTANT_NAME} is ${verb}…`
 }
 

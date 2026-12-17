@@ -14,7 +14,7 @@ time the server starts.
 
 - **Bookmarks**: links in folders and subfolders, shown as a file tree. Up
   to 9 favourites sit on top. A link can have a picture: your own, or the
-  site's (**Get preview**, only when you press it).
+  site's (**Get preview**, only when you press it or ask Jarvis for it).
 - **Notes**: markdown notes in folders, with clickable checklists, a
   preview, and download as `.md` or `.pdf`. Paste, drop or pick pictures:
   they're compressed and kept in the database, so backups include them.

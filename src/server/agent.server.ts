@@ -160,7 +160,7 @@ export async function runAgent({
   if (finance) system = `${system}\n${finance}`
   const runId = randomUUID()
   const result: AssistantResult = { created: [], found: [], changed: [] }
-  const ctx = { runId, timeZone, result }
+  const ctx = { runId, timeZone, result, signal }
   const profiles = await listProfiles()
   const several = profiles.length > 1
   const tools = several ? [...ALL_TOOLS, USE_DATABASE_TOOL] : ALL_TOOLS
