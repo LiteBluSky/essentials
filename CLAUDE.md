@@ -982,7 +982,9 @@ width: the textarea (same placeholder), then a bottom row with the Ctrl+`
 hint (desktop), the mic (leftmost on phones), the paperclip and the web
 search globe, and the filled ↑ send button on the right. Keep the two
 alike. In the phones' dock it rests as **one line** and opens to that once
-focused or holding something (text, files, a request; `inDock`).
+focused or holding something (text, files, a request; `inDock`), the
+button row folding open / shut (a 0fr ↔ 1fr grid row, 200 ms). Sending
+lets go of the focus, so it folds back once the answer is in.
 
 **On phones** (below `lg`) the field is
 floating at the bottom of the screen in a `MobileDock`

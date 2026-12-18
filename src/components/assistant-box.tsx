@@ -7,7 +7,7 @@ import {
 import { useLocation, useNavigate } from '@tanstack/react-router'
 import { format } from 'date-fns'
 import { ArrowUpIcon, SquareIcon } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import {
   useDesktopAssistant,
@@ -355,6 +355,16 @@ function AssistantField({
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [pending])
+  // A focused field that's disabled (while Jarvis works) or a button that's
+  // swapped out (Send → Stop) loses the focus without a blur event, so the
+  // dock's field would stay open after the answer: once it's in, it only
+  // counts as focused if it really is.
+  const formRef = useRef<HTMLFormElement>(null)
+  const resetFocus = focus.reset
+  useEffect(() => {
+    if (pending || !inDock) return
+    if (!formRef.current?.contains(document.activeElement)) resetFocus()
+  }, [pending, inDock, resetFocus])
 
   /** Opens it here, or in the profile it's in (switched to first). */
   const openTarget = (target: SearchTarget, profile?: number | null) => {
@@ -448,6 +458,11 @@ function AssistantField({
     dictated.current = false
     if (aloud && said === undefined) unlockSpeech()
     else stopSpeaking()
+    // The dock's field lets go (the phone's keyboard drops), so it folds
+    // back to one line once the answer is in.
+    if (inDock && formRef.current?.contains(document.activeElement)) {
+      ;(document.activeElement as HTMLElement).blur()
+    }
     dictation.stop()
     voice.cancel()
     const { requestId } = startActivity({ web: webSearch })
@@ -479,6 +494,7 @@ function AssistantField({
     voice.state !== 'idle'
   const field = (
     <form
+      ref={formRef}
       className="relative"
       data-jarvis-typing={(inDock && focus.within) || undefined}
       {...focus.props}
@@ -565,67 +581,77 @@ function AssistantField({
         <InputGroupAddon
           align="block-end"
           // Closed, it keeps its place in the page (no height), so the
-          // bottom bar's mic still finds the one in it (lib/mic.ts).
+          // bottom bar's mic still finds the one in it (lib/mic.ts). It
+          // folds open / shut (a 0fr ↔ 1fr row, so the height is exact).
           className={cn(
-            'p-2 max-lg:[&_button]:size-10',
-            !open && 'invisible h-0 overflow-hidden p-0',
+            'grid grid-cols-1 items-stretch p-0 transition-[grid-template-rows,opacity,visibility] duration-200 ease-out motion-reduce:transition-none',
+            open ? 'grid-rows-[1fr]' : 'invisible grid-rows-[0fr] opacity-0',
           )}
         >
-          {!text &&
-            !pending &&
-            !dictation.listening &&
-            voice.state === 'idle' && (
-              <ShortcutKey id="global.assistant" className="max-lg:hidden" />
-            )}
-          <DictateButton
-            dictation={dictation}
-            voice={voice}
-            value={text}
-            disabled={pending}
-            size="icon-sm"
-          />
-          <AttachButton
-            onFiles={(files) => void attachments.add(voice.takeAudio(files))}
-            withAudio={voice.supported}
-            disabled={pending}
-          />
-          <WebSearchToggle
-            on={webSearch}
-            onChange={setWebSearch}
-            disabled={pending}
-          />
-          {pending && (
-            <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Spinner />
-              {running.web ? 'Searching the web…' : 'Thinking…'}
-            </span>
-          )}
-          {pending ? (
-            <Hint label={'Stop: cancel this request (Esc)'}>
-              <InputGroupButton
-                variant="default"
+          <div className="min-h-0 overflow-hidden">
+            <div className="flex items-center gap-2 p-2 max-lg:[&_button]:size-10">
+              {!text &&
+                !pending &&
+                !dictation.listening &&
+                voice.state === 'idle' && (
+                  <ShortcutKey
+                    id="global.assistant"
+                    className="max-lg:hidden"
+                  />
+                )}
+              <DictateButton
+                dictation={dictation}
+                voice={voice}
+                value={text}
+                disabled={pending}
                 size="icon-sm"
-                type="button"
-                aria-label="Stop"
-                onClick={cancel}
-              >
-                <SquareIcon className="fill-current" />
-              </InputGroupButton>
-            </Hint>
-          ) : (
-            <Hint label={'Send (Enter)'}>
-              <InputGroupButton
-                variant="default"
-                size="icon-sm"
-                type="submit"
-                className="ml-auto"
-                disabled={!canSend}
-                aria-label="Send"
-              >
-                <ArrowUpIcon />
-              </InputGroupButton>
-            </Hint>
-          )}
+              />
+              <AttachButton
+                onFiles={(files) =>
+                  void attachments.add(voice.takeAudio(files))
+                }
+                withAudio={voice.supported}
+                disabled={pending}
+              />
+              <WebSearchToggle
+                on={webSearch}
+                onChange={setWebSearch}
+                disabled={pending}
+              />
+              {pending && (
+                <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Spinner />
+                  {running.web ? 'Searching the web…' : 'Thinking…'}
+                </span>
+              )}
+              {pending ? (
+                <Hint label={'Stop: cancel this request (Esc)'}>
+                  <InputGroupButton
+                    variant="default"
+                    size="icon-sm"
+                    type="button"
+                    aria-label="Stop"
+                    onClick={cancel}
+                  >
+                    <SquareIcon className="fill-current" />
+                  </InputGroupButton>
+                </Hint>
+              ) : (
+                <Hint label={'Send (Enter)'}>
+                  <InputGroupButton
+                    variant="default"
+                    size="icon-sm"
+                    type="submit"
+                    className="ml-auto"
+                    disabled={!canSend}
+                    aria-label="Send"
+                  >
+                    <ArrowUpIcon />
+                  </InputGroupButton>
+                </Hint>
+              )}
+            </div>
+          </div>
         </InputGroupAddon>
       </InputGroup>
       <DropHint show={dragging} />
@@ -641,8 +667,14 @@ function useHeldFocus() {
   const [within, setWithin] = useState(false)
   const timer = useRef<number | undefined>(undefined)
   useEffect(() => () => window.clearTimeout(timer.current), [])
+  /** Not focused after all (it went without a blur event). */
+  const reset = useCallback(() => {
+    window.clearTimeout(timer.current)
+    setWithin(false)
+  }, [])
   return {
     within,
+    reset,
     props: {
       onFocus: () => {
         window.clearTimeout(timer.current)
